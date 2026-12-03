@@ -16858,8 +16858,8 @@ function censusView(){
       const bno=lastBedNo(x.id), tref=transferReferralOf(x);
       return `<div class="card ws-discharge-list-card" style="cursor:pointer" onclick="go('record','${x.id}',1)">
         <div class="ws-discharge-list-name"><b>${esc(x.name)}</b>${bno&&bno!=="—"?`<strong class="ws-discharge-list-bed">Bed ${esc(bno)}</strong>`:""}</div>
-        ${x.diagnosis?`<div class="ws-discharge-list-diagnosis"><span>Diagnosis</span><strong>${esc(x.diagnosis)}</strong></div>`:""}
-        <p class="tiny">${esc(x.hospitalNo||x.code)}${mrdLabel(x)?" · "+esc(mrdLabel(x)):""} · ${labelOf(DISCHARGE_MODES,x.dischargeMode)} · ${labelOf(DISCHARGE_OUTCOMES,x.dischargeOutcome)} · ${x.dischargedAt?fmt(x.dischargedAt):""}</p>
+        ${x.diagnosis?`<p class="tiny ws-discharge-list-diagnosis">${esc(x.diagnosis)}</p>`:""}
+        <p class="tiny">${labelOf(DISCHARGE_MODES,x.dischargeMode)} · ${labelOf(DISCHARGE_OUTCOMES,x.dischargeOutcome)} · ${x.dischargedAt?fmt(x.dischargedAt):""}</p>
         ${tref?`<p class="tiny" style="margin-top:4px">${tref.receivingDepartment?`<b>Referred to:</b> ${esc(tref.receivingDepartment)}`:""}${tref.receivingDepartment&&tref.referralReason?" · ":""}${tref.referralReason?`<b>Reason for referral:</b> ${esc(tref.referralReason)}`:""}</p>`:""}
       </div>`;
     };
@@ -33474,7 +33474,7 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
 </style>
 
 <style id="ward-sync-discharge-list-emphasis-v1">
-/* Recent discharge list: bed beside patient name; diagnosis gets a high-visibility, theme-aware highlight. */
+/* Recent discharge list: bed label beside patient name; diagnosis uses the same plain text style as card metadata. */
 #app.app .ws-discharge-list-name {
   display:flex;
   align-items:center;
@@ -33499,38 +33499,7 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
   line-height:1.45;
   white-space:nowrap;
 }
-#app.app .ws-discharge-list-diagnosis {
-  display:flex;
-  align-items:flex-start;
-  gap:7px;
-  width:fit-content;
-  max-width:100%;
-  margin:7px 0 5px;
-  padding:5px 9px;
-  border-radius:9px;
-  background:color-mix(in srgb,var(--teal) 13%,var(--panel));
-  border:1px solid color-mix(in srgb,var(--teal) 30%,var(--line));
-  color:var(--teal2,var(--teal));
-  font-size:12px;
-  line-height:1.4;
-}
-#app.app .ws-discharge-list-diagnosis > span {
-  flex:none;
-  padding-top:1px;
-  font-size:9px;
-  font-weight:800;
-  letter-spacing:.06em;
-  text-transform:uppercase;
-  opacity:.8;
-}
-#app.app .ws-discharge-list-diagnosis > strong {
-  min-width:0;
-  font-weight:700;
-  white-space:normal;
-  overflow-wrap:anywhere;
+#app.app p.tiny.ws-discharge-list-diagnosis {
+  margin:5px 0 4px;
 }
 </style>
-
-</body>
-</html>
-
