@@ -12034,7 +12034,7 @@ function homeView(){
     </section>`;
   return `<div class="r2-home">
     
-    <div class="r2-wardhead"><h2>${esc((canWrite()&&!consHome&&!isIntern())?((S.unit&&S.unit.name)||"Ward"):"Today")}</h2></div>
+    <div class="r2-wardhead"><h2>${esc((canWrite()&&!consHome&&!isIntern())?((S.unit&&S.unit.name)||"Ward"):"Today")}</h2>${consHome?`<span class="r2-home-date">${esc(dateLine)}</span>`:""}</div>
     ${consHome?"":`<div class="r2-bdft" role="link" tabindex="0" aria-label="Bed distribution. Open complete BDFT." onclick="bdftOpenReadOnly()">
       <div class="row"><span class="r2-kicker">BED DISTRIBUTION</span><span class="r2-pill ${current?"ok":"warn"}">${esc(bdftPill)}</span></div>
       ${bedCodes.length?`<div class="r2-bedchips">${bedCodes.map(code=>`<button type="button" class="r2-pill" onclick="event.stopPropagation();bdftTapBedPatient('${esc(code)}')">${esc(code)}</button>`).join("")}</div>`:""}
@@ -33449,6 +33449,17 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
   }
 }
 
+/* Compact day/date label on the consultant home heading. */
+@media (max-width: 759px) {
+  #app.app .r2-wardhead .r2-home-date {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
 /* Consultant mobile hero: preserve the resident card's 6px separation between summary and ward rows. */
 @media (max-width: 759px) {
   html:not(.ws-resident-tablet) #app.app .ws-mob-hero-consultant .ws-mob-hero-wards {
