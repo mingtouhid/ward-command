@@ -33448,6 +33448,13 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
     transition: none !important;
   }
 }
+
+/* Consultant mobile hero: preserve the resident card's 6px separation between summary and ward rows. */
+@media (max-width: 759px) {
+  html:not(.ws-resident-tablet) #app.app .ws-mob-hero-consultant .ws-mob-hero-wards {
+    margin-top: 6px !important;
+  }
+}
 </style>
 </body>
 </html>
