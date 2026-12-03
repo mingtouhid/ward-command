@@ -12027,7 +12027,7 @@ function homeView(){
   const admN=wardTodayAdmissionCount();
   const disN=wardTodayDischargeCount();
   const heroSection=residentMobileHero?`<section class="r2-overview ws-mob-hero${heroExpanded?" is-expanded":""}" aria-label="Ward">
-      <div class="r2-medical-strip ws-mob-hero-anim" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v7.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v7-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>
+      <div class="r2-medical-strip ws-mob-hero-anim" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>
       <div class="r2-grid ws-mob-hero-top">${tile(list.length,"Total Patients","clearPatientListFilters(true)","ws-mob-hero-total")}${tile(obsN,"Observation","go('observe')","today-observation")}${tile(admN,"Admissions","ui.psec='';ui.ptag='today';ui.pf='';go('patients')","today-admitted")}${tile(disN,"Discharges","openRecentDischarges()","today-discharged")}</div>
       <div class="ws-mob-hero-collapse" id="wsMobHeroExtra" aria-hidden="${heroExpanded?"false":"true"}"${heroExpanded?"":" inert"}>
         <div class="ws-mob-hero-collapse-inner">
@@ -12047,7 +12047,7 @@ function homeView(){
       </div>
       <p class="r2-h r2-h-spacer" aria-hidden="true"></p>
       <div class="r2-grid r2-where">${wards.map(w=>tile(w.n,w.name.charAt(0).toUpperCase()+w.name.slice(1),`openWardSection('${esc(w.id)}')`)).join("")}</div>
-      ${hasResidentPermission()&&!isConsultant()&&!isIntern()&&!isOfficeAdmin()?`<div class="r2-medical-strip" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v7.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v7-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>`:""}
+      ${hasResidentPermission()&&!isConsultant()&&!isIntern()&&!isOfficeAdmin()?`<div class="r2-medical-strip" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>`:""}
       
       <div class="r2-grid r2-today">${tile(obsN,"Observation","go('observe')","today-observation")}${tile(admN,"Admitted","ui.psec='';ui.ptag='today';ui.pf='';go('patients')","today-admitted")}${tile(disN,"Discharged","openRecentDischarges()","today-discharged")}</div>
     </section>`;
@@ -12529,7 +12529,7 @@ function wsResidentLandscapeHome(){
     : `<div class="ws-team-empty">No team members currently signed in on duty. <button type="button" class="ws-link-btn" onclick="signDuty()">Sign in</button></div>`;
 
   // SVG Waveform Asset
-  const avgWaveSvg='<img class="ws-avg-wave ws-medical-animation-light" src="./medical-banner-50px-v7.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-avg-wave ws-medical-animation-dark" src="./medical-banner-50px-v7-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high">';
+  const avgWaveSvg='<img class="ws-avg-wave ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-avg-wave ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high">';
 
   return `<div class="ws-resident-landscape-home">
     <!-- Title Row: Psychiatry Ward + Live ward overview + AVG Animation -->
