@@ -16860,7 +16860,7 @@ function censusView(){
         <div class="ws-discharge-list-name"><b>${esc(x.name)}</b>${bno&&bno!=="—"?`<strong class="ws-discharge-list-bed">Bed ${esc(bno)}</strong>`:""}</div>
         ${x.diagnosis?`<div class="ws-discharge-list-diagnosis"><span>Diagnosis</span><strong>${esc(x.diagnosis)}</strong></div>`:""}
         <p class="tiny">${esc(x.hospitalNo||x.code)}${mrdLabel(x)?" · "+esc(mrdLabel(x)):""} · ${labelOf(DISCHARGE_MODES,x.dischargeMode)} · ${labelOf(DISCHARGE_OUTCOMES,x.dischargeOutcome)} · ${x.dischargedAt?fmt(x.dischargedAt):""}</p>
-        ${tref?`<p class="tiny" style="margin-top:4px">${tref.receivingDepartment?`<b>Referred to:</b> ${esc(tref.receivingDepartment)}":"`}${tref.receivingDepartment&&tref.referralReason?" · ":""}${tref.referralReason?`<b>Reason for referral:</b> ${esc(tref.referralReason)}":"`}</p>`:""}
+        ${tref?`<p class="tiny" style="margin-top:4px">${tref.receivingDepartment?`<b>Referred to:</b> ${esc(tref.receivingDepartment)}`:""}${tref.receivingDepartment&&tref.referralReason?" · ":""}${tref.referralReason?`<b>Reason for referral:</b> ${esc(tref.referralReason)}`:""}</p>`:""}
       </div>`;
     };
     const disCards=recent.length?recentDischargeGroups(recent).map(g=>`<p class="sec">${esc(g.title)}</p>${g.items.map(disCard).join("")}`).join(""):`<div class="card"><p class="sm">${dq?"No matching discharged patients.":"No recent discharges."}</p></div>`;
