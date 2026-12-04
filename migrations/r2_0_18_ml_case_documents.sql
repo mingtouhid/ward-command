@@ -78,6 +78,13 @@ security invoker
 set search_path = pg_catalog, public
 as $guard$
 begin
+  if tg_op = 'INSERT' then
+    if new.retention_until < new.created_at + interval '20 years' then
+      raise exception 'Medico-legal records must be retained for at least 20 years';
+    end if;
+    return new;
+  end if;
+
   if tg_op = 'DELETE' then
     raise exception 'Medico-legal documents are retained and cannot be deleted';
   end if;
@@ -106,7 +113,7 @@ $guard$;
 
 drop trigger if exists ml_case_documents_immutable on public.ml_case_documents;
 create trigger ml_case_documents_immutable
-  before update or delete on public.ml_case_documents
+  before insert or update or delete on public.ml_case_documents
   for each row execute function public.ml_case_document_immutable_guard();
 
 create or replace function public.ml_case_document_events_immutable_guard()
