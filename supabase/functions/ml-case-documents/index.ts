@@ -241,10 +241,17 @@ Deno.serve(async (req: Request) => {
       if (doc.uploaded_by !== actor.id && actor.role !== "admin") {
         throw new HttpError(403, "Only the uploading clinician or an administrator can retry this upload.");
       }
-      const info = await admin.storage.from(BUCKET).info(doc.storage_path);
-      if (info.data) return json({ ok: true, alreadyUploaded: true });
+      const existing = await admin.storage.from(BUCKET).download(doc.storage_path);
+      if (existing.data) {
+        const current = new Uint8Array(await existing.data.arrayBuffer());
+        if (current.length === Number(doc.size_bytes) &&
+            current.length <= MAX_FILE_BYTES &&
+            await sha256Hex(current) === doc.sha256_hex) {
+          return json({ ok: true, alreadyUploaded: true });
+        }
+      }
       await ensurePrivateBucket(admin);
-      const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(doc.storage_path);
+      const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(doc.storage_path, { upsert: true });
       if (signed.error || !signed.data?.token) {
         throw new HttpError(500, "A new secure upload link could not be created.");
       }
