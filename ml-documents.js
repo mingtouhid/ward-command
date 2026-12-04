@@ -735,7 +735,6 @@
         }
       }
       await invoke("complete", { documentId: documentId });
-      if (popup) popup.close();
       await refresh();
     } catch (error) {
       showError(error.message);
