@@ -245,7 +245,6 @@ Deno.serve(async (req: Request) => {
       if (!actor.canWrite) throw new HttpError(403, "Your account is view-only.");
       const doc = await findDocument(admin, body.documentId);
       if (doc.status !== "pending") throw new HttpError(409, "Only a pending upload can be retried.");
-      if (doc.status === "stored") return json({ ok: true, alreadyUploaded: true });
       if (doc.uploaded_by !== actor.id && actor.role !== "admin") {
         throw new HttpError(403, "Only the uploading clinician or an administrator can retry this upload.");
       }
