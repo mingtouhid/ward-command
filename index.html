@@ -12041,6 +12041,7 @@ function homeView(){
         <button type="button" class="ws-mob-hero-toggle" aria-expanded="${heroExpanded?"true":"false"}" aria-controls="wsMobHeroExtra" onclick="wsToggleMobHero()"><span>${heroExpanded?"Collapse":"Expand"}</span><svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" focusable="false"><path d="M1.4 1.2h7.2a.6.6 0 0 1 .47.97L5.47 5.75a.6.6 0 0 1-.94 0L.93 2.17a.6.6 0 0 1 .47-.97Z" fill="currentColor"/></svg></button>
       </div>
     </section>`:consultantMobileHero?`<section class="r2-overview ws-mob-hero ws-mob-hero-consultant" aria-label="Ward">
+      <div class="r2-medical-strip ws-mob-hero-anim" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>
       <div class="r2-grid ws-mob-hero-top">${tile(list.length,"Total Patients","clearPatientListFilters(true)","ws-mob-hero-total")}${tile(obsN,"Observation","go('observe')","today-observation")}${tile(admN,"Admissions","ui.psec='';ui.ptag='today';ui.pf='';go('patients')","today-admitted")}${tile(disN,"Discharges","openRecentDischarges()","today-discharged")}</div>
       <div class="r2-grid ws-mob-hero-wards">${mobileHeroWards(wards).map(w=>tile(w.n,w.label,`openWardSection('${esc(w.id)}')`,"" )).join("")}</div>
     </section>`:`<section class="r2-overview" aria-label="Ward">
