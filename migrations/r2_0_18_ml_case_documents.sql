@@ -167,6 +167,17 @@ create trigger ml_case_documents_immutable
   before insert or update or delete on public.ml_case_documents
   for each row execute function public.ml_case_document_immutable_guard();
 
+create or replace function public.ml_case_document_events_immutable_guard()
+returns trigger
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $guard$
+begin
+  raise exception 'Medico-legal document audit events are append-only';
+end;
+$guard$;
+
 drop trigger if exists ml_case_document_events_immutable on public.ml_case_document_events;
 create trigger ml_case_document_events_immutable
   before update or delete on public.ml_case_document_events
