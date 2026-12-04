@@ -234,6 +234,23 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "retry_upload") {
+      if (!actor.canWrite) throw new HttpError(403, "Your account is view-only.");
+      const doc = await findDocument(admin, body.documentId);
+      if (doc.status === "stored") return json({ ok: true, alreadyUploaded: true });
+      if (doc.uploaded_by !== actor.id && actor.role !== "admin") {
+        throw new HttpError(403, "Only the uploading clinician or an administrator can retry this upload.");
+      }
+      const info = await admin.storage.from(BUCKET).info(doc.storage_path);
+      if (info.data) return json({ ok: true, alreadyUploaded: true });
+      await ensurePrivateBucket(admin);
+      const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(doc.storage_path);
+      if (signed.error || !signed.data?.token) {
+        throw new HttpError(500, "A new secure upload link could not be created.");
+      }
+      return json({ ok: true, path: doc.storage_path, uploadToken: signed.data.token, alreadyUploaded: false });
+    }
+
     if (action === "complete") {
       if (!actor.canWrite) throw new HttpError(403, "Your account is view-only.");
       const doc = await findDocument(admin, body.documentId);
