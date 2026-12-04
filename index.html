@@ -11881,7 +11881,7 @@ function r146TodayRows(scope){
 // R1.6 (t411u item 1): residents/admins see Needs you now only while signed in for the current shift (IPD or OPD).
 function r16OffDutyHtml(){
   const sh=shiftLabel(currentShift());
-  return `<section class="card r16-offduty" aria-label="Needs you now">
+  return `<section class="card r16-offduty" aria-label="High priority alerts">
     <div class="r16-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
     <div class="r16-offtxt"><b>You're not on duty now</b><p class="tiny">Sign in for the ${esc(sh)} shift to see what needs you.</p></div>
     <button type="button" class="btn sm r16-signin" onclick="signDuty()">Sign in</button>
@@ -11890,7 +11890,7 @@ function r16OffDutyHtml(){
 function r146TodayHtml(){
   const cons=isConsultant(),mineN=cons?myPatientCount():0;
   if(!cons&&canWrite()&&!dutyRecord())return "";
-  const head=cons?"YOU NEED TO KNOW":"NEEDS YOU NOW";
+  const head="HIGH PRIORITY ALERTS";
   const scopeMine=cons&&mineN>0&&ui.todayScope!=="ward";
   const morningResident=!cons&&canWrite()&&currentShift()==="morning";
   const mineInfo=morningResident?bdftGetMyAssignedBeds():null;
@@ -11905,10 +11905,10 @@ function r146TodayHtml(){
       <button type="button" class="r146-need-main" onclick="r146Open(${r146Q(x.p.id)})"><span class="r151-l1"><b>${esc(x.b?x.b.no:"No bed")} · ${nm(x.p)}</b>${r146LegalOpHtml(x.p)}</span><span class="r151-l2">${x.R.slice(0,2).map(r=>esc(r.txt)).join(" · ")}${x.R.length>2?` · +${x.R.length-2}`:""}</span></button>
       ${cons?"":`<button type="button" class="btn sm r146-need-act ${x.lvl===0||top.rel?"danger":"ghost"}" onclick="${top.fn}">${esc(top.act)}</button>`}</li>`};
   const counts=[urgent.length,others.filter(r=>r.lvl===1).length,others.filter(r=>r.lvl===2).length];
-  return `<section class="card r146-needs" aria-label="${cons?"You need to know":"Needs you now"}">
+  return `<section class="card r146-needs" aria-label="High priority alerts">
     <div class="row r146-needs-head"><p class="tiny">${head}</p><span class="r146-counts">${!cons&&canWrite()?`<span class="r16-duty"><i aria-hidden="true"></i>On duty</span>`:""}${counts[0]?`<span class="r146-cnt red">${counts[0]}</span>`:""}${counts[1]?`<span class="r146-cnt amber">${counts[1]}</span>`:""}${counts[2]?`<span class="r146-cnt blue">${counts[2]}</span>`:""}</span></div>
     ${cons&&mineN?`<div class="r146-seg" role="group" aria-label="Scope"><button type="button" class="${scopeMine?"on":""}" aria-pressed="${scopeMine}" onclick="ui.todayScope='mine';render()">My patients</button><button type="button" class="${scopeMine?"":"on"}" aria-pressed="${!scopeMine}" onclick="ui.todayScope='ward';render()">Whole ward</button></div>`:""}
-    ${morningResident?`<p class="tiny muted" style="margin:5px 0 2px">${morningBDFTReady?"Showing alerts for your BDFT-assigned beds":"Morning BDFT assignment unavailable — patient alerts are withheld until your bed assignment loads"}</p>`:""}
+    ${morningResident&&urgent.length?`<p class="tiny muted" style="margin:5px 0 2px">${morningBDFTReady?"Showing alerts for your BDFT-assigned beds":"Morning BDFT assignment unavailable — patient alerts are withheld until your bed assignment loads"}</p>`:""}
     ${urgent.length?`<ul class="r146-need-list">${urgent.map(rowHtml).join("")}</ul>`:`<p class="sm r146-empty">No high-priority alerts.</p>`}
     ${others.length?`<button type="button" class="btn sm ghost block r146-more-rows" aria-expanded="${!!ui.todayOthers}" onclick="ui.todayOthers=!ui.todayOthers;render()">${ui.todayOthers?"Hide":"Others · show"} ${others.length} ›</button>${ui.todayOthers?`<ul class="r146-need-list r146-other-list">${others.map(rowHtml).join("")}</ul>`:""}`:""}
     ${novit?`<div class="r146-need blue r146-novit"><span class="r146-dot" aria-hidden="true"></span><span class="r146-need-main static"><b>${novit} patient${novit>1?"s":""}</b><span>No vitals in the last 24 h</span></span>${cons?"":`<button type="button" class="btn sm ghost r146-need-act" onclick="ui.pf='due';ui.ptag='';ui.psec='';ui.preason='';ui.pcon='';go('patients')">List</button>`}</div>`:""}
@@ -11977,6 +11977,7 @@ function homeView(){
   const restrainedN=list.filter(b=>restrainHeld(b.patientId)).length;
   const suicidalN=list.filter(b=>hasSnapTag(b.patientId,"suicidal")).length;
   const jailN=list.filter(b=>hasSnapTag(b.patientId,"jail")).length;
+  const mlN=list.filter(b=>hasSnapTag(b.patientId,"ml")).length;
   tidySectionNames();
   const wards=S.sections.filter(s=>s.active!==false).map(sec=>({id:sec.id,name:sectionLabel(sec.name),n:list.filter(b=>b.sectionId===sec.id).length}));
   const beds=(S.beds||[]).filter(b=>b&&b.active!==false);
@@ -11993,6 +11994,7 @@ function homeView(){
   if(isConsultant()){F.push({k:"mine",n:myPatientCount(),l:"My patients",c:"blue",fn:"ui.ptag='mine';ui.preason='';ui.pcon='';ui.pf='';go('patients')"});F.push(opinionChip)}
   else{F.splice(1,0,{k:"handover",n:inbox,l:"Handover",c:"amber",fn:"go('handover')"});F.push(opinionChip)}
   const on=F.filter(f=>f.n>0),off=F.filter(f=>!f.n);
+  const mlFilterChip=`<button type="button" class="r146-fchip blue" data-flag="ml" onclick="ui.ptag='ml';ui.preason='';ui.pcon='';ui.pf='';go('patients')">${mlN} ML</button>`;
   const sh=currentShift(),d=new Date(),W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const dateLine=`${W[d.getDay()]}, ${M[d.getMonth()]} ${d.getDate()}`;
   const dateStrong=`${W[d.getDay()]} ${d.getDate()} ${M[d.getMonth()]}`;
@@ -12073,7 +12075,7 @@ function homeView(){
     ${r146TodayHtml()}
     <section class="r2-flags" aria-label="Clinical flags">
       <div class="row"><span class="r2-cardh">Clinical flags</span><button type="button" class="r2-link" onclick="clearPatientListFilters(true)">View all →</button></div>
-      ${on.length?`<div class="r146-flag-chips" style="margin-top:8px">${on.map(f=>`<button type="button" class="r146-fchip ${f.c}" data-flag="${f.k}" onclick="${f.fn}">${f.n} ${esc(f.l)}</button>`).join("")}</div>`:""}
+      <div class="r146-flag-chips" style="margin-top:8px">${on.map(f=>`<button type="button" class="r146-fchip ${f.c}" data-flag="${f.k}" onclick="${f.fn}">${f.n} ${esc(f.l)}</button>`).join("")}${mlFilterChip}</div>
       ${off.length?`<p class="r2-none">None: ${off.map(f=>`<button type="button" class="r146-zchip" data-flag="${f.k}" onclick="${f.fn}">${esc(f.l)}</button>`).join(" · ")}</p>`:""}
     </section>
     ${consHome?"":r146ScheduleHtml()}
@@ -12453,8 +12455,8 @@ function wsResidentLandscapeHome(){
 
   // 4. Right Supporting Panel B: Needs You Now (urgent clinical preview)
   const {rows}=r146TodayRows();
-  const urgentRows=(rows||[]).slice(0,4);
-  const urgentCount=(rows||[]).filter(r=>r.lvl===0).length||urgentRows.length;
+  const urgentRows=(rows||[]).filter(r=>r.lvl===0).slice(0,4);
+  const urgentCount=(rows||[]).filter(r=>r.lvl===0).length;
   const needsListHtml=urgentRows.length
     ? `<ul class="ws-needs-list">${urgentRows.map(x=>{
         const top=(x.R&&x.R[0])||{act:"Review",fn:`r146Open('${esc(x.p.id)}','plan')`,txt:"Urgent review required"};
@@ -12477,7 +12479,7 @@ function wsResidentLandscapeHome(){
           <button type="button" class="ws-need-act-btn ${actClass}" onclick="event.stopPropagation(); ${top.fn}">${actLabel}</button>
         </li>`;
       }).join("")}</ul>`
-    : `<div class="ws-panel-empty-text">No urgent patient reviews are pending.</div>`;
+    : `<div class="ws-panel-empty-text">No high-priority alerts.</div>`;
 
   // 5. Right Supporting Panel C: Clinical Flags
   const activeRows=list.map(b=>({bed:b,p:patient(b.patientId)})).filter(x=>x.p);
@@ -12487,6 +12489,7 @@ function wsResidentLandscapeHome(){
   const highRiskN=activeRows.filter(x=>isDelirium(x.p.id)||hasSnapTag(x.p.id,"suicidal")||restrainHeld(x.p.id)).length;
   const ectN=(S.ect||[]).filter(e=>(!e.status||e.status==="planned")&&onWard(e.pid)).length;
   const opinionN=opinionCount();
+  const mlFlagN=activeRows.filter(x=>hasSnapTag(x.p.id,"ml")).length;
 
   const flagBadges=[
     {label:"Delirium",count:deliriumN,cls:"amber",fn:"ui.ptag='delirium';ui.preason='';ui.pcon='';ui.pf='';go('patients')"},
@@ -12494,6 +12497,7 @@ function wsResidentLandscapeHome(){
     {label:"Restrained",count:restrainedN,cls:"red",fn:"ui.ptag='restrain';ui.preason='';ui.pcon='';ui.pf='';go('patients')"},
     {label:"High risk",count:highRiskN,cls:"warm",fn:"clearPatientListFilters(true);go('patients')"},
     {label:"ECT",count:ectN,cls:"blue",fn:"go('ect')"},
+    {label:"ML",count:mlFlagN,cls:"warm",fn:"ui.ptag='ml';ui.preason='';ui.pcon='';ui.pf='';go('patients')"},
     {label:"Opinion",count:opinionN,cls:"lavender",fn:"ui.ptag='';ui.pcon='';ui.preason='opinion';ui.pf='';go('patients')"}
   ];
 
@@ -12612,7 +12616,7 @@ function wsResidentLandscapeHome(){
               <span class="ws-panel-icon needs-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
               </span>
-              <span>Needs you now</span>
+              <span>High priority alerts</span>
             </h3>
             <span class="ws-panel-badge-count red">${urgentCount}</span>
           </header>
@@ -12944,7 +12948,7 @@ function patientsView(){
     if(tag==="ect") return !!(ectPlan(p.id)||(sn.tags||[]).includes("ect"));
     if(tag==="restrain") return restrainHeld(p.id);
     if(tag==="delirium"||tag==="high") return isDelirium(p.id);
-    if(tag==="suicidal"||tag==="jail") return hasSnapTag(p.id,tag);
+    if(tag==="suicidal"||tag==="jail"||tag==="ml") return hasSnapTag(p.id,tag);
     if(tag==="today") return p.status==="admitted" && wardLocalDayKey(p.admittedAt||p.admitted_at)===wardLocalDayKey(new Date());
     return true;
   };
@@ -24068,7 +24072,7 @@ function patientFilterRows(){
 
 /* R1.3.69 filter pill (residents) */
 function patientFilterPill(){
-  const T={ect:"ECT",restrain:"Restrained",delirium:"Delirium",high:"Delirium",suicidal:"Suicidal",jail:"Jail",today:"Admitted today",mine:"My patients",opinion_mine:"My opinion patients"};
+  const T={ect:"ECT",restrain:"Restrained",delirium:"Delirium",high:"Delirium",suicidal:"Suicidal",jail:"Jail",ml:"ML",today:"Admitted today",mine:"My patients",opinion_mine:"My opinion patients"};
   const bits=[];
   if(String(ui.q||"").trim()) bits.push("Search: "+String(ui.q).trim());
   if(ui.psec){const sec=(S.sections||[]).find(s=>s.id===ui.psec);bits.push(sec?sectionLabel(sec.name):"Section")}
