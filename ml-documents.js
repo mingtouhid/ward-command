@@ -640,6 +640,28 @@
     isSaving = true;
     if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Preparing PDF…"; }
     try {
+      if (pendingDocumentId && lastPdfBlob) {
+        if (saveButton) saveButton.textContent = "Retrying secure upload…";
+        const retry = await invoke("retry_upload", { documentId: pendingDocumentId });
+        if (!retry.alreadyUploaded) {
+          const upload = await context.client.storage.from(BUCKET).uploadToSignedUrl(
+            retry.path, retry.uploadToken, lastPdfBlob,
+            { contentType: "application/pdf", cacheControl: "0", upsert: false }
+          );
+          if (upload.error) throw new Error("The retry upload failed. Keep the source scan and try again.");
+        }
+        if (saveButton) saveButton.textContent = "Verifying checksum…";
+        await invoke("complete", { documentId: pendingDocumentId });
+        closeStream();
+        cleanPageUrls();
+        pages = [];
+        lastPdfBlob = null;
+        pendingDocumentId = null;
+        isSaving = false;
+        mount(managerHtml());
+        await refresh();
+        return;
+      }
       const built = await buildPdf();
       if (built.bytes.length > MAX_FILE_BYTES) {
         throw new Error("The PDF is " + sizeLabel(built.bytes.length) + ". The maximum is 20 MB. Use compact B&W only for clean text pages, or split the document.");
@@ -650,7 +672,10 @@
           "Scan quality warning:\n\n" + unique.join("\n") +
           "\n\nCheck the original and proceed only when every page is readable and complete."
         );
-        if (!proceed) return;
+        if (!proceed) {
+          if (saveButton) { saveButton.disabled = false; saveButton.textContent = "Save to archive"; }
+          return;
+        }
       }
       if (saveButton) saveButton.textContent = "Uploading securely…";
       const sha = await digest(built.bytes);
@@ -698,7 +723,6 @@
   }
 
   async function verifyPending(documentId) {
-    const popup = window.open("about:blank", "_blank");
     try {
       if (pendingDocumentId === documentId && lastPdfBlob) {
         const retry = await invoke("retry_upload", { documentId: documentId });
@@ -714,7 +738,6 @@
       if (popup) popup.close();
       await refresh();
     } catch (error) {
-      if (popup) popup.close();
       showError(error.message);
     }
   }
