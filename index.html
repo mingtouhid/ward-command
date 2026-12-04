@@ -4782,6 +4782,7 @@ body:has(.oa-app){-webkit-overflow-scrolling:touch}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.11/dist/html2canvas-pro.min.js"></script>
+<script src="./ml-documents.js"></script>
 <!-- WARD SYNC RELEASE: R2.1.2 Voiser visual alignment -->
 
 <style id="ward-sync-r213-nav-icons">
@@ -7840,7 +7841,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.17";
+const APP_VERSION="R2.0.18";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -12804,13 +12805,16 @@ function r16NotesFeed(pid){
 }
 function r16NotesPage(p){
   const sn=S.snaps[p.id]||{},F=r16NotesFeed(p.id),w=canWrite();
+  const mlCase=hasSnapTag(p.id,"ml");
+  if(window.WardMLDocs) window.WardMLDocs.setContext({client:sb,token:sessionTok,patientId:p.id,patientName:p.name,mlCase:mlCase,isML:mlCase,canWrite:w,canRead:true});
+  const mlButton=mlCase&&window.WardMLDocs?window.WardMLDocs.buttonHtml(w):"";
   let last="",rows="";
   F.forEach(n=>{const k=n.t?r16DayKey(n.t):"";if(k!==last){last=k;rows+=`<div class="r16-day">${n.t?esc(r16DayHead(n.t)):"UNDATED"}</div>`}
     rows+=`<div class="r16-note" data-ntag="${esc(n.tag)}"><div class="r16-nt"><b>${n.t?esc(vcTime(n.t)):"—"}</b><span>${esc(n.who&&n.who!=="?"?n.who:"")}</span><span class="r16-tag ${n.cls}">${esc(n.tag)}</span></div><p>${esc(n.txt)}</p></div>`});
   return `<div class="card r16-notes">
     <div class="r16-ph"><p class="tiny">NOTES · ${F.length}</p><span class="tiny muted">newest first</span></div>
-    ${w?`<div class="r16-acts"><button type="button" class="btn sm" onclick="openPgtNote('${p.id}')">Add note</button><button type="button" class="btn sm ghost danger-t pgt-critical" onclick="criticalStatusForm('${p.id}')">Critical value</button><button type="button" class="btn sm ghost" onclick="go('record','${p.id}')">History</button></div>`
-      :`<div class="r16-acts one"><button type="button" class="btn sm ghost" onclick="go('record','${p.id}')">See Clinical History</button></div>`}
+    ${w?`<div class="r16-acts"><button type="button" class="btn sm" onclick="openPgtNote('${p.id}')">Add note</button><button type="button" class="btn sm ghost danger-t pgt-critical" onclick="criticalStatusForm('${p.id}')">Critical value</button>${mlButton}<button type="button" class="btn sm ghost" onclick="go('record','${p.id}')">History</button></div>`
+      :`<div class="r16-acts one">${mlButton}<button type="button" class="btn sm ghost" onclick="go('record','${p.id}')">See Clinical History</button></div>`}
     ${rows||`<p class="tiny muted" style="margin-top:10px">No notes yet.</p>`}
   </div>
   ${w?`<div class="card r16-watch"><p class="tiny">WATCH</p>
