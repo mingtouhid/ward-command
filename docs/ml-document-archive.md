@@ -14,6 +14,7 @@
 - Clean, high-contrast printed text can use thresholded black-and-white input; grayscale is recommended for handwriting, signatures, stamps, faded copies and low-contrast text; colour is available where colour carries evidentiary meaning.
 - The page images are embedded losslessly in a PDF using Flate/deflate compression. There is no JPEG-quality reduction in this scan path.
 - A single supplied PDF is preserved as supplied. Multiple source PDFs are merged with scanned images without rasterizing the PDF pages.
+- Generated scans are standard PDF files; they are not currently certified PDF/A. A PDF/A conversion/validation step should be considered before treating this as a formal archival master.
 - The scan pipeline reuses the existing on-device `WardOCR.prepare` document-edge detection, deskewing, and quality-warning engine when available. It does not send the source photographs to an OCR service.
 - Limits: 200 pages and 20 MiB per saved PDF. Larger files must be split into separately indexed documents.
 - Binary files live in a **private** Supabase Storage bucket named `ml-case-documents`. Postgres stores only metadata, ownership snapshot, size, page count, hash, status and retention dates. The object key contains random UUIDs, not patient names or hospital numbers.
@@ -43,6 +44,10 @@ Before relying on this as the sole legal copy, provision a separate immutable of
 3. Merge the app changes so the host deploys `index.html`, `ml-documents.js`, and the updated `sw.js`.
 4. Test on a non-production/test ML patient: one camera page, multipage scan, image/PDF mix, page reordering, 1-bit and grayscale output, 20 MiB rejection, interrupted-upload retry, consultant read-only access, intern/office-admin denial, checksum mismatch, inline open/print, and absence of the action on non-ML patients.
 5. Configure and test the independent immutable archive before calling the 20-year requirement satisfied.
+
+## Existing project security advisory
+
+The live project also reports two pre-existing tables with Row Level Security disabled: `public.fcm_device_tokens` and `private.office_admin_pgt_group_sets`. This feature does not use or modify either table; their policies should be reviewed separately rather than changed as part of this migration.
 
 ## Checks completed for this change
 
