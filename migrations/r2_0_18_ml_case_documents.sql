@@ -18,7 +18,7 @@ create table if not exists public.ml_case_documents (
   size_bytes bigint not null check (size_bytes between 1 and 20971520),
   sha256_hex text not null check (sha256_hex ~ '^[a-f0-9]{64}$'),
   content_type text not null default 'application/pdf' check (content_type = 'application/pdf'),
-  uploaded_by text not null references public.residents(id) on delete restrict,
+  uploaded_by text not null,
   uploaded_by_name text not null,
   status text not null default 'pending' check (status in ('pending', 'stored')),
   created_at timestamptz not null default now(),
@@ -41,7 +41,7 @@ create table if not exists public.ml_case_document_events (
   event_type text not null check (event_type in (
     'upload_initiated', 'upload_completed', 'list_view', 'download_link_issued'
   )),
-  actor_id text not null references public.residents(id) on delete restrict,
+  actor_id text not null,
   actor_name text not null,
   created_at timestamptz not null default now()
 );
@@ -135,7 +135,7 @@ create trigger ml_case_document_events_immutable
 comment on table public.ml_case_documents is
   'Append-only index for scanned medico-legal patient documents. Binary files are stored in the private ml-case-documents Storage bucket. Application retention is at least 20 years; immutable off-site backup is a separate operational requirement.';
 comment on column public.ml_case_documents.retention_until is
-  'Generated minimum retention end date: 20 years after record creation.';
+  'Minimum retention end date: 20 years after record creation.';
 comment on table public.ml_case_document_events is
   'Append-only audit trail for ML document upload, listing and download-link issuance.';
 
