@@ -99,6 +99,8 @@ async function actorFor(admin: ReturnType<typeof createClient>, token: string) {
     role,
     name: cleanText(actor.actor_name, 120) || "Clinician",
     canWrite: role === "resident" || role === "admin",
+    canDeleteOwn: role === "resident",
+    canDeleteAny: role === "admin",
   };
 }
 
@@ -121,6 +123,7 @@ async function audit(
   patientId: string,
   eventType: string,
   actor: { id: string; name: string },
+  deletionReason?: string,
 ) {
   const result = await admin.from("ml_case_document_events").insert({
     document_id: documentId,
@@ -128,6 +131,7 @@ async function audit(
     event_type: eventType,
     actor_id: actor.id,
     actor_name: actor.name,
+    deletion_reason: deletionReason || null,
   });
   if (result.error) throw new HttpError(500, "The document audit event could not be saved.");
 }
@@ -135,7 +139,7 @@ async function audit(
 async function findDocument(admin: ReturnType<typeof createClient>, id: unknown) {
   if (!validUuid(id)) throw new HttpError(400, "Invalid document reference.");
   const result = await admin.from("ml_case_documents").select(
-    "id,patient_id,storage_path,title,document_type,reference_number,page_count,size_bytes,sha256_hex,uploaded_by,uploaded_by_name,status,created_at,retention_until",
+    "id,patient_id,storage_path,title,document_type,reference_number,page_count,size_bytes,sha256_hex,uploaded_by,uploaded_by_name,status,created_at,completed_at,retention_until,deletion_requested_at,deletion_requested_by,deletion_requested_by_name,deletion_reason,deleted_at,deleted_by,deleted_by_name",
   ).eq("id", id).maybeSingle();
   if (result.error || !result.data) throw new HttpError(404, "Document record not found.");
   return result.data;
@@ -164,12 +168,15 @@ Deno.serve(async (req: Request) => {
     if (action === "list") {
       await requirePatient(admin, patientId);
       const result = await admin.from("ml_case_documents").select(
-        "id,patient_id,title,document_type,reference_number,page_count,size_bytes,uploaded_by,uploaded_by_name,status,created_at,completed_at,retention_until",
+        "id,patient_id,title,document_type,reference_number,page_count,size_bytes,uploaded_by,uploaded_by_name,status,created_at,completed_at,retention_until,deletion_requested_at,deletion_requested_by,deletion_requested_by_name,deletion_reason,deleted_at,deleted_by,deleted_by_name",
       ).eq("patient_id", patientId).order("created_at", { ascending: false });
       if (result.error) throw new HttpError(500, "The document list could not be loaded.");
       const rows = (result.data || []).filter((row) =>
-        row.status === "stored" || row.uploaded_by === actor.id
-      );
+        row.status !== "pending" || row.uploaded_by === actor.id
+      ).map((row) => ({
+        ...row,
+        can_delete: actor.canDeleteAny || (actor.canDeleteOwn && row.uploaded_by === actor.id),
+      }));
       for (const row of rows) {
         await audit(admin, row.id, patientId, "list_view", actor);
       }
@@ -237,6 +244,7 @@ Deno.serve(async (req: Request) => {
     if (action === "retry_upload") {
       if (!actor.canWrite) throw new HttpError(403, "Your account is view-only.");
       const doc = await findDocument(admin, body.documentId);
+      if (doc.status !== "pending") throw new HttpError(409, "Only a pending upload can be retried.");
       if (doc.status === "stored") return json({ ok: true, alreadyUploaded: true });
       if (doc.uploaded_by !== actor.id && actor.role !== "admin") {
         throw new HttpError(403, "Only the uploading clinician or an administrator can retry this upload.");
@@ -267,6 +275,9 @@ Deno.serve(async (req: Request) => {
       if (doc.status === "stored") {
         return json({ ok: true, documentId: doc.id, alreadyComplete: true });
       }
+      if (doc.status !== "pending") {
+        throw new HttpError(409, "This document is not in a state that can be completed.");
+      }
 
       const downloaded = await admin.storage.from(BUCKET).download(doc.storage_path);
       if (downloaded.error || !downloaded.data) {
@@ -292,6 +303,65 @@ Deno.serve(async (req: Request) => {
       }
       await audit(admin, doc.id, doc.patient_id, "upload_completed", actor);
       return json({ ok: true, documentId: doc.id });
+    }
+
+    if (action === "delete") {
+      const doc = await findDocument(admin, body.documentId);
+      const allowed = actor.canDeleteAny || (actor.canDeleteOwn && doc.uploaded_by === actor.id);
+      if (!allowed) {
+        throw new HttpError(403, "Only the uploading resident or an administrator can delete this document.");
+      }
+      if (body.confirmation !== "DELETE") {
+        throw new HttpError(400, "Type DELETE to confirm the document deletion.");
+      }
+      const reason = cleanText(body.reason, 500);
+      if (reason.length < 20) {
+        throw new HttpError(400, "Enter a deletion reason of at least 20 characters.");
+      }
+      if (doc.status === "deleted") return json({ ok: true, alreadyDeleted: true });
+      if (doc.status === "pending") {
+        throw new HttpError(409, "This document upload is not yet verified. Complete or resolve the pending upload first.");
+      }
+      if (doc.status !== "stored" && doc.status !== "deletion_pending") {
+        throw new HttpError(409, "This document cannot be deleted from its current state.");
+      }
+
+      if (doc.status === "stored") {
+        const requested = await admin.from("ml_case_documents").update({
+          status: "deletion_pending",
+          deletion_requested_at: new Date().toISOString(),
+          deletion_requested_by: actor.id,
+          deletion_requested_by_name: actor.name,
+          deletion_reason: reason,
+        }).eq("id", doc.id).eq("status", "stored").select("id").maybeSingle();
+        if (requested.error || !requested.data) {
+          throw new HttpError(409, "The deletion request could not be recorded. The file has not been deleted.");
+        }
+        // The reason is committed in the immutable document record before object removal.
+        await audit(admin, doc.id, doc.patient_id, "deletion_requested", actor, reason);
+      } else {
+        // A failed prior attempt is retried only after a fresh explicit confirmation.
+        await audit(admin, doc.id, doc.patient_id, "deletion_retry_requested", actor, reason);
+      }
+
+      const removed = await admin.storage.from(BUCKET).remove([doc.storage_path]);
+      if (removed.error) {
+        await audit(admin, doc.id, doc.patient_id, "deletion_failed", actor, reason).catch(() => {});
+        throw new HttpError(502, "Storage did not confirm deletion. The archive has retained the file's pending-deletion state; retry only after reviewing the record.");
+      }
+
+      const completed = await admin.from("ml_case_documents").update({
+        status: "deleted",
+        deleted_at: new Date().toISOString(),
+        deleted_by: actor.id,
+        deleted_by_name: actor.name,
+      }).eq("id", doc.id).eq("status", "deletion_pending").select("id").maybeSingle();
+      if (completed.error || !completed.data) {
+        await audit(admin, doc.id, doc.patient_id, "deletion_failed", actor, reason).catch(() => {});
+        throw new HttpError(500, "The file was removed, but the tombstone could not be finalised. An administrator must reconcile this record.");
+      }
+      await audit(admin, doc.id, doc.patient_id, "deletion_completed", actor, reason);
+      return json({ ok: true, documentId: doc.id, deleted: true });
     }
 
     if (action === "download") {
