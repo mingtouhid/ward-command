@@ -297,9 +297,7 @@ Deno.serve(async (req: Request) => {
     if (action === "download") {
       const doc = await findDocument(admin, body.documentId);
       if (doc.status !== "stored") throw new HttpError(409, "This document is still being verified.");
-      const signed = await admin.storage.from(BUCKET).createSignedUrl(doc.storage_path, 300, {
-        download: true,
-      });
+      const signed = await admin.storage.from(BUCKET).createSignedUrl(doc.storage_path, 300);
       if (signed.error || !signed.data?.signedUrl) {
         throw new HttpError(500, "A secure document link could not be created.");
       }
