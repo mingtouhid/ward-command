@@ -16,6 +16,8 @@
   let docs = [];
   let lastPdfBlob = null;
   let pendingDocumentId = null;
+  let deleteTargetId = null;
+  let isDeleting = false;
   let isSaving = false;
   let wardOcrPromise = null;
   let pdfLibPromise = null;
@@ -66,6 +68,10 @@
       ".ml-docs-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}" +
       ".ml-docs-btn{min-height:40px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--ghost,var(--panel2));color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;}" +
       ".ml-docs-btn.primary{background:var(--teal);color:var(--btn-ink,#fff);border-color:var(--teal);}" +
+      ".ml-docs-btn.danger{background:var(--danger-bg,rgba(185,28,28,.1));color:var(--danger);border-color:var(--danger);}" +
+      ".ml-docs-btn.danger-solid{background:var(--danger,#b91c1c);color:#fff;border-color:var(--danger,#b91c1c);}" +
+      ".ml-docs-confirm-phrase{font-weight:800;letter-spacing:.08em;text-transform:uppercase;}" +
+      ".ml-docs-warning{border:1px solid var(--danger);background:var(--danger-bg,rgba(185,28,28,.1));color:var(--danger);padding:12px;border-radius:12px;font-size:12px;line-height:1.5;margin:10px 0;}" +
       ".ml-docs-btn:disabled{opacity:.55;cursor:wait;}" +
       ".ml-docs-field{display:block;margin:10px 0;}" +
       ".ml-docs-field>span{display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:var(--muted);}" +
@@ -158,7 +164,7 @@
       : "";
     return '<div class="ml-docs-head"><h2>Medico-legal documents</h2><button class="ml-docs-btn" type="button" onclick="WardMLDocs.close()">Close</button></div>' +
       '<p class="ml-docs-sub">' + esc(context.patientName || "Patient") + ' · ' + esc(context.patientId || "") + '</p>' +
-      '<p class="ml-docs-note">Scanned PDFs are stored in a private archive. The app does not provide a delete or replace action. Each completed record carries a 20-year minimum retention date.</p>' +
+      '<p class="ml-docs-note">Scanned PDFs are stored in a private archive. Completed records carry a 20-year minimum retention date. There is no automatic deletion or expiry. Manual deletion is restricted and permanently audited.</p>' +
       '<div class="ml-docs-actions">' + uploadButton + '<button class="ml-docs-btn" type="button" onclick="WardMLDocs.refresh()">Refresh</button></div>' +
       '<div id="mlDocumentsList"><p class="ml-docs-sub">Loading archive…</p></div>' +
       '<div id="mlDocError" class="ml-docs-error" role="alert" style="display:none"></div>' +
@@ -174,17 +180,93 @@
     }
     host.innerHTML = docs.map(function (doc) {
       const pending = doc.status === "pending";
+      const deletionPending = doc.status === "deletion_pending";
+      const deleted = doc.status === "deleted";
       const type = DOC_TYPES[doc.document_type] || "Other";
       const ref = doc.reference_number ? " · Ref: " + esc(doc.reference_number) : "";
-      const actions = pending
-        ? '<div class="ml-docs-actions"><button class="ml-docs-btn" type="button" onclick="WardMLDocs.verifyPending(\'' + esc(doc.id) + '\')">Verify upload</button></div>'
-        : '<div class="ml-docs-actions"><button class="ml-docs-btn primary" type="button" onclick="WardMLDocs.download(\'' + esc(doc.id) + '\')">Open / print PDF</button></div>';
+      let actions = "";
+      if (pending) {
+        actions = '<div class="ml-docs-actions"><button class="ml-docs-btn" type="button" onclick="WardMLDocs.verifyPending(\'' + esc(doc.id) + '\')">Verify upload</button></div>';
+      } else if (deletionPending) {
+        actions = doc.can_delete
+          ? '<div class="ml-docs-actions"><button class="ml-docs-btn danger" type="button" onclick="WardMLDocs.openDeleteConfirm(\'' + esc(doc.id) + '\')">Retry deletion · confirm again</button></div>'
+          : "";
+      } else if (!deleted) {
+        actions = '<div class="ml-docs-actions"><button class="ml-docs-btn primary" type="button" onclick="WardMLDocs.download(\'' + esc(doc.id) + '\')">Open / print PDF</button>' +
+          (doc.can_delete ? '<button class="ml-docs-btn danger" type="button" onclick="WardMLDocs.openDeleteConfirm(\'' + esc(doc.id) + '\')">Delete</button>' : '') + '</div>';
+      }
+      let status = "";
+      if (pending) status = '<span style="color:var(--warn)">Pending verification — not yet part of the completed archive</span>';
+      else if (deletionPending) status = '<span style="color:var(--danger)">Deletion pending — file may still exist. No automatic retry will occur.</span><br>Request recorded ' + esc(dateLabel(doc.deletion_requested_at)) + ' by ' + esc(doc.deletion_requested_by_name || "Clinician") + '<br>Reason: ' + esc(doc.deletion_reason || "Not recorded");
+      else if (deleted) status = '<span style="color:var(--muted)">File deleted manually</span><br>Deleted ' + esc(dateLabel(doc.deleted_at)) + ' by ' + esc(doc.deleted_by_name || "Clinician") + '<br>Reason: ' + esc(doc.deletion_reason || "Not recorded");
+      else status = 'Retain until ' + esc(dateLabel(doc.retention_until));
       return '<div class="ml-docs-card"><b>' + esc(doc.title) + '</b>' +
         '<div class="ml-docs-meta">' + esc(type) + ' · ' + Number(doc.page_count || 0) + ' pages · ' + sizeLabel(doc.size_bytes) + ref + '<br>' +
-        'Uploaded ' + esc(dateLabel(doc.created_at)) + ' by ' + esc(doc.uploaded_by_name || "Clinician") + '<br>' +
-        (pending ? '<span style="color:var(--warn)">Pending verification — not yet part of the completed archive</span>' :
-          'Retain until ' + esc(dateLabel(doc.retention_until))) + '</div>' + actions + '</div>';
+        'Uploaded ' + esc(dateLabel(doc.created_at)) + ' by ' + esc(doc.uploaded_by_name || "Clinician") + '<br>' + status + '</div>' + actions + '</div>';
     }).join("");
+  }
+
+  function deleteConfirmHtml(doc) {
+    const isRetry = doc.status === "deletion_pending";
+    return '<div class="ml-docs-head"><h2>' + (isRetry ? "Retry document deletion" : "Delete medico-legal document") + '</h2><button class="ml-docs-btn" type="button" onclick="WardMLDocs.open()">Back</button></div>' +
+      '<p class="ml-docs-sub">' + esc(doc.title) + ' · ' + Number(doc.page_count || 0) + ' pages · ' + sizeLabel(doc.size_bytes) + '</p>' +
+      '<div class="ml-docs-warning"><b>PERMANENT FILE DELETION</b><br>This removes the PDF file from the private archive. The electronic file cannot be restored through Ward Sync. The database audit record, uploader details, checksum, timestamps and deletion reason will remain. Check for a court direction, police request, legal hold, statutory retention duty and an approved backup before proceeding. Do not delete the only available evidentiary copy.</div>' +
+      '<label class="ml-docs-field"><span>Reason for deletion (required; at least 20 characters)</span><textarea id="mlDocDeleteReason" rows="4" maxlength="500" placeholder="Record the specific reason and authorisation for deleting this file." oninput="WardMLDocs.updateDeleteConfirmState()"></textarea></label>' +
+      '<label class="ml-docs-field"><span>Type DELETE to confirm</span><input id="mlDocDeletePhrase" class="ml-docs-confirm-phrase" maxlength="6" autocomplete="off" placeholder="DELETE" oninput="WardMLDocs.updateDeleteConfirmState()"></label>' +
+      '<label class="ml-docs-field"><input id="mlDocDeleteAck" type="checkbox" onchange="WardMLDocs.updateDeleteConfirmState()"> I have authority to delete this record, checked legal/retention requirements and understand that the PDF will be permanently removed while its audit tombstone remains.</label>' +
+      '<div id="mlDocError" class="ml-docs-error" role="alert" style="display:none"></div>' +
+      '<div class="ml-docs-actions"><button class="ml-docs-btn" type="button" onclick="WardMLDocs.open()">Cancel</button><button class="ml-docs-btn danger-solid" id="mlDocDeleteFinal" type="button" onclick="WardMLDocs.confirmDelete()" disabled>' + (isRetry ? "Confirm retry deletion" : "Continue to final warning") + '</button></div>';
+  }
+
+  function openDeleteConfirm(documentId) {
+    const doc = docs.find(function (row) { return row.id === documentId; });
+    if (!doc || !doc.can_delete || (doc.status !== "stored" && doc.status !== "deletion_pending")) return;
+    deleteTargetId = documentId;
+    mount(deleteConfirmHtml(doc));
+  }
+
+  function updateDeleteConfirmState() {
+    const reason = overlay && overlay.querySelector("#mlDocDeleteReason");
+    const phrase = overlay && overlay.querySelector("#mlDocDeletePhrase");
+    const ack = overlay && overlay.querySelector("#mlDocDeleteAck");
+    const button = overlay && overlay.querySelector("#mlDocDeleteFinal");
+    if (!button) return;
+    button.disabled = isDeleting || !reason || reason.value.trim().length < 20 ||
+      !phrase || phrase.value.trim() !== "DELETE" || !ack || !ack.checked;
+  }
+
+  async function confirmDelete() {
+    if (isDeleting || !deleteTargetId) return;
+    const reasonNode = overlay && overlay.querySelector("#mlDocDeleteReason");
+    const phraseNode = overlay && overlay.querySelector("#mlDocDeletePhrase");
+    const ackNode = overlay && overlay.querySelector("#mlDocDeleteAck");
+    const reason = reasonNode ? reasonNode.value.trim() : "";
+    if (reason.length < 20 || reason.length > 500 || !phraseNode || phraseNode.value.trim() !== "DELETE" || !ackNode || !ackNode.checked) {
+      showError("A reason of at least 20 characters, the exact word DELETE and the acknowledgement are required.");
+      return;
+    }
+    const doc = docs.find(function (row) { return row.id === deleteTargetId; });
+    if (!doc) return showError("The document record could not be found. Refresh the archive.");
+    const finalOk = window.confirm(
+      "FINAL CONFIRMATION\n\nDelete the PDF for: " + doc.title +
+      "?\n\nThis is an irreversible manual action. The reason, your identity and the deletion time will be recorded. The file will not be deleted automatically at any later date.\n\nPress OK only if you have verified authority and legal retention requirements."
+    );
+    if (!finalOk) return;
+
+    const button = overlay.querySelector("#mlDocDeleteFinal");
+    isDeleting = true;
+    if (button) { button.disabled = true; button.textContent = "Recording and deleting…"; }
+    try {
+      await invoke("delete", { documentId: deleteTargetId, reason: reason, confirmation: "DELETE" });
+      isDeleting = false;
+      deleteTargetId = null;
+      mount(managerHtml());
+      await refresh();
+    } catch (error) {
+      isDeleting = false;
+      showError(error.message || "The deletion could not be completed.");
+      if (button) { button.disabled = false; button.textContent = "Retry only after reviewing"; }
+    }
   }
 
   async function refresh() {
@@ -735,7 +817,7 @@
         if (!retry.alreadyUploaded) {
           const upload = await context.client.storage.from(BUCKET).uploadToSignedUrl(
             retry.path, retry.uploadToken, lastPdfBlob,
-            { contentType: "application/pdf", cacheControl: "0", upsert: false }
+            { contentType: "application/pdf", cacheControl: "0", upsert: true }
           );
           if (upload.error) throw new Error("The retry upload failed. Keep the source scan and try again.");
         }
@@ -786,6 +868,9 @@
     removePage: removePage,
     save: save,
     verifyPending: verifyPending,
+    openDeleteConfirm: openDeleteConfirm,
+    updateDeleteConfirmState: updateDeleteConfirmState,
+    confirmDelete: confirmDelete,
     download: download
   };
 })();
