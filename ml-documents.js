@@ -332,6 +332,7 @@
       });
       updatePageTray();
     } catch (error) {
+      updatePageTray();
       showError(error.message);
     }
   }
@@ -648,7 +649,7 @@
         if (!retry.alreadyUploaded) {
           const upload = await context.client.storage.from(BUCKET).uploadToSignedUrl(
             retry.path, retry.uploadToken, lastPdfBlob,
-            { contentType: "application/pdf", cacheControl: "0", upsert: false }
+            { contentType: "application/pdf", cacheControl: "0", upsert: true }
           );
           if (upload.error) throw new Error("The retry upload failed. Keep the source scan and try again.");
         }
