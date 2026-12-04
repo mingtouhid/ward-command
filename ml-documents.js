@@ -223,7 +223,7 @@
       '<div class="ml-docs-actions">' +
       (canCamera ? '<button class="ml-docs-btn primary" type="button" onclick="WardMLDocs.startCamera()">Start camera</button>' : '') +
       '<label class="ml-docs-btn" for="mlDocFiles">Add images / PDF</label>' +
-      '<input id="mlDocFiles" type="file" accept="application/pdf,image/*" multiple style="display:none" onchange="WardMLDocs.addFiles(this.files);this.value=''">' +
+      '<input id="mlDocFiles" type="file" accept="application/pdf,image/*" multiple style="display:none" onchange="WardMLDocs.addFiles(this.files)">' +
       '</div>' +
       '<video id="mlDocVideo" class="ml-docs-camera" playsinline autoplay muted></video>' +
       '<div class="ml-docs-actions"><button class="ml-docs-btn primary" id="mlDocCapture" type="button" onclick="WardMLDocs.capturePage()" disabled>Capture page</button><button class="ml-docs-btn" type="button" onclick="WardMLDocs.stopCamera()">Stop camera</button></div>' +
@@ -318,6 +318,8 @@
 
   function addFiles(fileList) {
     const selected = Array.from(fileList || []);
+    const picker = overlay && overlay.querySelector("#mlDocFiles");
+    if (picker) picker.value = "";
     try {
       selected.forEach(function (file) {
         const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
