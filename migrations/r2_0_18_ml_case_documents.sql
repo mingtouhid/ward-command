@@ -23,7 +23,7 @@ create table if not exists public.ml_case_documents (
   status text not null default 'pending' check (status in ('pending', 'stored')),
   created_at timestamptz not null default now(),
   completed_at timestamptz,
-  retention_until timestamptz generated always as (created_at + interval '20 years') stored,
+  retention_until timestamptz not null default (now() + interval '20 years'),
   constraint ml_case_documents_storage_path_format
     check (storage_path ~ '^cases/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+[.]pdf$'),
   constraint ml_case_documents_completion_state
