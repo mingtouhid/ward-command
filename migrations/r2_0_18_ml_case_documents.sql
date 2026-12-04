@@ -173,10 +173,10 @@ create trigger ml_case_document_events_immutable
   for each row execute function public.ml_case_document_events_immutable_guard();
 
 comment on table public.ml_case_documents is
-  'Append-only index for scanned medico-legal patient documents. Binary files are stored in the private ml-case-documents Storage bucket. Application retention is at least 20 years; immutable off-site backup is a separate operational requirement.';
+  'Immutable identity metadata with strictly constrained upload/deletion state transitions for scanned medico-legal patient documents. Removed files retain a permanent database tombstone and audit trail. Binary files are stored in the private ml-case-documents Storage bucket.';
 comment on column public.ml_case_documents.retention_until is
   'Minimum retention end date: 20 years after record creation.';
 comment on table public.ml_case_document_events is
-  'Append-only audit trail for ML document upload, listing, download-link issuance and explicitly requested deletion attempts.';
+  'Append-only audit trail for ML document upload, listing, download-link issuance and explicitly requested manual deletion attempts.';
 
 commit;
