@@ -8355,7 +8355,7 @@ function ev(pid,title,ok,kind,detail,opts){
     actorName:(user()&&(user().displayName||user().username))||rname(S.userId),
     patientName:p?p.name:"",
     bed:pid?bedOf(pid):"",
-    at:now(),
+    at:opts&&opts.at?opts.at:now(),
     ok:ok!==false,
     kind:kind||evKind(title)
   };
@@ -20088,13 +20088,24 @@ function pgtNotes(id){
   const fromLog=(S.events||[]).filter(e=>e.pid===id&&(e.kind==="pgt"||/^pgt note/i.test(e.title||""))).map(e=>({
     at:e.at,by:e.by,byName:e.actorName||rname(e.by),text:e.detail||e.title||""
   }));
-  const seen=new Set();
-  const all=fromSnap.concat(fromLog).filter(n=>{
-    const k=(n.at||"")+"|"+(n.text||"");
-    if(seen.has(k)||!(n.text||"").trim())return false;
-    seen.add(k);return true;
-  }).sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
-  return all;
+  const all=[];
+  fromSnap.concat(fromLog).forEach(n=>{
+    const text=String(n.text||"").replace(/\s+/g," ").trim();
+    if(!text)return;
+    const at=Date.parse(n.at||"");
+    const actor=String(n.by||n.byName||"").trim().toLowerCase();
+    // One saved PGT note is mirrored in both patient_snapshots and activity_log.
+    // Those two writes used separate timestamps; collapse only a matching
+    // author + identical note created within five seconds.
+    const duplicate=all.some(x=>{
+      const otherText=String(x.text||"").replace(/\s+/g," ").trim();
+      const otherAt=Date.parse(x.at||"");
+      const otherActor=String(x.by||x.byName||"").trim().toLowerCase();
+      return text===otherText&&actor===otherActor&&Number.isFinite(at)&&Number.isFinite(otherAt)&&Math.abs(at-otherAt)<=5000;
+    });
+    if(!duplicate)all.push(n);
+  });
+  return all.sort((a,b)=>(Date.parse(b.at||"")||0)-(Date.parse(a.at||"")||0));
 }
 function pgtNotePreview(id){
   const last=pgtNotes(id)[0];
@@ -20190,7 +20201,7 @@ async function savePgtNote(){
   const note={id:uid("n"),at:now(),by:S.userId,byName:(user()&&(user().displayName||user().username))||rname(S.userId),text:t};
   sn.by=S.userId; sn.at=note.at;
   sn.notes=(sn.notes||[]).concat([note]).slice(-40);
-  const e=ev(id,"PGT note",true,"pgt",t);
+  const e=ev(id,"PGT note",true,"pgt",t,{at:note.at});
   qPgtNote(id,note); save();
   let ok=true, queued=false, msg="";
   try{
