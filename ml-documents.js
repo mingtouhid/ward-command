@@ -606,13 +606,16 @@
       const scan = await imagePageToPng(item, mode);
       warnings.push.apply(warnings, scan.warnings);
       const image = await pdf.embedPng(scan.bytes);
-      const ratio = Math.min(A4_W / image.width, A4_H / image.height);
+      const landscape = image.width > image.height;
+      const pageWidth = landscape ? A4_H : A4_W;
+      const pageHeight = landscape ? A4_W : A4_H;
+      const ratio = Math.min(pageWidth / image.width, pageHeight / image.height);
       const width = image.width * ratio;
       const height = image.height * ratio;
-      const page = pdf.addPage([A4_W, A4_H]);
+      const page = pdf.addPage([pageWidth, pageHeight]);
       page.drawImage(image, {
-        x: (A4_W - width) / 2,
-        y: (A4_H - height) / 2,
+        x: (pageWidth - width) / 2,
+        y: (pageHeight - height) / 2,
         width: width,
         height: height
       });
