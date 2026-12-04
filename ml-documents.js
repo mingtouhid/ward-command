@@ -112,6 +112,7 @@
     pages = [];
     lastPdfBlob = null;
     pendingDocumentId = null;
+    deleteTargetId = null;
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     overlay = null;
   }
