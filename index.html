@@ -20090,7 +20090,7 @@ function pgtNotes(id){
   }));
   const all=[];
   fromSnap.concat(fromLog).forEach(n=>{
-    const text=String(n.text||"").replace(/\\s+/g," ").trim();
+    const text=String(n.text||"").replace(/\s+/g," ").trim();
     if(!text)return;
     const at=Date.parse(n.at||"");
     const actor=String(n.by||n.byName||"").trim().toLowerCase();
@@ -20098,7 +20098,7 @@ function pgtNotes(id){
     // Those two writes used separate timestamps; collapse only a matching
     // author + identical note created within five seconds.
     const duplicate=all.some(x=>{
-      const otherText=String(x.text||"").replace(/\\s+/g," ").trim();
+      const otherText=String(x.text||"").replace(/\s+/g," ").trim();
       const otherAt=Date.parse(x.at||"");
       const otherActor=String(x.by||x.byName||"").trim().toLowerCase();
       return text===otherText&&actor===otherActor&&Number.isFinite(at)&&Number.isFinite(otherAt)&&Math.abs(at-otherAt)<=5000;
