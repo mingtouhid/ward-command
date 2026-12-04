@@ -1,7 +1,7 @@
 -- Ward Sync R2.0.18 — Medico-legal document archive.
 -- Metadata is private to the Edge Function service role. File bytes live in a private
 -- Supabase Storage bucket created through the Storage API by the Edge Function.
--- Completed records are append-only; patient and staff rows cannot be deleted while referenced.
+-- Completed records are append-only; patient rows cannot be deleted while referenced. Staff IDs/names are retained as immutable audit snapshots.
 
 begin;
 
