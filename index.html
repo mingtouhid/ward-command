@@ -11717,7 +11717,7 @@ function disDraftLoadCloud(id){
     const localAt=Date.parse(local&&local.savedAt||"")||0;
     const remoteAt=Date.parse(payload.updated_at||remote&&remote.savedAt||"")||0;
     let chosen=remote&&(!local||remoteAt>=localAt)?remote:local;
-    if(local&&remote&&localAt>remoteAt){
+    if(local&&(!remote||localAt>remoteAt)){
       try{
         const synced=await sb.rpc("ward_save_discharge_draft",{p_token:sessionTok,p_patient_id:id,p_draft:local});
         if(synced&&!synced.error&&synced.data&&synced.data.ok)chosen=local;
