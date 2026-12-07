@@ -11740,6 +11740,7 @@ function disDraftLoadCloud(id){
     return local;
   });
 }
+window.addEventListener("online",()=>{if(ui.disForm&&ui.ctab==="out"&&ui.disId)disDraftLoadCloud(ui.disId)});
 function disDraftApply(id){
   const keep=ui.disDraftPatientId===id&&ui.disDraftData?ui.disDraftData:disDraftGet(id);
   if(!keep)return;
