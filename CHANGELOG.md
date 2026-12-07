@@ -1,3 +1,15 @@
+## 2026-12-07 — Discharge form draft persistence (R2.0.19)
+
+### Fixed
+- Save and restore the full discharge form draft, including diagnoses, discharge mode/outcome, date/time, requester and transfer details, treatment/ECT values, advice/review, MRD number, and medication selections/new medication rows.
+- Verify device storage writes instead of displaying a false success message when local storage is unavailable or full.
+- Back drafts up to Supabase and reload the latest saved draft when a resident reopens the discharge form; retain device-only saving as an offline fallback with an explicit status message.
+- Store drafts separately from completed discharge certificates. Ward-session RPCs enforce resident authorization, and drafts are removed in the same database transaction that changes a patient's status to discharged.
+
+### Preserved
+- The existing atomic discharge, transfer, discharge MSE/review, completed-certificate edit, and certificate-print workflows remain unchanged.
+- Client version: `R2.0.19`; service-worker cache: `ward-sync-pwa-r2.0.0-59`.
+
 ## 2026-11-27 — Mobile resident Home hero card redesign
 
 ### Changed
