@@ -7841,7 +7841,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.19";
+const APP_VERSION="R2.0.20";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -22388,7 +22388,7 @@ function recordView(){
         <h2 class="page-title">Clinical record</h2>
         <p class="tiny" style="margin-top:2px">${esc(p.name)} · ${esc(b?b.no:"—")}${p.hospitalNo?` · ${esc(p.hospitalNo)}`:""}${mrdLabel(p)?` · ${esc(mrdLabel(p))}`:""}</p>
       </div>
-      <div class="record-actions">${certBtnHtml(p,"sm")}${dedBtnHtml(p,"sm ghost")}<button class="btn sm ghost" onclick="labList('${p.id}')">Investigations</button><button class="btn sm ghost" onclick="exportPatientRecord('${p.id}')">Export PDF</button></div>
+      <div class="record-actions">${dedBtnHtml(p,"sm ghost")}<button class="btn sm ghost" onclick="labList('${p.id}')">Investigations</button><button class="btn sm ghost" onclick="exportPatientRecord('${p.id}')">Export PDF</button></div>
     </div>
     ${items.length?`<div class="record-list">${items.map(it=>recordItemHtml(it,p.id)).join("")}</div>`:`<div class="card"><p class="sm">No clinical events recorded yet.</p></div>`}`;
 }
@@ -22407,7 +22407,10 @@ function dischargeSummaryView(){
     <section class="card ws-discharge-summary-card">
       <div class="ws-dsummary-head">
         <div class="ws-dsummary-heading"><p class="kicker">DISCHARGE SUMMARY</p><h2>${esc(p.name)}</h2></div>
-        <button class="btn sm ghost ws-dsummary-history" type="button" onclick="go('record','${esc(p.id)}',1)">History</button>
+        <div class="ws-dsummary-actions">
+          ${certBtnHtml(p,"sm")}
+          <button class="btn sm ghost ws-dsummary-history" type="button" onclick="go('record','${esc(p.id)}',1)">History</button>
+        </div>
       </div>
       <div class="ws-dsummary-dates">
         ${dateTile("DATE OF ADMISSION",admissionAt,"admission")}
@@ -33667,7 +33670,7 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
 
 <style id="ward-sync-discharge-summary-page-v1">
 #app.app .ws-discharge-summary-card{padding:14px;display:flex;flex-direction:column;gap:13px}
-#app.app .ws-dsummary-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+#app.app .ws-dsummary-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px} #app.app .ws-dsummary-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none} #app.app .ws-dsummary-actions .btn{white-space:nowrap}
 #app.app .ws-dsummary-heading{min-width:0;flex:1 1 auto}
 #app.app .ws-dsummary-heading .kicker{margin-bottom:4px}
 #app.app .ws-dsummary-heading h2{font-size:20px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}
