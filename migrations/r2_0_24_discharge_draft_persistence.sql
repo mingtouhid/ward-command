@@ -63,7 +63,7 @@ begin
   where id=v_patient_id
   for update;
   if not found then raise exception 'Patient not found'; end if;
-  if v_status not in ('admitted','observation') then
+  if coalesce(v_status,'') not in ('admitted','observation') then
     raise exception 'Discharge drafts can only be saved for an active patient';
   end if;
 
@@ -128,7 +128,7 @@ begin
   where id=v_patient_id;
   if not found then raise exception 'Patient not found'; end if;
 
-  if v_status not in ('admitted','observation') then
+  if coalesce(v_status,'') not in ('admitted','observation') then
     return jsonb_build_object('ok', true, 'patient_id', v_patient_id, 'draft', null);
   end if;
 
