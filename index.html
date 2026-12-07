@@ -7841,7 +7841,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.18";
+const APP_VERSION="R2.0.19";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -11652,21 +11652,101 @@ function recentDischargeGroups(list){
   });
 }
 function disDraftKey(id){return "ws_dis_draft_"+id}
-function disDraftGet(id){ try{return JSON.parse(localStorage.getItem(disDraftKey(id))||"null")}catch(e){return null} }
-function disDraftSaveNow(){
+function disDraftGet(id){
+  try{
+    const value=JSON.parse(localStorage.getItem(disDraftKey(id))||"null");
+    return value&&typeof value==="object"&&!Array.isArray(value)?value:null;
+  }catch(e){return null}
+}
+async function disDraftSaveNow(){
+  if(!needWrite())return;
   censusDraft();
-  const id=ui.disId; if(!id) return;
+  const id=ui.disId;
+  if(!id){toast("Select a patient first.","bad");return}
   const d=ui.census||{};
   const st=disTransferDeptState(d);
-  const keep={ddx:d.ddx,ddx2:d.ddx2,ddx3:d.ddx3,dcomorb:d.dcomorb,mode:d.mode,outcome:d.outcome,ddate:d.ddate,dadvice:d.dadvice,dreview:d.dreview,treat:d.treat,dmrd:d.dmrd,dnomeds:!!d.dnomeds,dreq:d.dreq,dreqName:d.dreqName,transferDept:disTransferDeptVal(d),transferDeptChoice:st.choice,transferDeptOther:st.other,transferReason:d.transferReason};
-  try{localStorage.setItem(disDraftKey(id),JSON.stringify(keep))}catch(e){}
-  ui.disPreview=false;
-  toast("Draft saved. This patient is still admitted.","ok");
+  const medState=ui.obsClose&&String(ui.obsClose.pid)===String(id)?ui.obsClose:{};
+  const keep={
+    version:2,patientId:id,savedAt:now(),
+    ddx:d.ddx,ddx2:d.ddx2,ddx3:d.ddx3,dcomorb:d.dcomorb,
+    mode:d.mode,outcome:d.outcome,ddate:d.ddate,
+    dadvice:d.dadvice,dreview:d.dreview,
+    treat:Array.isArray(d.treat)?d.treat.slice():["conservative"],
+    dect:d.dect==null?null:d.dect,
+    dmrd:d.dmrd,dnomeds:!!d.dnomeds,
+    dreq:Array.isArray(d.dreq)?d.dreq.slice():[],dreqName:d.dreqName,
+    transferDept:disTransferDeptVal(d),transferDeptChoice:st.choice,
+    transferDeptOther:st.other,transferReason:d.transferReason,
+    meds:{
+      sel:Object.assign({},medState.sel||{}),
+      add:Array.isArray(medState.add)?medState.add.map(m=>Object.assign({},m)):[]
+    }
+  };
+  let raw="",localSaved=false,cloudSaved=false;
+  try{raw=JSON.stringify(keep)}catch(e){toast("Draft could not be prepared. Please try again.","bad");return}
+  try{
+    localStorage.setItem(disDraftKey(id),raw);
+    localSaved=localStorage.getItem(disDraftKey(id))===raw;
+  }catch(e){localSaved=false}
+  ui.disDraftLoadSeq=(ui.disDraftLoadSeq||0)+1;
+  if(sb&&sessionTok&&navigator.onLine!==false){
+    try{
+      const result=await sb.rpc("ward_save_discharge_draft",{p_token:sessionTok,p_patient_id:id,p_draft:keep});
+      if(result&&result.error)throw result.error;
+      cloudSaved=!!(result&&result.data&&result.data.ok);
+      if(!cloudSaved)throw new Error("The server did not confirm the draft save");
+    }catch(e){console.warn("Discharge draft cloud save failed",e)}
+  }
+  if(!localSaved&&!cloudSaved){
+    toast("Draft could not be saved. Check your connection or device storage and retry.","bad");
+    return;
+  }
+  ui.disDraftData=keep;ui.disDraftPatientId=id;ui.disDraftAsked=id;
+  ui.disDraftHit=false;ui.disDraftDismissedId=id;ui.disPreview=false;
+  toast(cloudSaved?"Draft saved and synced.":(localSaved?"Draft saved on this device only. Cloud backup is unavailable.":"Draft saved to the server; the device copy could not be stored."),cloudSaved?"ok":"info");
   render();
 }
+function disDraftLoadCloud(id){
+  if(!id||!sb||!sessionTok||navigator.onLine===false||!canWrite())return Promise.resolve(null);
+  const seq=ui.disDraftLoadSeq=(ui.disDraftLoadSeq||0)+1;
+  const local=disDraftGet(id);
+  return sb.rpc("ward_get_discharge_draft",{p_token:sessionTok,p_patient_id:id}).then(async result=>{
+    if(result&&result.error)throw result.error;
+    const payload=result&&result.data||{};
+    const remote=payload.draft&&typeof payload.draft==="object"&&!Array.isArray(payload.draft)?payload.draft:null;
+    const localAt=Date.parse(local&&local.savedAt||"")||0;
+    const remoteAt=Date.parse(payload.updated_at||remote&&remote.savedAt||"")||0;
+    let chosen=remote&&(!local||remoteAt>=localAt)?remote:local;
+    if(local&&(!remote||localAt>remoteAt)){
+      try{
+        const synced=await sb.rpc("ward_save_discharge_draft",{p_token:sessionTok,p_patient_id:id,p_draft:local});
+        if(synced&&!synced.error&&synced.data&&synced.data.ok)chosen=local;
+      }catch(e){console.warn("Offline discharge draft sync failed",e)}
+    }
+    if(seq!==ui.disDraftLoadSeq||String(ui.disId)!==String(id))return chosen;
+    ui.disDraftPatientId=id;ui.disDraftData=chosen||null;
+    if(remote&&chosen===remote){
+      try{localStorage.setItem(disDraftKey(id),JSON.stringify(remote))}catch(e){}
+    }
+    if(ui.disDraftDismissedId!==id)ui.disDraftHit=!!chosen;
+    if(ui.disForm&&ui.ctab==="out"&&route&&route.page==="census"&&String(ui.disId)===String(id))render({bg:1});
+    return chosen;
+  }).catch(e=>{
+    console.warn("Discharge draft cloud load failed; retaining device draft",e);
+    if(seq===ui.disDraftLoadSeq&&String(ui.disId)===String(id)){
+      ui.disDraftPatientId=id;ui.disDraftData=local||null;
+      if(ui.disDraftDismissedId!==id)ui.disDraftHit=!!local;
+    }
+    return local;
+  });
+}
+window.addEventListener("online",()=>{if(ui.disForm&&ui.ctab==="out"&&ui.disId)disDraftLoadCloud(ui.disId)});
 function disDraftApply(id){
-  const keep=disDraftGet(id); if(!keep) return;
-  ui.census=Object.assign(ui.census||{}, keep, {ddxPid:id,ddx2Pid:id});
+  const keep=ui.disDraftPatientId===id&&ui.disDraftData?ui.disDraftData:disDraftGet(id);
+  if(!keep)return;
+  ui.census=Object.assign(ui.census||{},keep,{ddxPid:id,ddx2Pid:id});
+  if(Array.isArray(keep.treat))ui.census.treat=keep.treat.slice();
+  if(keep.dect!==undefined)ui.census.dect=keep.dect;
   const st=disTransferDeptState(ui.census);
   ui.census.transferDeptChoice=st.choice;
   ui.census.transferDeptOther=st.other;
@@ -11675,9 +11755,18 @@ function disDraftApply(id){
   ui.fields.dmode=ui.census.mode||"advice";
   ui.fields.dout=ui.census.outcome||"improved";
   ui.fields.dtransferdeptPick=st.choice||"";
+  const meds=keep.meds&&typeof keep.meds==="object"?keep.meds:{};
+  ui.obsClose={
+    pid:id,mode:"close",open:true,dis:true,
+    sel:Object.assign({},meds.sel||{}),
+    add:Array.isArray(meds.add)?meds.add.map(m=>Object.assign({},m)):[]
+  };
+  try{dmSyncFields()}catch(e){}
   ui.disTransferErr={};
-  ui.disDraftHit=false; ui.disForm=true; render();
+  ui.disDraftHit=false;ui.disDraftDismissedId=id;
+  ui.disForm=true;render();
 }
+
 function disReviewOpen(){
   censusDraft();
   const id=ui.disId; const p=patient(id); if(!p) return;
@@ -13311,6 +13400,7 @@ function openSnapDischargeNow(pid,draft){
   ui.ctab="out";
   ui.disListOnly=false;
   ui.disId=p.id;
+  ui.disDraftAsked=null;ui.disDraftHit=false;ui.disDraftData=null;ui.disDraftPatientId=null;ui.disDraftDismissedId=null;ui.disDraftLoadSeq=(ui.disDraftLoadSeq||0)+1;
   ui.disForm=true;
   const startMode=draft&&draft.mode==="transfer"?"transfer":"advice";
   const startOutcome=draft&&draft.outcome?draft.outcome:"improved";
@@ -16875,8 +16965,8 @@ function censusView(){
   if(tab==="out"){
     const pid=ui.disId||"";
     const p=pid?patient(pid):null;
-    if(p && d.ddxPid!==p.id){ d.ddx=p.diagnosis||""; d.ddx2=p.dx2||""; d.ddx3=p.dx3||""; d.dcomorb=p.comorb||""; d.ddxPid=p.id; d.dadvice=""; d.dreview=""; d.dnomeds=false; d.dmrd=""; d.dect=null; d.transferDept=""; d.transferDeptChoice=""; d.transferDeptOther=""; d.transferReason=""; ui.disTransferErr={}; if(ui.fields)delete ui.fields.dtransferdeptPick; d.treat=disDefaultTreat(p); disMedsReset(p.id); ui.disDraftAsked=null; }
-    if(p && ui.disForm && ui.disDraftAsked!==p.id){ ui.disDraftAsked=p.id; ui.disDraftHit=!!disDraftGet(p.id); }
+    if(p && d.ddxPid!==p.id){ d.ddx=p.diagnosis||""; d.ddx2=p.dx2||""; d.ddx3=p.dx3||""; d.dcomorb=p.comorb||""; d.ddxPid=p.id; d.dadvice=""; d.dreview=""; d.dnomeds=false; d.dmrd=""; d.dect=null; d.transferDept=""; d.transferDeptChoice=""; d.transferDeptOther=""; d.transferReason=""; ui.disTransferErr={}; if(ui.fields)delete ui.fields.dtransferdeptPick; d.treat=disDefaultTreat(p); disMedsReset(p.id); ui.disDraftAsked=null; ui.disDraftHit=false;ui.disDraftData=null;ui.disDraftPatientId=null;ui.disDraftDismissedId=null;ui.disDraftLoadSeq=(ui.disDraftLoadSeq||0)+1; }
+    if(p && ui.disForm && ui.disDraftAsked!==p.id){ ui.disDraftAsked=p.id; const local=disDraftGet(p.id);ui.disDraftData=local;ui.disDraftPatientId=p.id;ui.disDraftHit=!!local;disDraftLoadCloud(p.id); }
     const needMrd=disNeedsMrd(p), mrdOff=(needMrd&&!normMrd(d.dmrd))||((d.mode||"advice")==="dama"&&!disReqNorm(d.dreq,"dama").length);
     const curDx=d.ddx!=null?d.ddx:(p&&p.diagnosis||"");
     const treat=d.treat||["conservative"];
@@ -16911,7 +17001,7 @@ function censusView(){
         </label>
         ${p?`<p class="tiny">${esc(p.hospitalNo||p.code)}${mrdLabel(p)?" · "+esc(mrdLabel(p)):""} · ${p.age}${p.sex} · ${esc(p.diagnosis||"")}</p>`:`<p class="tiny">Choose a patient to enable discharge.</p>`}
       </div>
-      ${form?"":`<button class="btn block ${p?"danger":"idle"}" id="disContinue" ${p?"":"disabled"} onclick="if(!ui.disId)return;r17EnterDischarge(ui.disId,function(){censusDraft();ui.disForm=true;render()})" style="margin-bottom:10px">Continue</button>`}
+      ${form?"":`<button class="btn block ${p?"danger":"idle"}" id="disContinue" ${p?"":"disabled"} onclick="if(!ui.disId)return;r17EnterDischarge(ui.disId,function(){censusDraft();ui.disDraftAsked=null;ui.disDraftDismissedId=null;ui.disForm=true;render()})" style="margin-bottom:10px">Continue</button>`}
       ${form?`<div class="card dis-form">
         ${disRecordHtml(p)}
         ${needMrd?mrdFieldHtml("dmrd",d.dmrd||"",1):""}
