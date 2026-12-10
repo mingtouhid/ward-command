@@ -7841,7 +7841,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.21";
+const APP_VERSION="R2.0.22";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -25416,8 +25416,8 @@ function r17VitalsBoard(patients, vitals, ops, today){
   return {rows:rows,completed:completed,remaining:rows.length-completed,saving:rows.filter(function(r){return r.state==="saving"}).length,failed:rows.filter(function(r){return r.state==="failed"}).length,today:today};
 }
 function r17PickLatest(list){return (list||[]).slice().filter(Boolean).sort(function(a,b){return String(b.at||b.reportedAt||"").localeCompare(String(a.at||a.reportedAt||""))})[0]||null}
-function r17MseWhy(patient, m, ops){if(!m)return "none";if(m.deleted)return "deleted";if(!r17OnAdmission(patient.admittedAt,m.at,6*3600e3))return "prior";const st=r17OpState(ops,"mse_entries",m.id);return st==="saved"?"eligible":st}
-function r17RepWhy(patient, r, ops){if(!r)return "none";if(r.deleted)return "deleted";if(!r17OnAdmission(patient.admittedAt,r.reportedAt||r.at,6*3600e3))return "prior";const st=r17OpState(ops,"lab_reports",r.id);return st==="saved"?"eligible":st}
+function r17MseWhy(patient, m, ops){if(!m)return "none";return m.deleted?"deleted":"eligible"}
+function r17RepWhy(patient, r, ops){if(!r)return "none";return r.deleted?"deleted":"eligible"}
 function r17DischargeReview(patient, mses, reports, opts){
   opts=opts||{};const ops=opts.ops||[];
   const mineM=(mses||[]).filter(function(m){return m&&String(m.pid)===String(patient.id)});
@@ -25426,7 +25426,7 @@ function r17DischargeReview(patient, mses, reports, opts){
   const repOk=mineR.filter(function(r){return r17RepWhy(patient,r,ops)==="eligible"});
   const staged=!!(opts.stagedMse&&opts.stagedMse.data);
   const stagedAtomic=!!opts.stagedAtomic;
-  const hasMse=mseOk.length>0||stagedAtomic;
+  const hasMse=mseOk.length>0||staged||stagedAtomic;
   const hasReport=repOk.length>0;
   const latestEligibleMse=r17PickLatest(mseOk);
   const latestAnyMse=r17PickLatest(mineM);
@@ -25445,10 +25445,8 @@ function r17ReviewFingerprint(review){if(!review)return "";return [review.pid||"
 function r17OverrideMatches(override, review){if(!review||!review.warn)return true;if(!override||override.allow!==true)return false;if(String(override.pid)!==String(review.pid||""))return false;return override.fp===r17ReviewFingerprint(review)}
 function r17WarnLines(review){
   const lines=[];
-  if(!review.hasMse){lines.push("No eligible MSE on this admission.");if(review.latestMseAt)lines.push("Latest MSE "+r17IstWhen(review.latestMseAt)+" ("+(review.latestMseWhy||"not counted")+") — not counted.");else lines.push("No MSE on record.")}
-  if(!review.hasReport){lines.push("No eligible investigation report on this admission.");if(review.latestReportAt)lines.push("Latest report "+r17IstWhen(review.latestReportAt)+" ("+(review.latestReportWhy||"not counted")+") — not counted.");else lines.push("No report on record.")}
-  if(review.stagedPrepared)lines.push("An MSE is filled on this device but not saved. It counts only if it is saved with the discharge.");
-  lines.push("A saved report does not mean every investigation is complete.");
+  if(!review.hasMse)lines.push("No MSE recorded.");
+  if(!review.hasReport)lines.push("No investigations recorded.");
   return lines;
 }
 function r17ReportCanLink(task, report, patient, ops){
