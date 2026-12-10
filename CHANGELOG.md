@@ -1,3 +1,15 @@
+## 2026-12-10 — Count any existing MSE and investigation in discharge reminder (R2.0.22)
+
+### Changed
+- Discharge readiness now counts any non-deleted MSE or investigation for the patient, regardless of when it was recorded, investigation type, report count, or whether its local sync is still pending.
+- A non-empty staged discharge-MSE draft also counts as present.
+- The pre-discharge reminder now reports only whether an MSE or investigation is absent; it no longer describes older or unsynced records as ineligible.
+
+### Preserved
+- Deleted records do not count as present.
+- No patient records or database schema changed.
+- Client version: `R2.0.22`; service-worker cache: `ward-sync-pwa-r2.0.0-62`.
+
 ## 2026-12-10 — Restore saved investigations in discharge review (R2.0.21)
 
 ### Fixed
