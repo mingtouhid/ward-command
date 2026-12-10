@@ -7841,7 +7841,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.20";
+const APP_VERSION="R2.0.21";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -11767,13 +11767,15 @@ function disDraftApply(id){
   ui.disForm=true;render();
 }
 
-function disReviewOpen(){
+async function disReviewOpen(){
   censusDraft();
-  const id=ui.disId; const p=patient(id); if(!p) return;
+  const id=ui.disId; let p=patient(id); if(!p) return;
   if((ui.census||{}).mode==="transfer"){
     const miss=disMissing(p,ui.census||{});
     if(miss.length){disShowMissing(miss);return;}
   }
+  await r17EnsureDischargeLabs(id);
+  p=patient(id);if(!p)return;
   const review=r17ReviewFor(id);
   const open=function(){ ui.disPreview=true; render(); };
   if(review.warn){ ui.r17Next=open; r17OpenWarn(id,review); return; }
@@ -23148,7 +23150,11 @@ function dcertView(){
   const mseLine=m.mse?`${m.mse.last?"Last recorded MSE":"MSE at discharge"}, ${certDT(m.mse.e.at)} IST${m.mse.chosen?" (chosen)":""}`:(m.row&&m.row.edits&&m.row.edits.mse==="none")?"MSE left blank (chosen)":(m.mode==="death"?"MSE not applicable":m.mode==="abscond"?"MSE not applicable (absconded)":"MSE not recorded (blank lines print)");
   const p2l=m.p2labs||{n:0,reports:0};
   const labNote=p2l.n?`investigations (${p2l.n} test${p2l.n===1?"":"s"} from ${p2l.reports} report${p2l.reports===1?"":"s"}, latest value each${p2l.hidden?`, ${p2l.hidden} left off`:""})`:(m.mode==="abscond"||m.mode==="death"?"no investigations recorded (block left out)":"investigations (none recorded: prints “No investigations recorded”)");
-  setTimeout(()=>{scHistFetch(p.id).then(ch=>{if(ch&&route.page==="dcert")render({bg:1})}).catch(()=>{})},0); // R1.3.143: full rating history for page 2
+  setTimeout(()=>{
+    Promise.all([labLoadHistory(p.id),scHistFetch(p.id)]).then(([labsChanged,scalesChanged])=>{
+      if((labsChanged||scalesChanged)&&route&&route.page==="dcert"&&String(route.id)===String(p.id))render({bg:1});
+    }).catch(()=>{});
+  },0); // Load full investigation and rating history before refreshing the certificate's page-two blocks.
   const scNote=m.p2scales&&m.p2scales.n?" · rating scales ("+m.p2scales.lines.map(x=>x.lb).join(", ")+")":"";
   const meds=m.meds.length?`medications on discharge (${m.meds.length})`:(m.mode==="abscond"||m.mode==="death"?"no medicines table ("+esc(labelOf(DISCHARGE_MODES,m.mode))+")":"no discharge medications recorded");
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
@@ -25158,9 +25164,38 @@ function r17HoldForSubmit(pid, again){
   if(ui.r17Ov&&r17OverrideMatches(ui.r17Ov,review)){ui.r17Next=null;return true}
   ui.r17Next=again;r17OpenWarn(pid,review);return false;
 }
-function r17EnterDischarge(pid, proceed){
+const r17LabHistoryInflight = new Map();
+const r17LabHistoryFreshAt = new Map();
+async function r17EnsureDischargeLabs(pid){
+  const key=String(pid||"");
+  if(!key||isIntern())return false;
+  const freshAt=r17LabHistoryFreshAt.get(key)||0;
+  if(Date.now()-freshAt<60000)return false;
+  if(r17LabHistoryInflight.has(key))return r17LabHistoryInflight.get(key);
+  const job=(async()=>{
+    const queued=(typeof pending!=="undefined"?pending:[]).some(o=>
+      o&&o.status!=="acked"&&o.table==="lab_reports"&&o.row&&
+      String(o.row.patient_id||o.row.pid||"")===key
+    );
+    // A locally queued report must reach the server before it can be counted as a saved investigation.
+    if(queued&&navigator.onLine!==false&&sb&&sessionTok){
+      try{await flushPending()}catch(e){}
+    }
+    try{
+      const loaded=await labLoadHistory(pid,true);
+      if(loaded)r17LabHistoryFreshAt.set(key,Date.now());
+      return loaded;
+    }catch(e){return false}
+  })();
+  r17LabHistoryInflight.set(key,job);
+  try{return await job}
+  finally{if(r17LabHistoryInflight.get(key)===job)r17LabHistoryInflight.delete(key)}
+}
+async function r17EnterDischarge(pid, proceed){
   if(!needWrite())return;
-  const p=patient(pid);if(!p||(p.status!=="admitted"&&p.status!=="observation"))return;
+  let p=patient(pid);if(!p||(p.status!=="admitted"&&p.status!=="observation"))return;
+  await r17EnsureDischargeLabs(pid);
+  p=patient(pid);if(!p||(p.status!=="admitted"&&p.status!=="observation"))return;
   const review=r17ReviewFor(pid);
   if(!review.warn){ui.r17Ov=null;proceed();return}
   ui.r17Next=proceed;r17OpenWarn(pid,review);
