@@ -1,3 +1,14 @@
+## 2026-12-10 — Restore saved investigations in discharge review (R2.0.21)
+
+### Fixed
+- Fetch the patient's full saved investigation history before checking MSE/investigation readiness during discharge.
+- Flush queued investigation reports for that patient when online before treating them as server-saved; failed or still-pending reports remain excluded from the readiness check.
+- Load investigation history before building the discharge certificate's page-two investigation section, then refresh the certificate after the history response arrives.
+
+### Preserved
+- No patient records or database schema changed.
+- Client version: `R2.0.21`; service-worker cache: `ward-sync-pwa-r2.0.0-61`.
+
 ## 2026-12-07 — Discharge form draft persistence (R2.0.19)
 
 ### Fixed
