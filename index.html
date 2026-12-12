@@ -1474,8 +1474,8 @@ html[data-theme="night"] .notify-title{color:#fff}
 .rec-item.rec-med .rec-dot{background:#6366f1;box-shadow:0 0 0 4px rgba(99,102,241,.12)}
 .rec-msum{margin:2px 0 0;color:var(--muted);font-size:13px}
 .rec-meds{list-style:none;margin:8px 0 2px;padding:0;display:grid;gap:7px}
-.rec-med{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:start;font-size:14px;line-height:1.4}
-.rec-med.earlier{opacity:.5}
+li.rec-med{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:start;font-size:14px;line-height:1.4}
+li.rec-med.earlier{opacity:.5}
 .rec-mdot{width:8px;height:8px;border-radius:50%;margin-top:6px;background:transparent}
 .rec-mdot.new{background:var(--ok);box-shadow:0 0 0 3px var(--ok-bg)}
 .rec-mtxt{min-width:0;overflow-wrap:anywhere}
@@ -1483,6 +1483,7 @@ html[data-theme="night"] .notify-title{color:#fff}
 .rec-pill{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;line-height:1.5;margin-top:1px}
 .rec-pill.stop{color:var(--danger);background:var(--danger-bg)}
 .rec-pill.warn{color:var(--warn);background:var(--warn-bg)}
+.rec-pill.ok{color:var(--ok);background:var(--ok-bg)}
 .rec-item.rec-ect .rec-dot{background:#7c3aed;box-shadow:0 0 0 4px rgba(124,58,237,.12)}
 .rec-item.rec-pgt .rec-dot{background:#0f766e;box-shadow:0 0 0 4px rgba(15,118,110,.12)}
 .rec-item.rec-crit .rec-dot{background:#e11d48;box-shadow:0 0 0 4px rgba(225,29,72,.12)}
@@ -1497,7 +1498,8 @@ html[data-theme="night"] .notify-title{color:#fff}
 .rec-card .tiny{margin:8px 0 0}
 @media print{
   .nav,.hdr,.back,.record-actions,button.back{display:none!important}
-  .rec-card{box-shadow:none;break-inside:avoid}
+  .rec-card,.rec-sheet{box-shadow:none!important}
+  .rec-card,.rec-entry{break-inside:avoid}
 }
 
 
@@ -4797,6 +4799,7 @@ body:has(.oa-app){-webkit-overflow-scrolling:touch}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.11/dist/html2canvas-pro.min.js"></script>
 <script src="./ml-documents.js"></script>
+<script src="./medical-banner-25px.js"></script>
 <!-- WARD SYNC RELEASE: R2.1.2 Voiser visual alignment -->
 
 <style id="ward-sync-r213-nav-icons">
@@ -6397,7 +6400,21 @@ html.ws-session-loading #app .login.ws-session-loader::after {
 
 
 <style id="ws-medical-animation-theme">
-/* Theme-specific LED palette; animation is otherwise identical and synchronized. */
+/* Theme- & palette-reactive banner styling: 50% height (25px), thin theme-coloured Act 0 marquee with high contrast. */
+html[data-theme="light"] {
+  --ws-mb-led-ink: color-mix(in srgb, var(--teal2, #134e4a) 82%, var(--teal, #0f766e) 18%);
+  --ws-mb-led-glow: var(--teal, #0f766e);
+  --ws-mb-led-core: color-mix(in srgb, var(--teal, #0f766e) 55%, #ffffff 45%);
+  --ws-mb-led-glow-op: 0.14;
+  --ws-mb-led-core-op: 0.24;
+}
+html:not([data-theme="light"]) {
+  --ws-mb-led-ink: color-mix(in srgb, var(--teal2, #C9A4F2) 64%, var(--teal, #8A43D5) 36%);
+  --ws-mb-led-glow: var(--teal, #8A43D5);
+  --ws-mb-led-core: color-mix(in srgb, var(--teal2, #C9A4F2) 55%, #ffffff 45%);
+  --ws-mb-led-glow-op: 0.42;
+  --ws-mb-led-core-op: 0.65;
+}
 #app.app .ws-medical-animation-light,
 #app.app .ws-medical-animation-dark {
   display: none !important;
@@ -6408,8 +6425,9 @@ html[data-theme="light"] #app.app .ws-medical-animation-light {
 html:not([data-theme="light"]) #app.app .ws-medical-animation-dark {
   display: block !important;
 }
-/* The LED palette is now explicitly tuned per theme; do not recolour the SVG in landscape. */
-html.ws-resident-landscape #app.app .ws-avg-wave {
+/* Do not recolour via hue-rotate filter; Act 0 inherits theme variables directly. */
+html.ws-resident-landscape #app.app .ws-avg-wave,
+html.ws-resident-portrait #app.app .ws-avg-wave {
   filter: none !important;
 }
 </style>
@@ -7003,6 +7021,11 @@ const rel=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)retu
 const isDateOnly=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.trim());
 const dateOnlyLocal=v=>{const [y,m,d]=String(v).trim().split("-").map(Number);return new Date(y,m-1,d)};
 const fmt=iso=>{const d=isDateOnly(iso)?dateOnlyLocal(iso):new Date(iso);return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})};
+const stampTime=iso=>{
+  if(!iso||isDateOnly(iso)) return "";
+  const d=new Date(iso);
+  return Number.isNaN(d.getTime())?"":d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+};
 const stamp=iso=>{
   if(!iso) return "";
   if(isDateOnly(iso)) return fmt(iso);
@@ -7883,7 +7906,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.28";
+const APP_VERSION="R2.0.30";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -12206,8 +12229,9 @@ function homeView(){
   const heroExpanded=!!ui.homeHeroExpanded;
   const admN=wardTodayAdmissionCount();
   const disN=wardTodayDischargeCount();
+  const bannerStrip=(extraCls)=>`<div class="r2-medical-strip${extraCls?" "+extraCls:""}" data-ws-medical-banner="1" aria-hidden="true"></div>`;
   const heroSection=residentMobileHero?`<section class="r2-overview ws-mob-hero${heroExpanded?" is-expanded":""}" aria-label="Ward">
-      <div class="r2-medical-strip ws-mob-hero-anim" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>
+      ${bannerStrip("ws-mob-hero-anim")}
       <div class="r2-grid ws-mob-hero-top">${tile(list.length,"Total Patients","clearPatientListFilters(true)","ws-mob-hero-total")}${tile(obsN,"Observation","go('observe')","today-observation")}${tile(admN,"Admissions","ui.psec='';ui.ptag='today';ui.pf='';go('patients')","today-admitted")}${tile(disN,"Discharges","openRecentDischarges()","today-discharged")}</div>
       <div class="ws-mob-hero-collapse" id="wsMobHeroExtra" aria-hidden="${heroExpanded?"false":"true"}"${heroExpanded?"":" inert"}>
         <div class="ws-mob-hero-collapse-inner">
@@ -12218,7 +12242,7 @@ function homeView(){
         <button type="button" class="ws-mob-hero-toggle" aria-expanded="${heroExpanded?"true":"false"}" aria-controls="wsMobHeroExtra" onclick="wsToggleMobHero()"><span>${heroExpanded?"Collapse":"Expand"}</span><svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" focusable="false"><path d="M1.4 1.2h7.2a.6.6 0 0 1 .47.97L5.47 5.75a.6.6 0 0 1-.94 0L.93 2.17a.6.6 0 0 1 .47-.97Z" fill="currentColor"/></svg></button>
       </div>
     </section>`:consultantMobileHero?`<section class="r2-overview ws-mob-hero ws-mob-hero-consultant" aria-label="Ward">
-      <div class="r2-medical-strip ws-mob-hero-anim" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>
+      ${bannerStrip("ws-mob-hero-anim")}
       <div class="r2-grid ws-mob-hero-top">${tile(list.length,"Total Patients","clearPatientListFilters(true)","ws-mob-hero-total")}${tile(obsN,"Observation","go('observe')","today-observation")}${tile(admN,"Admissions","ui.psec='';ui.ptag='today';ui.pf='';go('patients')","today-admitted")}${tile(disN,"Discharges","openRecentDischarges()","today-discharged")}</div>
       <div class="r2-grid ws-mob-hero-wards">${mobileHeroWards(wards).map(w=>tile(w.n,w.label,`openWardSection('${esc(w.id)}')`,"" )).join("")}</div>
     </section>`:`<section class="r2-overview" aria-label="Ward">
@@ -12228,7 +12252,7 @@ function homeView(){
       </div>
       <p class="r2-h r2-h-spacer" aria-hidden="true"></p>
       <div class="r2-grid r2-where">${wards.map(w=>tile(w.n,w.name.charAt(0).toUpperCase()+w.name.slice(1),`openWardSection('${esc(w.id)}')`)).join("")}</div>
-      ${hasResidentPermission()&&!isConsultant()&&!isIntern()&&!isOfficeAdmin()?`<div class="r2-medical-strip" aria-hidden="true"><img class="ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"></div>`:""}
+      ${hasResidentPermission()&&!isConsultant()&&!isIntern()&&!isOfficeAdmin()?bannerStrip(""):""}
       
       <div class="r2-grid r2-today">${tile(obsN,"Observation","go('observe')","today-observation")}${tile(admN,"Admitted","ui.psec='';ui.ptag='today';ui.pf='';go('patients')","today-admitted")}${tile(disN,"Discharged","openRecentDischarges()","today-discharged")}</div>
     </section>`;
@@ -12712,7 +12736,7 @@ function wsResidentLandscapeHome(){
     : `<div class="ws-team-empty">No team members currently signed in on duty. <button type="button" class="ws-link-btn" onclick="signDuty()">Sign in</button></div>`;
 
   // SVG Waveform Asset
-  const avgWaveSvg='<img class="ws-avg-wave ws-medical-animation-light" src="./medical-banner-50px-v8.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high"><img class="ws-avg-wave ws-medical-animation-dark" src="./medical-banner-50px-v8-dark.svg" alt="" width="390" height="50" decoding="async" fetchpriority="high">';
+  const avgWaveSvg='<div class="ws-avg-wave" data-ws-medical-banner="1" aria-hidden="true"></div>';
 
   return `<div class="ws-resident-landscape-home">
     <!-- Title Row: Psychiatry Ward + Live ward overview + AVG Animation -->
@@ -20714,7 +20738,7 @@ async function savePgtNote(){
 }
 
 function recKindLabel(k){
-  return ({admit:"ADMISSION",obs:"OBSERVATION",med:"MEDICATION",ect:"ECT",pgt:"PGT NOTE",crit:"CRITICAL",xfer:"TRANSFER",dis:"DISCHARGE",restrain:"RESTRAINT",handover:"HANDOVER",task:"TASK",note:"EVENT"}[k]||"EVENT");
+  return ({admit:"ADMISSION",obs:"OBSERVATION",med:"MEDICATION",mse:"MSE",lab:"LABS",ect:"ECT",pgt:"PGT NOTE",crit:"CRITICAL",xfer:"TRANSFER",dis:"DISCHARGE",restrain:"RESTRAINT",handover:"HANDOVER",task:"TASK",note:"EVENT"}[k]||"EVENT");
 }
 function recCss(k){return ({lab:"lab",mse:"mse",admit:"admit",obs:"obs",med:"med",ect:"ect",pgt:"pgt",crit:"crit",xfer:"xfer",dis:"dis",restrain:"restrain"}[k]||"note")}
 function recActor(it){const n=it.byName||rname(it.by)||"";return n==="?"?"":n}
@@ -22751,10 +22775,125 @@ function patientRecordItems(pid){
 // R1.3.109: structured med list for the per-shift "Medication changes" card.
 function recMedRowsHtml(it){
   const rows=(it.meds||[]).map(r=>{
-    const pill=r.stopped?`<span class="rec-pill stop">Stopped</span>`:r.paused?`<span class="rec-pill warn">Paused</span>`:r.changed?`<span class="rec-pill warn">Changed</span>`:"";
+    const pill=r.stopped?`<span class="rec-pill stop">Stopped</span>`:r.paused?`<span class="rec-pill warn">Paused</span>`:r.changed?`<span class="rec-pill warn">Changed</span>`:r.startedThis?`<span class="rec-pill ok">Started</span>`:"";
     return `<li class="rec-med${r.stoppedEarlier?" earlier":""}"><span class="rec-mdot${r.isNew?" new":""}"${r.isNew?' title="Started within 24 h" aria-label="New"':""}></span><span class="rec-mtxt">${esc(r.text)}${r.change?`<span class="rec-mchg">${esc(r.change)}</span>`:""}</span>${pill}</li>`;
   }).join("");
   return `${it.summary?`<p class="sm rec-msum">${esc(it.summary)}</p>`:""}<ul class="rec-meds">${rows}</ul>`;
+}
+function recHistorySort(items){
+  return (items||[]).map((it,idx)=>({it,idx,ts:Date.parse((it&&it.at)||0)||0}))
+    .sort((a,b)=>{
+      const dt=b.ts-a.ts;
+      if(Math.abs(dt)>=60000) return dt;
+      return b.idx-a.idx;
+    })
+    .map(x=>x.it);
+}
+function recDateTimeParts(it){
+  if(!it) return {date:"",time:""};
+  if(it.kind==="lab"){
+    const rawRep=it.report&&it.report.reportedAt;
+    const d=String(it.atLabel||fmt(it.at)||"").trim();
+    const repTs=rawRep&&!isDateOnly(rawRep)?Date.parse(rawRep):NaN;
+    const tm=(Number.isFinite(repTs)&&typeof labIstMins==="function"&&labIstMins(repTs)>0)?stampTime(rawRep):"";
+    return {date:d,time:tm};
+  }
+  if(it.medShift){
+    const lbl=String(it.atLabel||"").trim();
+    if(/time not recorded/i.test(String(it.title||""))||isDateOnly(it.at)||!/\d{1,2}:\d{2}/.test(lbl)){
+      return {date:lbl||fmt(it.at),time:""};
+    }
+    const d=fmt(it.at);
+    const m=lbl.match(/(\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?)/);
+    return {date:d,time:m?m[1].replace(/\s+/g,""):stampTime(it.at)};
+  }
+  if(isDateOnly(it.at)) return {date:fmt(it.at),time:""};
+  const lbl=String(it.atLabel||"").trim();
+  if(lbl){
+    const tm=lbl.match(/(\d{1,2}:\d{2})/);
+    return {date:tm?lbl.replace(tm[0],"").replace(/[,\s·]+$/,"").trim()||fmt(it.at):lbl,time:tm?tm[1]:""};
+  }
+  return {date:fmt(it.at),time:stampTime(it.at)};
+}
+function recAdmissionParts(raw){
+  const [topRaw,medRaw]=String(raw||"").split(/\nMedications:\n/);
+  const skip=/^(Hospital no|MRD No|(?:Primary |Secondary |Tertiary )?Diagnosis|Comorbidities|Consultant(?: \d+)?):/i;
+  const kv=[], prose=[];
+  (topRaw||"").split("\n").map(s=>s.trim()).filter(s=>s&&!skip.test(s)).forEach(line=>{
+    const m=line.match(/^([^:]{2,32}):\s*(.+)$/);
+    if(m) kv.push({k:m[1],v:m[2]});
+    else prose.push(line);
+  });
+  const meds=(medRaw||"").split("\n").map(s=>s.trim()).filter(Boolean);
+  return {kv,prose,meds};
+}
+function recAdmissionSheetHtml(it){
+  const {kv,prose,meds}=recAdmissionParts(it&&it.body);
+  let html="";
+  if(kv.length) html+=`<div class="rec-kv">${kv.map(r=>`<div class="rec-kv-row"><b>${esc(r.k)}</b><span>${esc(r.v)}</span></div>`).join("")}</div>`;
+  if(prose.length) html+=prose.map(line=>`<p class="rec-entry-body">${esc(line)}</p>`).join("");
+  if(meds.length){
+    html+=`<div class="rec-dm rec-admit-meds"><p class="rec-dm-h">Medications started</p><ul>${meds.map(line=>`<li>${esc(line)}</li>`).join("")}</ul></div>`;
+  }
+  if(!html) html=`<p class="rec-entry-body muted">Inpatient admission recorded.</p>`;
+  return html;
+}
+function recSummaryHtml(p,b,count){
+  const dxx=dxExtraOf(p);
+  const ageSex=[p.age!=null&&p.age!==""?p.age:"",p.sex||""].join("");
+  const bedLabel=p.status==="discharged"?"Discharged":(b&&b.no?`Bed ${b.no}`:"Unassigned");
+  const dxMain=String(p.diagnosis||"").trim();
+  const dxExtra=[
+    dxx.dx2?`Secondary: ${dxx.dx2}`:"",
+    dxx.dx3?`Tertiary: ${dxx.dx3}`:"",
+    dxx.comorb?`Comorbidities: ${dxx.comorb}`:""
+  ].filter(Boolean).join(" · ");
+  const cons=snapConsultantNames(p);
+  const meta=[
+    p.hospitalNo?`<span><b>Hosp No</b> ${esc(p.hospitalNo)}</span>`:"",
+    normMrd(p.mrdNo)?`<span><b>MRD</b> ${esc(normMrd(p.mrdNo))}</span>`:"",
+    cons.length?`<span><b>Consultant</b> ${esc(cons.join(", "))}</span>`:"",
+    `<span><b>Entries</b> ${count}</span>`
+  ].filter(Boolean).join("");
+  const legal=legalBadgesHtml(p.id,"rec-sum-legal");
+  return `<header class="rec-summary">
+    <div class="rec-sum-top">
+      <div class="rec-sum-id">
+        <h3>${esc(p.name||"Patient")}</h3>
+        <div class="rec-sum-sub">${ageSex?`<span class="rec-sum-age">${esc(ageSex)}</span>`:""}<span class="rec-sum-bed${p.status==="discharged"?" is-dis":""}">${esc(bedLabel)}</span></div>
+      </div>
+      ${legal}
+    </div>
+    ${dxMain?`<p class="rec-sum-dx">${esc(dxMain)}</p>`:""}
+    ${dxExtra?`<p class="rec-sum-dx2">${esc(dxExtra)}</p>`:""}
+    <div class="rec-sum-meta">${meta}</div>
+  </header>`;
+}
+function recSheetEntryHtml(it){
+  const dt=recDateTimeParts(it);
+  const who=recActor(it);
+  const urgent=!!(it.pill||it.mseRisk||it.kind==="crit"||it.kind==="restrain");
+  const kLabel=recKindLabel(it.kind);
+  const metaLeft=`<div class="rec-entry-dt">${dt.date?`<span class="rec-dt-d">${esc(dt.date)}</span>`:""}${dt.time?`<span class="rec-dt-t">${esc(dt.time)}</span>`:""}</div>`;
+  const metaRight=`<div class="rec-entry-who"><span class="rec-kind-tag rec-kind-${recCss(it.kind)}${urgent?" is-urgent":""}">${esc(kLabel)}</span>${who?`<span class="rec-actor">· ${esc(who)}</span>`:""}</div>`;
+  const bodyHtml=it.kind==="admit"
+    ?recAdmissionSheetHtml(it)
+    :(it.meds?recMedRowsHtml(it):(it.body?`<p class="rec-entry-body">${esc(it.body)}</p>`:""));
+  return `<article class="rec-entry rec-${recCss(it.kind)}${urgent?" is-urgent":""}">
+    <div class="rec-entry-meta">${metaLeft}${metaRight}</div>
+    <div class="rec-entry-head">
+      <h3>${esc(it.title||"")}</h3>
+      ${it.pill?`<span class="rec-pill stop">${esc(it.pill)}</span>`:""}
+    </div>
+    ${bodyHtml}
+    ${it.msx?mseStructHtml(it.msx,"rec-msx"):""}
+    ${it.advice?`<div class="rec-dm rec-adv"><p class="rec-dm-h">Advice on discharge</p><p class="sm">${esc(it.advice)}</p></div>`:""}
+    ${it.dmeds?dmRecordHtml(it):""}
+    ${it.mse?`<div class="rec-mse-dis"><p class="rec-mse-h">MSE at discharge${it.mseRisk?' <span class="rec-pill stop">High risk</span>':""}</p>${it.mseData?mseStructHtml(it.mseData):`<p class="sm">${esc(it.mse)}</p>`}</div>`:""}
+    ${it.review?`<p class="sm rec-rev"><b>Review in OPD after</b> ${esc(it.review)}</p>`:""}
+    ${it.mseId?`<div class="rec-entry-foot"><button type="button" class="btn sm ghost rec-mse-open" onclick="mseView('${esc(it.mseId)}')">${it.kind==="dis"?"Full discharge MSE ›":"Full MSE ›"}</button></div>`:""}
+    ${it.labHtml||""}
+  </article>`;
 }
 function recordItemHtml(it,pid){
   const who=recActor(it);
@@ -22771,17 +22910,17 @@ function recordItemHtml(it,pid){
 function recordView(){
   const p=patient(route.id); if(!p) return `<div class="card">Not found.</div>`;
   const b=bedObj(p.id)||lastBedObj(p.id);
-  const items=patientRecordItems(p.id);
+  const items=recHistorySort(patientRecordItems(p.id));
   labLoadHistory(p.id).then(ch=>{if(ch&&route&&route.id===p.id)try{render({bg:1})}catch(e){}});
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
-    <div class="record-head">
-      <div>
-        <h2 class="page-title">Clinical record</h2>
-        <p class="tiny" style="margin-top:2px">${esc(p.name)} · ${esc(b?b.no:"—")}${p.hospitalNo?` · ${esc(p.hospitalNo)}`:""}${mrdLabel(p)?` · ${esc(mrdLabel(p))}`:""}</p>
-      </div>
+    <div class="record-head rec-page-head">
+      <div><h2 class="page-title">Clinical history</h2></div>
       <div class="record-actions">${dedBtnHtml(p,"sm ghost")}<button class="btn sm ghost" onclick="labList('${p.id}')">Investigations</button><button class="btn sm ghost" onclick="exportPatientRecord('${p.id}')">Export PDF</button></div>
     </div>
-    ${items.length?`<div class="record-list">${items.map(it=>recordItemHtml(it,p.id)).join("")}</div>`:`<div class="card"><p class="sm">No clinical events recorded yet.</p></div>`}`;
+    <section class="card rec-sheet" aria-label="Clinical history sheet">
+      ${recSummaryHtml(p,b,items.length)}
+      ${items.length?`<div class="rec-sheet-body">${items.map(recSheetEntryHtml).join("")}</div>`:`<div class="rec-sheet-empty"><p class="sm muted">No clinical events recorded yet.</p></div>`}
+    </section>`;
 }
 
 function dischargeSummaryView(){
@@ -22789,7 +22928,7 @@ function dischargeSummaryView(){
   if(!p) return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button><div class="card"><p class="sm">Patient not found.</p></div>`;
   if(p.status!=="discharged"||!p.dischargedAt) return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button><div class="card"><p class="sm">This patient does not have a completed discharge record.</p></div>`;
   const items=patientRecordItems(p.id);
-  const admission=items[0]||null;
+  const admission=items.find(it=>it.kind==="admit"||it.obsFirst)||items[0]||null;
   const discharge=items.find(it=>it.kind==="dis"&&/^(discharged|transferred)$/i.test(String(it.title||"")))||items.find(it=>it.kind==="dis")||null;
   const admissionAt=p.admittedAt||p.admitted_at||(admission&&admission.at)||null;
   const dischargeAt=p.dischargedAt||p.discharged_at||(discharge&&discharge.at)||null;
@@ -22858,58 +22997,151 @@ function pdfWrap(text,bold,size,maxW){
 function pdfEsc(s){return s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)")}
 function pdfNum(n){return (Math.round(n*100)/100).toString()}
 function buildRecordPdf(meta,items){
-  const PW=595.28,PH=841.89,M=40,BOTTOM=56,CW=PW-2*M,PAD=10;
-  const pages=[];let ops=null,y=0;
+  const PW=595.28,PH=841.89,M=38,BOTTOM=52,CW=PW-2*M,PAD=10;
+  const pages=[];let ops=null,y=0,sheetTop=null,sheetBottom=null,sheetEntriesOnPage=0;
   const rgb=(r,g,b)=>`${pdfNum(r/255)} ${pdfNum(g/255)} ${pdfNum(b/255)}`;
   const text=(x,yy,s,bold,size,col)=>{ops.push(`BT /${bold?"F2":"F1"} ${size} Tf ${rgb(...(col||[15,23,42]))} rg ${pdfNum(x)} ${pdfNum(yy)} Td (${pdfEsc(s)}) Tj ET`)};
-  const newPage=()=>{ops=[];pages.push(ops);y=PH-M};
-  newPage();
-  // Header
+  const roundPill=(px,py,w,h,bg,fg,lbl,fs,padX)=>{
+    const q=h/2,k=q*0.5523;
+    ops.push(`${rgb(...bg)} rg ${pdfNum(px+q)} ${pdfNum(py)} m ${pdfNum(px+w-q)} ${pdfNum(py)} l ${pdfNum(px+w-q+k)} ${pdfNum(py)} ${pdfNum(px+w)} ${pdfNum(py+q-k)} ${pdfNum(px+w)} ${pdfNum(py+q)} c ${pdfNum(px+w)} ${pdfNum(py+q+k)} ${pdfNum(px+w-q+k)} ${pdfNum(py+h)} ${pdfNum(px+w-q)} ${pdfNum(py+h)} c ${pdfNum(px+q)} ${pdfNum(py+h)} l ${pdfNum(px+q-k)} ${pdfNum(py+h)} ${pdfNum(px)} ${pdfNum(py+q+k)} ${pdfNum(px)} ${pdfNum(py+q)} c ${pdfNum(px)} ${pdfNum(py+q-k)} ${pdfNum(px+q-k)} ${pdfNum(py)} ${pdfNum(px+q)} ${pdfNum(py)} c f`);
+    text(px+(padX||6),py+(h-fs)/2+1.2,lbl,true,fs||8,fg);
+  };
+  const closeSheet=()=>{
+    if(ops&&sheetTop!=null&&sheetBottom!=null&&sheetTop>sheetBottom){
+      ops.push(`${rgb(203,213,225)} RG 0.8 w ${M} ${pdfNum(sheetBottom)} ${pdfNum(CW)} ${pdfNum(sheetTop-sheetBottom)} re S`);
+    }
+    sheetTop=null;sheetBottom=null;sheetEntriesOnPage=0;
+  };
+  const startSheet=()=>{sheetTop=y;sheetBottom=y;sheetEntriesOnPage=0};
+  const newPage=(withCont)=>{
+    closeSheet();
+    ops=[];pages.push(ops);y=PH-M;
+    if(withCont){
+      const ch=pdfWinAnsi(`Clinical history · ${meta.name||"Patient"} (continued)`);
+      text(M,y-10,ch,true,9.5,[71,85,105]);
+      if(meta.gen){const gs=pdfWinAnsi(meta.genShort||meta.gen);text(PW-M-pdfTextW(gs,false,8),y-9.5,gs,false,8,[100,116,139])}
+      y-=16;
+      startSheet();
+    }
+  };
+  newPage(false);
+  // Top institutional letterhead + Clinical history heading
   const dept=pdfWinAnsi(meta.dept||"");
   if(dept){
-    let ds=15;while(ds>10&&pdfTextW(dept,true,ds)>CW)ds-=0.5;
-    text(M+(CW-pdfTextW(dept,true,ds))/2,y-ds,dept,true,ds);y-=ds+8;
-    ops.push(`${rgb(148,163,184)} RG 0.6 w ${M} ${pdfNum(y)} m ${pdfNum(PW-M)} ${pdfNum(y)} l S`);y-=8;
+    let ds=12.5;while(ds>9.5&&pdfTextW(dept,true,ds)>CW)ds-=0.5;
+    text(M,y-ds,dept,true,ds,[51,65,85]);
+    if(meta.gen){const gs=pdfWinAnsi(meta.gen);text(PW-M-pdfTextW(gs,false,8),y-ds+1,gs,false,8,[100,116,139])}
+    y-=ds+6;
+    ops.push(`${rgb(203,213,225)} RG 0.6 w ${M} ${pdfNum(y)} m ${pdfNum(PW-M)} ${pdfNum(y)} l S`);
+    y-=10;
   }
-  text(M,y-16,pdfWinAnsi("Clinical record"),true,16);y-=23;
-  // R1.3.110: Jail / ML flags in bold orange beside the name.
-  const LEGAL_RGB=[180,83,9];
+  text(M,y-15,pdfWinAnsi("Clinical history"),true,15,[15,23,42]);
+  if(meta.entryCount!=null){
+    const ec=pdfWinAnsi(`${meta.entryCount} ${meta.entryCount===1?"entry":"entries"} · Chronological`);
+    text(PW-M-pdfTextW(ec,false,8.5),y-13.5,ec,false,8.5,[100,116,139]);
+  }
+  y-=22;
+
+  // Single-sheet Pinned Patient Summary Band (matching UI .rec-summary)
+  const LEGAL_RGB=[180,83,9],LEGAL_BG=[254,243,199];
   const nameS=pdfWinAnsi(meta.name||"Patient");
-  text(M,y-13,nameS,true,13);
-  if(meta.legal&&meta.legal.length){let lx=M+pdfTextW(nameS,true,13)+12;meta.legal.forEach(l=>{text(lx,y-13,l,true,14,LEGAL_RGB);lx+=pdfTextW(l,true,14)+10})}
-  y-=19;
-  pdfWrap(pdfWinAnsi(meta.line),false,10,CW).forEach(l=>{text(M,y-10,l,false,10,[71,85,105]);y-=14});
-  text(M,y-9,pdfWinAnsi(meta.gen),false,9,[100,116,139]);y-=16;
-  ops.push(`${rgb(203,213,225)} RG 0.8 w ${M} ${pdfNum(y)} m ${pdfNum(PW-M)} ${pdfNum(y)} l S`);y-=14;
-  if(!items.length){text(M,y-11,"No clinical events recorded yet.",false,11,[71,85,105]);y-=16}
-  items.forEach(it=>{
-    if(it.section){ // R1.3.128: section heading (e.g. Investigations)
-      if(y-BOTTOM<90) newPage();
-      y-=6;text(M,y-13,pdfWinAnsi(it.section),true,13);y-=19;
-      ops.push(`${rgb(203,213,225)} RG 0.8 w ${M} ${pdfNum(y)} m ${pdfNum(PW-M)} ${pdfNum(y)} l S`);y-=10;
-      return;
+  const ageSexS=pdfWinAnsi(meta.ageSex||"");
+  const bedS=pdfWinAnsi(meta.bedLabel||"");
+  const legals=(meta.legal||[]).map(l=>pdfWinAnsi(l)).filter(Boolean);
+  const dxMain=pdfWinAnsi(meta.dxMain||"");
+  const dxExtra=pdfWinAnsi(meta.dxExtra||"");
+  const metaS=pdfWinAnsi(meta.line||"");
+
+  const dxMainLines=dxMain?pdfWrap(dxMain,true,10.5,CW-2*PAD):[];
+  const dxExtraLines=dxExtra?pdfWrap(dxExtra,false,9,CW-2*PAD):[];
+  const metaLines=metaS?pdfWrap(metaS,false,9,CW-2*PAD):[];
+  const sumH=PAD+16+(dxMainLines.length?3+dxMainLines.length*13.5:0)+(dxExtraLines.length?2+dxExtraLines.length*12:0)+(metaLines.length?3+metaLines.length*12:0)+PAD;
+
+  startSheet();
+  const sumBottom=y-sumH;
+  ops.push(`${rgb(245,244,251)} rg ${M} ${pdfNum(sumBottom)} ${pdfNum(CW)} ${pdfNum(sumH)} re f`);
+  ops.push(`${rgb(203,213,225)} RG 0.8 w ${M} ${pdfNum(sumBottom)} m ${pdfNum(PW-M)} ${pdfNum(sumBottom)} l S`);
+  let sy=y-PAD;
+  text(M+PAD,sy-12,nameS,true,13,[15,23,42]);
+  let rx=M+PAD+pdfTextW(nameS,true,13)+8;
+  if(ageSexS){text(rx,sy-11.5,ageSexS,true,9.5,[100,116,139]);rx+=pdfTextW(ageSexS,true,9.5)+8}
+  if(bedS){
+    const bw=pdfTextW(bedS,true,8.5)+12;
+    const isDis=/^Discharged$/i.test(bedS);
+    roundPill(rx,sy-13.5,bw,13,isDis?[241,245,249]:[237,233,254],isDis?[71,85,105]:[91,33,182],bedS,8.5,6);
+  }
+  if(legals.length){
+    let lx=PW-M-PAD;
+    for(let li=legals.length-1;li>=0;li--){
+      const l=legals[li],lw=pdfTextW(l,true,8)+12;
+      lx-=lw;roundPill(lx,sy-13.5,lw,13,LEGAL_BG,LEGAL_RGB,l,8,6);lx-=5;
     }
+  }
+  sy-=16;
+  if(dxMainLines.length){sy-=3;dxMainLines.forEach(l=>{text(M+PAD,sy-10.5,l,true,10.5,[15,23,42]);sy-=13.5})}
+  if(dxExtraLines.length){sy-=2;dxExtraLines.forEach(l=>{text(M+PAD,sy-9,l,false,9,[71,85,105]);sy-=12})}
+  if(metaLines.length){sy-=3;metaLines.forEach(l=>{text(M+PAD,sy-9,l,false,9,[71,85,105]);sy-=12})}
+  y=sumBottom;
+  sheetBottom=y;
+
+  const timelineItems=items.filter(it=>!it.section);
+  if(!timelineItems.length){
+    const eh=34;
+    ops.push(`${rgb(255,255,255)} rg ${M} ${pdfNum(y-eh)} ${pdfNum(CW)} ${pdfNum(eh)} re f`);
+    text(M+PAD,y-20,"No clinical events recorded yet.",false,10,[100,116,139]);
+    y-=eh;sheetBottom=y;
+  }
+
+  const SW=CW-2*PAD-8;
+  const buildEntryRows=it=>{
     const rows=[];
-    const legalStr=(it.legal&&it.legal.length)?it.legal.join("  "):"";
-    const legalW=legalStr?pdfTextW(legalStr,true,13):0;
-    const tPill=it.pill?{l:pdfWinAnsi(it.pill),bg:[254,226,226],fg:[185,28,28]}:null,tPw=tPill?pdfTextW(tPill.l,true,8)+12:0; // R1.3.124
-    pdfWrap(pdfWinAnsi(it.title||""),true,11.5,CW-2*PAD-6-(legalW?legalW+10:0)-(tPw?tPw+6:0)).forEach((l,k)=>rows.push({t:l,b:true,s:11.5,lh:15,c:[15,23,42],pill:k===0?tPill:null,pw:tPw}));
+    const dateS=pdfWinAnsi(it.date||""), timeS=pdfWinAnsi(it.time||"");
+    const kindS=pdfWinAnsi(it.kindLabel||""), actorS=pdfWinAnsi(it.actor||"");
+    const urgent=!!it.urgent;
+    rows.push({
+      metaLeft:true,
+      dateS, timeS,
+      rightS:kindS+(actorS?pdfWinAnsi(" · ")+actorS:""),
+      kindCol:urgent?[185,28,28]:(it.kind==="med"||it.kind==="mse")?[91,33,182]:[100,116,139],
+      dateCol:[91,33,182],
+      lh:13.5,s:8.5
+    });
+    const tPill=it.pill?{l:pdfWinAnsi(it.pill),bg:[254,226,226],fg:[185,28,28]}:null,tPw=tPill?pdfTextW(tPill.l,true,8)+12:0;
+    pdfWrap(pdfWinAnsi(it.title||""),true,11,SW-(tPw?tPw+8:0)).forEach((l,k)=>rows.push({t:l,b:true,s:11,lh:14.5,c:[15,23,42],pill:k===0?tPill:null,pw:tPw}));
+    if(it.kv&&it.kv.length){
+      rows.push({gap:3});
+      const KW=Math.min(130,Math.max(...it.kv.map(r=>pdfTextW(pdfWinAnsi(r.k),true,9)),70)+12);
+      it.kv.forEach(r=>{
+        const vl=pdfWrap(pdfWinAnsi(r.v),false,9.5,SW-KW);
+        vl.forEach((l,k)=>rows.push({t:l,b:false,s:9.5,lh:12.8,c:[30,41,59],x:KW,lab:k===0?{t:pdfWinAnsi(r.k),x:0,c:[100,116,139],s:9}:null}));
+      });
+    }
+    if(it.prose&&it.prose.length){
+      rows.push({gap:2.5});
+      it.prose.forEach(p=>pdfWrap(pdfWinAnsi(p),false,9.5,SW).forEach(l=>rows.push({t:l,b:false,s:9.5,lh:13,c:[30,41,59]})));
+    }
+    if(it.admitMeds&&it.admitMeds.length){
+      rows.push({gap:3});
+      rows.push({t:pdfWinAnsi("Medications started"),b:true,s:9,lh:12.5,c:[100,116,139]});
+      it.admitMeds.forEach(m=>pdfWrap(pdfWinAnsi("• "+m),false,9.5,SW-6).forEach(l=>rows.push({t:l,b:false,s:9.5,lh:12.8,c:[30,41,59],x:6})));
+    }
     if(it.meds){
-      // R1.3.109: per-shift med card: green dot = new (<24 h), red pill = Stopped, amber = Changed/Paused, grey = stopped earlier.
-      if(it.summary){rows.push({gap:3});rows.push({t:pdfWinAnsi(it.summary),b:false,s:9.5,lh:13,c:[100,116,139]})}
+      if(it.summary){rows.push({gap:2.5});rows.push({t:pdfWinAnsi(it.summary),b:false,s:9,lh:12.5,c:[100,116,139]})}
       rows.push({gap:3});
       it.meds.forEach(m=>{
-        const pill=m.stopped?{l:"Stopped",bg:[254,226,226],fg:[185,28,28]}:m.paused?{l:"Paused",bg:[254,243,199],fg:[180,83,9]}:m.changed?{l:"Changed",bg:[254,243,199],fg:[180,83,9]}:null;
+        const pill=m.stopped?{l:"Stopped",bg:[254,226,226],fg:[185,28,28]}:m.paused?{l:"Paused",bg:[254,243,199],fg:[180,83,9]}:m.changed?{l:"Changed",bg:[254,243,199],fg:[180,83,9]}:m.startedThis?{l:"Started",bg:[220,252,231],fg:[21,128,61]}:null;
         const pw=pill?pdfTextW(pill.l,true,8)+12:0;
         const col=m.stoppedEarlier?[148,163,184]:[30,41,59];
-        pdfWrap(pdfWinAnsi(m.text),false,10,CW-2*PAD-6-14-pw-6).forEach((l,k)=>rows.push({t:l,b:false,s:10,lh:13.5,c:col,x:14,dot:k===0&&m.isNew,pill:k===0?pill:null,pw}));
-        if(m.change) pdfWrap(pdfWinAnsi(m.change),true,8.5,CW-2*PAD-6-14).forEach(l=>rows.push({t:l,b:true,s:8.5,lh:11.5,c:m.stoppedEarlier?[203,213,225]:[180,83,9],x:14}));
-        rows.push({gap:2.5});
+        pdfWrap(pdfWinAnsi(m.text),false,9.5,SW-13-(pw?pw+6:0)).forEach((l,k)=>rows.push({t:l,b:false,s:9.5,lh:13,c:col,x:13,dot:k===0&&m.isNew,pill:k===0?pill:null,pw}));
+        if(m.change) pdfWrap(pdfWinAnsi(m.change),true,8.5,SW-13).forEach(l=>rows.push({t:l,b:true,s:8.5,lh:11.5,c:m.stoppedEarlier?[203,213,225]:[180,83,9],x:13}));
+        rows.push({gap:2});
       });
-    }else if(it.body){rows.push({gap:3});pdfWrap(pdfWinAnsi(it.body),false,10,CW-2*PAD-6).forEach(l=>rows.push({t:l,b:false,s:10,lh:13.5,c:[30,41,59]}))}
+    }else if(it.body){
+      rows.push({gap:2.5});
+      pdfWrap(pdfWinAnsi(it.body),false,9.5,SW).forEach(l=>rows.push({t:l,b:false,s:9.5,lh:13.2,c:[30,41,59]}));
+    }
     if(it.msx&&it.msx.length){
-      // R1.3.124b: structured MSE — bold labels, abnormal values bold, high-risk values red bold
-      const IN=[30,41,59],AB=[15,23,42],HI=[185,28,28],LB=[15,23,42],SL=[71,85,105],FS=9.5,LH=12.8,IW=CW-2*PAD-6;
+      const IN=[30,41,59],AB=[180,83,9],HI=[185,28,28],LB=[15,23,42],SL=[71,85,105],FS=9.2,LH=12.4;
       const segRuns=v=>v.map(g=>typeof g==="string"?{t:pdfWinAnsi(g),b:false,c:IN}:({t:pdfWinAnsi(g.t),b:!!(g.ab||g.hi),c:g.hi?HI:g.ab?AB:IN}));
       const wrapRuns=(runs,maxW)=>{const lines=[[]];let w=0;
         runs.forEach(u=>{u.t.split(/(?<= )/).forEach(tok=>{if(!tok)return;const tw=pdfTextW(tok,u.b,FS),tw0=pdfTextW(tok.replace(/ +$/,""),u.b,FS);
@@ -22917,55 +23149,90 @@ function buildRecordPdf(meta,items){
           if(w+tw0>maxW&&ln.length){lines.push([]);ln=lines[lines.length-1];w=0;tok=tok.replace(/^ +/,"");if(!tok)return}
           const last=ln[ln.length-1];if(last&&last.b===u.b&&last.c===u.c)last.t+=tok;else ln.push({t:tok,b:u.b,c:u.c});w+=pdfTextW(tok,u.b,FS)})});
         return lines};
-      rows.push({gap:4});
-      if(it.msxHead){rows.push({t:pdfWinAnsi(it.msxHead),b:true,s:9,lh:13,c:it.msxRisk?HI:[100,116,139]});rows.push({gap:1})}
-      const LW=Math.min(130,Math.max(...it.msx.filter(r=>!r.sub).map(r=>pdfTextW(pdfWinAnsi(r.lb),true,FS)),80)+10),SX=12,SW=LW-SX;
+      rows.push({gap:3.5});
+      if(it.msxHead){rows.push({t:pdfWinAnsi(it.msxHead),b:true,s:8.5,lh:12.5,c:it.msxRisk?HI:[100,116,139]});rows.push({gap:1})}
+      const LW=Math.min(126,Math.max(...it.msx.filter(r=>!r.sub).map(r=>pdfTextW(pdfWinAnsi(r.lb),true,FS)),78)+10),SX=10,MSW=LW-SX;
       it.msx.forEach((r,ri)=>{
-        if(ri)rows.push({gap:2.2});
+        if(ri)rows.push({gap:2});
         if(r.sub){rows.push({t:pdfWinAnsi(r.lb),b:true,s:FS,lh:LH,c:r.hi?HI:LB});
-          r.sub.forEach(sb=>wrapRuns(segRuns(sb.v),IW-SX-SW).forEach((ln,k)=>rows.push({runs:ln,s:FS,lh:LH,x:SX+SW,lab:k===0?{t:pdfWinAnsi(sb.lb),x:SX,c:SL,s:8.5}:null,rule:k===0?SX-6:null})));
-        }else wrapRuns(segRuns(r.v),IW-LW).forEach((ln,k)=>rows.push({runs:ln,s:FS,lh:LH,x:LW,lab:k===0?{t:pdfWinAnsi(r.lb),x:0,c:LB}:null}));
+          r.sub.forEach(sb=>wrapRuns(segRuns(sb.v),SW-SX-MSW).forEach((ln,k)=>rows.push({runs:ln,s:FS,lh:LH,x:SX+MSW,lab:k===0?{t:pdfWinAnsi(sb.lb),x:SX,c:SL,s:8.3}:null,rule:k===0?SX-5:null})));
+        }else wrapRuns(segRuns(r.v),SW-LW).forEach((ln,k)=>rows.push({runs:ln,s:FS,lh:LH,x:LW,lab:k===0?{t:pdfWinAnsi(r.lb),x:0,c:LB}:null}));
       });
     }
-    if(it.labRows&&it.labRows.length){ // R1.3.128: lab results as columns
-      const IW=CW-2*PAD-6,COL=[[0,150],[150,80],[230,70],[300,130],[430,IW-430]],FS=9.2;
+    if(it.labRows&&it.labRows.length){
+      const COL=[[0,148],[148,78],[226,68],[294,132],[426,SW-426]],FS=8.8;
       const fit=(t,w,b)=>{let s=pdfWinAnsi(t);if(pdfTextW(s,b,FS)<=w-4)return s;while(s.length>1&&pdfTextW(s+"...",b,FS)>w-4)s=s.slice(0,-1);return s+"..."};
-      const mk=(vals,b,cols)=>({cells:vals.map((v,k)=>({t:fit(v,COL[k][1],b||(k===1)),x:COL[k][0],b:b||(k===1),c:cols?cols[k]:[30,41,59]})),s:FS,lh:12.6});
+      const mk=(vals,b,cols,th)=>({cells:vals.map((v,k)=>({t:fit(v,COL[k][1],b||(k===1)),x:COL[k][0],b:b||(k===1),c:cols?cols[k]:[30,41,59]})),s:FS,lh:12.2,th:!!th});
       rows.push({gap:4});
-      rows.push(mk(["Test","Result","Unit","Reference","Flag"],true,[[100,116,139],[100,116,139],[100,116,139],[100,116,139],[100,116,139]]));
-      it.labRows.forEach(r=>{const c=r.crit?[185,28,28]:r.ab?[180,83,9]:[30,41,59];rows.push(mk([r.n,r.v,r.u,r.ref,r.f],false,[[30,41,59],c,[71,85,105],[100,116,139],c]))});
+      rows.push(mk(["Test","Result","Unit","Reference","Flag"],true,[[71,85,105],[71,85,105],[71,85,105],[71,85,105],[71,85,105]],true));
+      it.labRows.forEach(r=>{const c=r.crit?[185,28,28]:r.ab?[180,83,9]:[30,41,59];rows.push(mk([r.n,r.v,r.u,r.ref,r.f],false,[[30,41,59],c,[71,85,105],[100,116,139],c],false))});
     }
-    if(it.tail){rows.push({gap:4});pdfWrap(pdfWinAnsi(it.tail),false,10,CW-2*PAD-6).forEach(l=>rows.push({t:l,b:false,s:10,lh:13.5,c:[30,41,59]}))}
-    if(it.foot){rows.push({gap:4});pdfWrap(pdfWinAnsi(it.foot),false,8.5,CW-2*PAD-6).forEach(l=>rows.push({t:l,b:false,s:8.5,lh:11.5,c:[100,116,139]}))}
-    const rowH=r=>r.gap!=null?r.gap:r.lh;
+    if(it.tail){rows.push({gap:3});pdfWrap(pdfWinAnsi(it.tail),false,9.5,SW).forEach(l=>rows.push({t:l,b:false,s:9.5,lh:13,c:[30,41,59]}))}
+    if(it.labMeta){rows.push({gap:2});pdfWrap(pdfWinAnsi(it.labMeta),false,8.2,SW).forEach(l=>rows.push({t:l,b:false,s:8.2,lh:11,c:[100,116,139]}))}
+    return rows;
+  };
+
+  const rowH=r=>r.gap!=null?r.gap:r.lh;
+  items.forEach(it=>{
+    if(it.section){
+      closeSheet();
+      if(y-BOTTOM<110) newPage(false);
+      y-=12;
+      text(M,y-12,pdfWinAnsi(it.section),true,12.5,[15,23,42]);
+      y-=18;
+      startSheet();
+      return;
+    }
+    const rows=buildEntryRows(it);
     const total=rows.reduce((a,r)=>a+rowH(r),0)+2*PAD;
-    // keep a card together when it fits on a fresh page
-    if(total>y-BOTTOM && total<=PH-M-BOTTOM) newPage();
+    if(total>y-BOTTOM && total<=PH-2*M-20) newPage(true);
     let i=0;
     while(i<rows.length){
-      if(y-BOTTOM<2*PAD+16) newPage();
+      if(y-BOTTOM<2*PAD+22) newPage(true);
       const top=y;let yy=y-PAD;const seg=[];
       while(i<rows.length&&yy-rowH(rows[i])>=BOTTOM+PAD){seg.push([rows[i],yy]);yy-=rowH(rows[i]);i++}
-      if(!seg.length){newPage();continue}
+      if(!seg.length){newPage(true);continue}
       const h=top-(yy-PAD);
-      ops.push(`${rgb(248,250,252)} rg ${rgb(226,232,240)} RG 0.8 w ${M} ${pdfNum(top-h)} ${pdfNum(CW)} ${pdfNum(h)} re B`);
-      ops.push(`${rgb(37,99,235)} rg ${M} ${pdfNum(top-h)} 3 ${pdfNum(h)} re f`);
-      if(legalStr&&seg[0]&&seg[0][0]===rows[0]){text(M+CW-PAD-legalW,top-PAD-12,legalStr,true,13,LEGAL_RGB)}
+      if(it.urgent){
+        ops.push(`${rgb(254,242,242)} rg ${M} ${pdfNum(top-h)} ${pdfNum(CW)} ${pdfNum(h)} re f`);
+        ops.push(`${rgb(220,38,38)} rg ${M} ${pdfNum(top-h)} 3 ${pdfNum(h)} re f`);
+      }else{
+        ops.push(`${rgb(255,255,255)} rg ${M} ${pdfNum(top-h)} ${pdfNum(CW)} ${pdfNum(h)} re f`);
+      }
+      if(sheetEntriesOnPage>0){
+        ops.push(`${rgb(226,232,240)} RG 0.55 w ${M} ${pdfNum(top)} m ${pdfNum(PW-M)} ${pdfNum(top)} l S`);
+      }
+      const bx=M+PAD+4;
       seg.forEach(([r,ry])=>{
         if(r.gap!=null) return;
-        const bx=M+PAD+6, by=ry-r.s;
-        if(r.dot){const cx=bx+4,cy=by+3.4,rr=2.9,k=rr*0.5523;ops.push(`${rgb(21,128,61)} rg ${pdfNum(cx+rr)} ${pdfNum(cy)} m ${pdfNum(cx+rr)} ${pdfNum(cy+k)} ${pdfNum(cx+k)} ${pdfNum(cy+rr)} ${pdfNum(cx)} ${pdfNum(cy+rr)} c ${pdfNum(cx-k)} ${pdfNum(cy+rr)} ${pdfNum(cx-rr)} ${pdfNum(cy+k)} ${pdfNum(cx-rr)} ${pdfNum(cy)} c ${pdfNum(cx-rr)} ${pdfNum(cy-k)} ${pdfNum(cx-k)} ${pdfNum(cy-rr)} ${pdfNum(cx)} ${pdfNum(cy-rr)} c ${pdfNum(cx+k)} ${pdfNum(cy-rr)} ${pdfNum(cx+rr)} ${pdfNum(cy-k)} ${pdfNum(cx+rr)} ${pdfNum(cy)} c f`)}
-        if(r.pill){const w=r.pw,h=11.5,px=M+CW-PAD-w,py=by-2.6,q=h/2,k=q*0.5523;
-          ops.push(`${rgb(...r.pill.bg)} rg ${pdfNum(px+q)} ${pdfNum(py)} m ${pdfNum(px+w-q)} ${pdfNum(py)} l ${pdfNum(px+w-q+k)} ${pdfNum(py)} ${pdfNum(px+w)} ${pdfNum(py+q-k)} ${pdfNum(px+w)} ${pdfNum(py+q)} c ${pdfNum(px+w)} ${pdfNum(py+q+k)} ${pdfNum(px+w-q+k)} ${pdfNum(py+h)} ${pdfNum(px+w-q)} ${pdfNum(py+h)} c ${pdfNum(px+q)} ${pdfNum(py+h)} l ${pdfNum(px+q-k)} ${pdfNum(py+h)} ${pdfNum(px)} ${pdfNum(py+q+k)} ${pdfNum(px)} ${pdfNum(py+q)} c ${pdfNum(px)} ${pdfNum(py+q-k)} ${pdfNum(px+q-k)} ${pdfNum(py)} ${pdfNum(px+q)} ${pdfNum(py)} c f`);
-          text(px+6,py+3.2,r.pill.l,true,8,r.pill.fg)}
+        const by=ry-r.s;
+        if(r.metaLeft){
+          let mx=bx;
+          if(r.dateS){text(mx,by,r.dateS,true,8.5,r.dateCol);mx+=pdfTextW(r.dateS,true,8.5)+6}
+          if(r.timeS){text(mx,by,r.timeS,false,8.5,[71,85,105])}
+          if(r.rightS){text(PW-M-PAD-pdfTextW(r.rightS,true,7.8),by,r.rightS,true,7.8,r.kindCol)}
+          return;
+        }
+        if(r.th){
+          ops.push(`${rgb(241,245,249)} rg ${bx-2} ${pdfNum(by-3)} ${pdfNum(SW+4)} ${pdfNum(r.lh)} re f`);
+        }
+        if(r.rule!=null){
+          ops.push(`${rgb(203,213,225)} RG 0.8 w ${bx+r.rule} ${pdfNum(by-2)} m ${bx+r.rule} ${pdfNum(by+r.s)} l S`);
+        }
+        if(r.dot){const cx=bx+4,cy=by+3.4,rr=2.7,k=rr*0.5523;ops.push(`${rgb(21,128,61)} rg ${pdfNum(cx+rr)} ${pdfNum(cy)} m ${pdfNum(cx+rr)} ${pdfNum(cy+k)} ${pdfNum(cx+k)} ${pdfNum(cy+rr)} ${pdfNum(cx)} ${pdfNum(cy+rr)} c ${pdfNum(cx-k)} ${pdfNum(cy+rr)} ${pdfNum(cx-rr)} ${pdfNum(cy+k)} ${pdfNum(cx-rr)} ${pdfNum(cy)} c ${pdfNum(cx-rr)} ${pdfNum(cy-k)} ${pdfNum(cx-k)} ${pdfNum(cy-rr)} ${pdfNum(cx)} ${pdfNum(cy-rr)} c ${pdfNum(cx+k)} ${pdfNum(cy-rr)} ${pdfNum(cx+rr)} ${pdfNum(cy-k)} ${pdfNum(cx+rr)} ${pdfNum(cy)} c f`)}
+        if(r.pill){roundPill(PW-M-PAD-r.pw,by-2.4,r.pw,11,r.pill.bg,r.pill.fg,r.pill.l,7.8,6)}
         if(r.cells){r.cells.forEach(c=>text(bx+c.x,by,c.t,c.b,r.s,c.c));return}
-        if(r.runs){if(r.lab)text(bx+r.lab.x,by,r.lab.t,true,r.lab.s||r.s,r.lab.c);let xx=bx+r.x;r.runs.forEach(u=>{text(xx,by,u.t,u.b,r.s,u.c);xx+=pdfTextW(u.t,u.b,r.s)});return}
+        if(r.lab){text(bx+(r.lab.x||0),by,r.lab.t,true,r.lab.s||r.s,r.lab.c)}
+        if(r.runs){let xx=bx+r.x;r.runs.forEach(u=>{text(xx,by,u.t,u.b,r.s,u.c);xx+=pdfTextW(u.t,u.b,r.s)});return}
         text(bx+(r.x||0),by,r.t,r.b,r.s,r.c);
       });
-      y=top-h-8;
-      if(i<rows.length) newPage();
+      y=top-h;
+      sheetBottom=y;
+      sheetEntriesOnPage++;
+      if(i<rows.length) newPage(true);
     }
   });
+  closeSheet();
   // Footer on every page
   const N=pages.length;
   pages.forEach((o,k)=>{
@@ -22988,7 +23255,7 @@ function buildRecordPdf(meta,items){
   });
   objs[catalog-1]=`<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objs[pagesId-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
-  const info=add(`<< /Title (${pdfEsc(pdfWinAnsi("Clinical record - "+(meta.name||"")))}) /Producer (Ward Sync ${pdfEsc(meta.version)}) >>`);
+  const info=add(`<< /Title (${pdfEsc(pdfWinAnsi("Clinical history - "+(meta.name||"")))}) /Producer (Ward Sync ${pdfEsc(meta.version)}) >>`);
   let out="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";const offs=[];
   objs.forEach((s,i)=>{offs.push(out.length);out+=`${i+1} 0 obj\n${s}\nendobj\n`});
   const xref=out.length;
@@ -22999,7 +23266,7 @@ function buildRecordPdf(meta,items){
 }
 function recordPdfFileName(p){
   const clean=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-  return `Clinical-record_${clean(p.name)||"Patient"}${p.hospitalNo||p.code?"_"+clean(p.hospitalNo||p.code):""}.pdf`;
+  return `Clinical-history_${clean(p.name)||"Patient"}${p.hospitalNo||p.code?"_"+clean(p.hospitalNo||p.code):""}.pdf`;
 }
 function downloadBlob(blob,name){
   const url=URL.createObjectURL(blob);
@@ -23013,19 +23280,68 @@ function exportPatientRecord(pid){
   try{
     const b=bedObj(pid)||lastBedObj(pid);
     const legal=legalTagsOf(pid).map(x=>x[1]);
-    const items=patientRecordItems(pid).filter(it=>!it.labReport).map(it=>{const who=recActor(it);return {legal:(it.kind==="admit"&&legal.length)?legal:null,title:it.title||"",body:[it.body||"",it.advice?"Advice on discharge:\n"+it.advice:"",it.dmeds?dmText(it.dmOutcome,it.dmeds):"",it.mse&&!it.mseData?"MSE at discharge"+(it.mseRisk?" (HIGH RISK)":"")+":\n"+it.mse:"",it.review&&!it.mseData?"Review in OPD after "+it.review:""].filter(Boolean).join("\n"),msx:it.msx?mseStruct(it.msx):it.mseData?mseStruct(it.mseData):null,msxHead:it.mseData?"MSE at discharge"+(it.mseRisk?"  HIGH RISK":""):"",msxRisk:!!it.mseRisk,tail:it.mseData&&it.review?"Review in OPD after "+it.review:"",pill:it.pill||"",meds:it.meds||null,summary:it.summary||"",foot:`${who}${who?" · ":""}${it.atLabel||stamp(it.at)||fmt(it.at)||""}`}});
-    const labRs=labReports(pid).slice().reverse(); // R1.3.128: Investigations section, oldest first
+    // Preserve chronological order (oldest-to-newest) for exported PDF.
+    const rawItems=patientRecordItems(pid).filter(it=>!it.labReport);
+    const items=rawItems.map(it=>{
+      const who=recActor(it), dt=recDateTimeParts(it);
+      const admitParts=it.kind==="admit"?recAdmissionParts(it.body):null;
+      const bodyStr=it.kind==="admit"
+        ?""
+        :[it.body||"",it.advice?"Advice on discharge:\n"+it.advice:"",it.dmeds?dmText(it.dmOutcome,it.dmeds):"",it.mse&&!it.mseData?"MSE at discharge"+(it.mseRisk?" (HIGH RISK)":"")+":\n"+it.mse:"",it.review&&!it.mseData?"Review in OPD after "+it.review:""].filter(Boolean).join("\n");
+      return {
+        kind:it.kind,
+        kindLabel:recKindLabel(it.kind),
+        date:dt.date,
+        time:dt.time,
+        actor:who,
+        urgent:!!(it.pill||it.mseRisk||it.kind==="crit"||it.kind==="restrain"),
+        title:it.title||"",
+        kv:admitParts?admitParts.kv:null,
+        prose:admitParts?admitParts.prose:null,
+        admitMeds:admitParts?admitParts.meds:null,
+        body:bodyStr,
+        msx:it.msx?mseStruct(it.msx):it.mseData?mseStruct(it.mseData):null,
+        msxHead:it.mseData?"MSE at discharge"+(it.mseRisk?"  HIGH RISK":""):"",
+        msxRisk:!!it.mseRisk,
+        tail:it.mseData&&it.review?"Review in OPD after "+it.review:"",
+        pill:it.pill||"",
+        meds:it.meds||null,
+        summary:it.summary||""
+      };
+    });
+    const labRs=labReports(pid).slice().reverse(); // Chronological oldest first
     if(labRs.length){
       items.push({section:"Investigations"});
-      labRs.forEach(r=>items.push({title:labPanelsLabel(r)+(labDeptTag(r.dept)?" · "+labDeptTag(r.dept):""),pill:r.hasCritical?"Critical":"",
-        labRows:r.results.map(x=>{const d=labResDisp(x);return {n:labName(x),v:d.v,u:d.u,ref:x.tier||x.refText||"",f:x.flag?(labIsCrit(x.flag)?({CRIT_H:"CRITICAL H",CRIT_L:"CRITICAL L",URGENT:"URGENT"})[x.flag]:x.flag==="A"?"Abnormal":x.flag):"",crit:labIsCrit(x.flag),ab:!!x.flag}}),
-        foot:[`Reported ${labRepText(r.reportedAt)}`,r.collectedAt?`collected ${stamp(r.collectedAt)}`:"",r.sampleNo?`sample ${r.sampleNo}`:"",`entered by ${r.byName||rname(r.by)||"?"}`,r.editCount?`edited ×${r.editCount}`:""].filter(Boolean).join(" · ")}));
+      labRs.forEach(r=>{
+        const rawRep=r.reportedAt;
+        const repTs=rawRep&&!isDateOnly(rawRep)?Date.parse(rawRep):NaN;
+        const tm=(Number.isFinite(repTs)&&typeof labIstMins==="function"&&labIstMins(repTs)>0)?stampTime(rawRep):"";
+        items.push({
+          kind:"lab",
+          kindLabel:recKindLabel("lab"),
+          date:labRepText(r.reportedAt),
+          time:tm,
+          actor:r.byName||rname(r.by)||"",
+          urgent:!!r.hasCritical,
+          title:labPanelsLabel(r)+(labDeptTag(r.dept)?" · "+labDeptTag(r.dept):""),
+          pill:r.hasCritical?"Critical":"",
+          labRows:r.results.map(x=>{const d=labResDisp(x);return {n:labName(x),v:d.v,u:d.u,ref:x.tier||x.refText||"",f:x.flag?(labIsCrit(x.flag)?({CRIT_H:"CRITICAL H",CRIT_L:"CRITICAL L",URGENT:"URGENT"})[x.flag]:x.flag==="A"?"Abnormal":x.flag):"",crit:labIsCrit(x.flag),ab:!!x.flag}}),
+          labMeta:[r.collectedAt?`Collected ${stamp(r.collectedAt)}`:"",r.sampleNo?`Sample ${r.sampleNo}`:"",r.editCount?`Edited ×${r.editCount}`:""].filter(Boolean).join(" · ")
+        });
+      });
     }
-    const ageSex=[p.age,p.sex].filter(x=>x!=null&&x!=="").join(" ");
+    const dxx=dxExtraOf(p);
+    const ageSex=[p.age!=null&&p.age!==""?p.age:"",p.sex||""].join("");
+    const bedLabel=p.status==="discharged"?"Discharged":(b&&b.no?`Bed ${b.no}`:"Unassigned");
+    const cons=snapConsultantNames(p);
     const meta={
-      name:p.name||"",legal,version:APP_VERSION,dept:RECORD_PDF_DEPT,
-      line:[ageSex?`Age/Sex: ${ageSex}`:"",(p.hospitalNo||p.code)?`Hospital no: ${p.hospitalNo||p.code}`:"",normMrd(p.mrdNo)?`MRD No: ${normMrd(p.mrdNo)}`:"",`Bed: ${b?b.no:"—"}`].filter(Boolean).join(" · "),
-      gen:`Ward Sync ${APP_VERSION} · Generated ${stamp(new Date().toISOString())||new Date().toLocaleString()}`
+      name:p.name||"",ageSex,bedLabel,legal,version:APP_VERSION,dept:RECORD_PDF_DEPT,
+      dxMain:String(p.diagnosis||"").trim(),
+      dxExtra:[dxx.dx2?`Secondary: ${dxx.dx2}`:"",dxx.dx3?`Tertiary: ${dxx.dx3}`:"",dxx.comorb?`Comorbidities: ${dxx.comorb}`:""].filter(Boolean).join(" · "),
+      entryCount:rawItems.length,
+      line:[(p.hospitalNo||p.code)?`Hosp No: ${p.hospitalNo||p.code}`:"",normMrd(p.mrdNo)?`MRD: ${normMrd(p.mrdNo)}`:"",cons.length?`Consultant: ${cons.join(", ")}`:""].filter(Boolean).join(" · "),
+      gen:`Generated ${stamp(new Date().toISOString())||new Date().toLocaleString()}`,
+      genShort:stamp(new Date().toISOString())||""
     };
     const bytes=buildRecordPdf(meta,items);
     const name=recordPdfFileName(p);
@@ -23034,7 +23350,7 @@ function exportPatientRecord(pid){
     let file=null;try{file=new File([blob],name,{type:"application/pdf"})}catch(e){}
     const mobile=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
     if(mobile&&file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-      navigator.share({files:[file],title:`Clinical record · ${p.name||""}`}).then(()=>toast("PDF ready","ok")).catch(err=>{
+      navigator.share({files:[file],title:`Clinical history · ${p.name||""}`}).then(()=>toast("PDF ready","ok")).catch(err=>{
         if(err&&err.name==="AbortError") return;
         downloadBlob(blob,name);toast("PDF ready · saved to downloads","ok");
       });
@@ -25331,8 +25647,38 @@ function morphNode(from,to,ctx){
     if(from.__src===src) return from; // unchanged modal: leave its DOM (scroll, focus, typed text, open dropdown) alone
     morphAttrs(from,to); morphChildren(from,to,ctx); from.__src=src; return from;
   }
+  if(from.hasAttribute("data-ws-medical-banner")&&to.hasAttribute("data-ws-medical-banner")){
+    morphAttrs(from,to);
+    wsEnsureMedicalBanner(from);
+    return from;
+  }
   morphAttrs(from,to); morphChildren(from,to,ctx);
   return from;
+}
+let _wsBannerSvgTpl=null,_wsBannerFetch=null;
+function wsMountBannerNode(el,svgText){
+  if(!el||!svgText||el.querySelector("svg.ws-mb-svg")) return;
+  if(!_wsBannerSvgTpl){
+    const tpl=document.createElement("template");
+    tpl.innerHTML=svgText.trim();
+    _wsBannerSvgTpl=tpl.content.firstElementChild;
+  }
+  if(_wsBannerSvgTpl) el.replaceChildren(_wsBannerSvgTpl.cloneNode(true));
+}
+function wsEnsureMedicalBanner(el){
+  if(!el||el.querySelector("svg.ws-mb-svg")) return;
+  if(typeof window.WS_MEDICAL_BANNER_SVG==="string"&&window.WS_MEDICAL_BANNER_SVG){
+    wsMountBannerNode(el,window.WS_MEDICAL_BANNER_SVG);
+    return;
+  }
+  if(!_wsBannerFetch){
+    _wsBannerFetch=fetch("./medical-banner-25px.svg").then(r=>r.ok?r.text():"").then(t=>{
+      if(t){window.WS_MEDICAL_BANNER_SVG=t;wsEnsureMedicalBanners(document);}
+    }).catch(()=>{});
+  }
+}
+function wsEnsureMedicalBanners(root){
+  (root||document).querySelectorAll("[data-ws-medical-banner]").forEach(wsEnsureMedicalBanner);
 }
 function morphChildren(from,to,ctx){
   const kids=Array.from(to.childNodes);
@@ -30428,6 +30774,7 @@ function render(opts){
   // R1.3.117: patch the DOM in place instead of rebuilding it, so open modals keep their scroll, focus and typed values.
   _html=dropEmptySections(_html); // R1.3.145
   patchApp(el,_html,{full:!!(opts.nav||navAnim||!_sameRoute||!el.firstChild),bg:!!opts.bg});
+  wsEnsureMedicalBanners(el);
   const nextMoreMenu=document.querySelector(".ws-more-menu-pane");
   if(nextMoreMenu && ui._moreMenuScrollTop!=null){
     nextMoreMenu.scrollTop=ui._moreMenuScrollTop;
@@ -30670,19 +31017,20 @@ html[data-theme="ot"] #app.app .r162-nav.r16-nav.pt-nav button:not(:disabled){
 #app.app .r2-medical-strip{
   box-sizing:border-box;
   width:100%;
-  height:50px;
-  max-height:50px;
+  height:25px;
+  max-height:25px;
   margin:2px 0 3px;
   display:flex;
   align-items:center;
   justify-content:center;
   overflow:hidden;
 }
+#app.app .r2-medical-strip svg,
 #app.app .r2-medical-strip img{
   display:block;
   width:100%;
-  height:50px;
-  max-height:50px;
+  height:100%;
+  max-height:25px;
   object-fit:contain;
 }
 #app.app .r2-today{
@@ -32657,15 +33005,24 @@ html.ws-intern .snap-cols>.card{
   justify-content: flex-end !important;
   max-width: 380px !important;
   flex: 0 1 380px !important;
-  height: 46px !important;
+  height: 25px !important;
   overflow: hidden !important;
  }
  html.ws-resident-landscape .ws-avg-wave {
   width: 100% !important;
-  height: 46px !important;
+  height: 25px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+ }
+ html.ws-resident-landscape .ws-avg-wave svg,
+ html.ws-resident-landscape .ws-avg-wave img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 25px !important;
   object-fit: contain !important;
   object-position: right center !important;
-  filter: hue-rotate(240deg) saturate(1.4) !important;
  }
 
  /* Main 2-Column Grid (~64% / ~36%) */
@@ -34020,16 +34377,22 @@ html.ws-resident-portrait .ws-landscape-subheading {
 html.ws-resident-portrait .ws-landscape-title-wave {
   max-width: 280px !important;
   flex: 0 1 280px !important;
-  height: 46px !important;
+  height: 25px !important;
   overflow: hidden !important;
   display: block !important;
 }
 html.ws-resident-portrait .ws-avg-wave {
   width: 100% !important;
-  height: 46px !important;
+  height: 25px !important;
+  display: block !important;
+}
+html.ws-resident-portrait .ws-avg-wave svg,
+html.ws-resident-portrait .ws-avg-wave img {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 25px !important;
   object-fit: contain !important;
   object-position: right center !important;
-  filter: hue-rotate(240deg) saturate(1.4) !important;
   display: block !important;
 }
 
@@ -35023,11 +35386,11 @@ html:not(.ws-resident-tablet) #app.app .r2-overview.ws-mob-hero {
 html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim {
   box-sizing: border-box;
   width: 100%;
-  height: 50px;
-  max-height: 50px;
+  height: 25px;
+  max-height: 25px;
   margin: 0 0 8px !important;
-  padding: 0 6px;
-  border-radius: 13px;
+  padding: 0 5px;
+  border-radius: 9px;
   background: color-mix(in srgb, var(--teal) 5%, var(--panel2));
   border: 1px solid color-mix(in srgb, var(--teal) 13%, var(--line));
   overflow: hidden;
@@ -35038,11 +35401,12 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
   background: color-mix(in srgb, var(--teal) 9%, var(--panel2));
   border-color: color-mix(in srgb, var(--teal) 24%, var(--line));
 }
+html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim svg,
 html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim img {
   display: block;
   width: 100%;
-  height: 50px;
-  max-height: 50px;
+  height: 100%;
+  max-height: 100%;
   object-fit: contain;
 }
 html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-top {
@@ -35267,6 +35631,63 @@ html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-her
 #app.app .ws-discharge-summary-card .rec-card .tiny{margin-top:8px}
 #app.app .ws-dsummary-empty{padding:12px;color:var(--muted);background:var(--panel2);border-radius:12px;font-size:12px}
 @media(max-width:360px){#app.app .ws-discharge-summary-card{padding:11px}#app.app .ws-dsummary-dates{gap:6px}#app.app .ws-dsummary-date{padding:9px 7px}}
+</style>
+<style id="ws-clinical-history-sheet-v1">
+/* Single-sheet Clinical History layout: newest-first timeline, hairline dividers, prominent Date/Time & clinical context */
+#app.app .rec-page-head{align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 0 10px}
+#app.app .rec-page-head .page-title{margin:0;white-space:nowrap}
+#app.app .card.rec-sheet{padding:0!important;overflow:hidden;border-radius:var(--ws-radius-card,var(--radius-card,18px))}
+#app.app .rec-summary{padding:14px 16px 13px;background:color-mix(in srgb,var(--teal) 5%,var(--panel2));border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+html[data-theme="dark"] #app.app .rec-summary,
+html[data-theme="night"] #app.app .rec-summary,
+html[data-theme="ot"] #app.app .rec-summary{background:color-mix(in srgb,var(--teal) 9%,var(--panel2))}
+#app.app .rec-sum-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#app.app .rec-sum-id{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;min-width:0;flex:1 1 auto}
+#app.app .rec-sum-id h3{margin:0;font-size:17px;line-height:1.25;font-weight:750;color:var(--ink);overflow-wrap:anywhere}
+#app.app .rec-sum-sub{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:650;color:var(--muted)}
+#app.app .rec-sum-bed{padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--teal) 13%,var(--panel));color:var(--teal2,var(--teal));border:1px solid color-mix(in srgb,var(--teal) 26%,var(--line))}
+#app.app .rec-sum-bed.is-dis{background:var(--panel);color:var(--muted);border-color:var(--line)}
+#app.app .rec-sum-legal{margin:1px 0 0;gap:5px;flex:none}
+#app.app .rec-sum-legal .legal-badge{font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:3px 7px;border-radius:7px;background:var(--warn-bg);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 36%,transparent)}
+#app.app .rec-sum-dx{margin:2px 0 0;font-size:14.5px;line-height:1.38;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+#app.app .rec-sum-dx2{margin:0;font-size:12.5px;line-height:1.38;color:var(--muted);overflow-wrap:anywhere}
+#app.app .rec-sum-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:12px;line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
+#app.app .rec-sum-meta b{font-weight:650;color:var(--ink);opacity:.78;margin-right:3px}
+#app.app .rec-sheet-body{display:flex;flex-direction:column}
+#app.app .rec-sheet-empty{padding:20px 16px;text-align:center}
+#app.app .rec-entry{display:block;padding:13px 16px;position:relative;background:transparent}
+#app.app .rec-entry + .rec-entry{border-top:1px solid var(--line)}
+#app.app .rec-entry.is-urgent{background:color-mix(in srgb,var(--danger) 4.5%,transparent);box-shadow:inset 3px 0 0 var(--danger)}
+#app.app .rec-entry-meta{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;margin:0 0 5px}
+#app.app .rec-entry-dt{display:inline-flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;font-size:12px;line-height:1.3}
+#app.app .rec-dt-d{font-weight:750;color:var(--teal2,var(--teal))}
+#app.app .rec-dt-t{font-weight:650;color:var(--ink);opacity:.78}
+#app.app .rec-entry-who{display:inline-flex;align-items:baseline;flex-wrap:wrap;justify-content:flex-end;gap:4px;font-size:11.5px;line-height:1.3;color:var(--muted)}
+#app.app .rec-kind-tag{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#app.app .rec-kind-tag.rec-kind-med,#app.app .rec-kind-tag.rec-kind-mse{color:var(--teal2,var(--teal))}
+#app.app .rec-kind-tag.rec-kind-dis{color:var(--ink)}
+#app.app .rec-kind-tag.is-urgent,#app.app .rec-kind-tag.rec-kind-crit,#app.app .rec-kind-tag.rec-kind-restrain{color:var(--danger)}
+#app.app .rec-actor{overflow-wrap:anywhere}
+#app.app .rec-entry-head{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 0 4px}
+#app.app .rec-entry-head h3{margin:0;font-size:15px;font-weight:700;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+#app.app .rec-entry-body{margin:2px 0 0;font-size:13.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+#app.app .rec-entry-body.muted{color:var(--muted)}
+#app.app .rec-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 10px;margin:4px 0 2px;font-size:13px;line-height:1.4}
+#app.app .rec-kv-row{display:contents}
+#app.app .rec-kv-row b{font-weight:650;color:var(--muted);white-space:nowrap}
+#app.app .rec-kv-row span{color:var(--ink);overflow-wrap:anywhere}
+#app.app .rec-entry .rec-admit-meds{margin-top:6px}
+#app.app .rec-entry .rec-meds{margin:6px 0 1px;gap:6px}
+#app.app .rec-entry .rec-msx{margin-top:5px}
+#app.app .rec-entry .rec-mse-open{margin-top:0;min-height:32px;padding:5px 11px;font-size:12.5px}
+#app.app .rec-entry-foot{margin-top:8px;display:flex;align-items:center;gap:8px}
+#app.app .rec-sheet .lab-rec-d{margin-top:6px}
+#app.app .rec-sheet .lab-rec-d summary{color:var(--teal2,var(--teal))}
+@media(max-width:380px){
+  #app.app .rec-summary{padding:12px 13px 11px}
+  #app.app .rec-entry{padding:12px 13px}
+  #app.app .rec-kv{grid-template-columns:1fr;gap:2px}
+}
 </style>
 <style id="ward-sync-nurse-ui">
 html.ws-nurse,

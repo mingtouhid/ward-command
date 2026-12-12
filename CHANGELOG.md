@@ -1,3 +1,19 @@
+## 2026-12-12 — Single-Sheet Newest-First Clinical History Redesign (R2.0.30)
+
+### Changed
+- **Newest-first clinical timeline (`recHistorySort`, `recordView`):** Reversed Clinical History ordering cleanly in `recordView` with minute-level causal tie-breaking (`Discharged` above `MSE`/`Med changes` above `Admission`), while preserving chronological `patientRecordItems` ordering for A4 PDF exports (`buildRecordPdf`) and hardening `dischargeSummaryView` admission lookup.
+- **Unified single-sheet layout (`rec-sheet`, `recSummaryHtml`, `recSheetEntryHtml`):** Replaced per-entry floating cards and dot-rail with one continuous bordered sheet featuring a pinned top patient summary band (`Name`, `Age/Sex`, `Bed`, `JAIL`/`ML` legal flags, `Diagnosis`, `Hosp/MRD`, `Consultant`, entry count) and `1px` hairline dividers between entries.
+- **Date, time & signal hierarchy (`recDateTimeParts`, `recAdmissionSheetHtml`, `recMedRowsHtml`):** Positioned structured date + time headers above every entry, added `Started` pills alongside `Changed`/`Paused`/`Stopped`, added left urgent accent bars for `Critical`/`High risk`/`Restraint` rows, and omitted duplicated demographics from the admission row.
+- **Chronological single-sheet PDF export (`buildRecordPdf`, `exportPatientRecord`, `recAdmissionParts`):** Redesigned the exported Clinical History A4 PDF to match the single-sheet aesthetic (pinned top patient summary box with diagnosis/age-sex/bed/`JAIL`/`ML`/consultants/entry count, outer sheet border with `1px` hairline dividers, top date + time + category/clinician rows, red accent rail for urgent/critical rows, `Started`/`Changed`/`Stopped` medication pills, deduplicated admission details, and continuation page headers) while strictly preserving oldest-to-newest chronological order.
+- Client version: `R2.0.30`; service-worker cache: `ward-sync-pwa-r2.0.0-79`.
+
+## 2026-12-12 — Compact 25px Theme-Reactive Home Hero Medical Banner (R2.0.29)
+
+### Changed
+- **50% proportional hero banner & container (`medical-banner-25px.svg`, `medical-banner-25px.js`, `index.html`):** Reduced the Home hero medical strip and SVG height from `50px` to `25px` (`viewBox="0 0 390 25"`, `.ws-mob-hero-anim`, `.r2-medical-strip`, and `.ws-landscape-title-wave`), scaling the ECG waveform (`10` beats across `390px`), caregiver & wheelchair, frantic figure, ambulance, and stretcher rescue figures uniformly by `0.5` to preserve exact proportions.
+- **Thinner, theme-reactive marquee typography (`#ws-medical-animation-theme`):** Replaced the heavy fixed-red Act 0 LED marquee (`WELCOME TO THE DEPARTMENT OF PSYCHIATRY- AMCH`) with thinner `font-weight: 400` strobe-free glyphs (`Share Tech Mono`) bound to CSS theme/palette tokens (`--ws-mb-led-ink`, `--ws-mb-led-glow`, `--ws-mb-led-core`) across Light and Dark/Night/OT modes and all accent palettes with high contrast, mounted synchronously via `[data-ws-medical-banner]` without interrupting animation on hero expand/collapse.
+- **Service Worker:** Precached `./medical-banner-25px.js` and `./medical-banner-25px.svg` and bumped cache version to `ward-sync-pwa-r2.0.0-76`.
+
 ## 2026-12-12 — Fix BDFT Batch Persistence & Safeupdate Delete Error (R2.0.27)
 
 ### Fixed

@@ -30,7 +30,17 @@ const helperSnips = [
   html.match(/function bdftDocInitials\(name\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftCanonicalBatch\(value\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftGetResidentBatch\(r\)\{[\s\S]*?\n\}/)?.[0],
-  html.match(/function bdftGetResidentShort\(r\)\{[\s\S]*?\n\}/)?.[0]
+  html.match(/function bdftGetResidentShort\(r\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/const esc=s=>[^\n]+/)?.[0],
+  html.match(/const isDateOnly=v=>[^\n]+/)?.[0],
+  html.match(/const dateOnlyLocal=v=>[^\n]+/)?.[0],
+  html.match(/const fmt=iso=>[^\n]+/)?.[0],
+  html.match(/const stampTime=iso=>\{[\s\S]*?\n\};/)?.[0],
+  html.match(/function recHistorySort\(items\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function recDateTimeParts\(it\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function recAdmissionParts\(raw\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function recAdmissionSheetHtml\(it\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/const PDF_HELV_W=[\s\S]*?function buildRecordPdf\(meta,items\)\{[\s\S]*?\n\}/)?.[0]
 ];
 assert.ok(helperSnips.every(Boolean), 'All role and custom-frequency helpers must be extractable from index.html');
 
@@ -60,7 +70,12 @@ const {
   bdftDocInitials,
   bdftCanonicalBatch,
   bdftGetResidentBatch,
-  bdftGetResidentShort
+  bdftGetResidentShort,
+  recHistorySort,
+  recDateTimeParts,
+  recAdmissionParts,
+  recAdmissionSheetHtml,
+  buildRecordPdf
 } = ctx;
 
 test('IST date and default slot boundaries', () => {
@@ -371,4 +386,146 @@ test('bdftActiveBedLookup and bdftToWardBedNo skip inactive duplicate bed record
   assert.equal(lookup.get(bdftCanonBed('Iso-27')), 'bed_9l7d2f');
   assert.equal(lookup.has('bed_h0sttb'), false);
   assert.equal(bdftToWardBedNo('ISO-26'), 'Iso-26');
+});
+
+test('recHistorySort orders entries newest-first and breaks same-minute ties in causal reverse', () => {
+  const input = [
+    { kind: 'admit', title: 'Admitted to M-04', at: '2026-12-09T09:00:00Z' },
+    { kind: 'med', title: 'Medications started', at: '2026-12-09T09:00:20Z' },
+    { kind: 'lab', title: 'Investigations · CBC', at: '2026-12-08T06:30:00Z' },
+    { kind: 'mse', title: 'Mental status examination', at: '2026-12-11T10:15:00Z' },
+    { kind: 'dis', title: 'Discharged', at: '2026-12-12T12:00:00Z' }
+  ];
+  const sorted = recHistorySort(input);
+  assert.deepEqual(
+    sorted.map(x => x.title),
+    ['Discharged', 'Mental status examination', 'Medications started', 'Admitted to M-04', 'Investigations · CBC']
+  );
+  // Original array must not be mutated (keeps PDF export and discharge summary order intact).
+  assert.equal(input[0].title, 'Admitted to M-04');
+});
+
+test('recDateTimeParts separates date and time accurately for timed, shift, date-only, and lab entries', () => {
+  ctx.labIstMins = t => {
+    const d = new Date(t + 330 * 60000);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  };
+  const timed = recDateTimeParts({ kind: 'mse', at: '2026-12-12T09:05:00Z' });
+  assert.equal(timed.date, '12 Dec 2026');
+  assert.equal(timed.time, '14:35');
+
+  const dateOnly = recDateTimeParts({ kind: 'note', at: '2026-12-10' });
+  assert.equal(dateOnly.date, '10 Dec 2026');
+  assert.equal(dateOnly.time, '');
+
+  const medShift = recDateTimeParts({
+    kind: 'med',
+    medShift: true,
+    title: 'Medication changes · Morning shift',
+    at: '2026-12-12T02:45:00Z',
+    atLabel: '12 Dec 2026, 08:15–10:30'
+  });
+  assert.equal(medShift.date, '12 Dec 2026');
+  assert.equal(medShift.time, '08:15–10:30');
+
+  const dateOnlyLab = recDateTimeParts({
+    kind: 'lab',
+    at: '2026-12-11T06:30:00Z',
+    atLabel: '11 Dec 2026',
+    report: { reportedAt: '2026-12-11' }
+  });
+  assert.equal(dateOnlyLab.date, '11 Dec 2026');
+  assert.equal(dateOnlyLab.time, '');
+});
+
+test('recAdmissionSheetHtml strips pinned summary duplicates and formats admission details cleanly', () => {
+  const htmlOut = recAdmissionSheetHtml({
+    kind: 'admit',
+    body: [
+      'Hospital no: 26/11482',
+      'MRD No: MRD-4410',
+      'Primary diagnosis: Alcohol dependence',
+      'Secondary diagnosis: Hypertension',
+      'Comorbidities: T2DM',
+      'Consultant: Dr. S. Ghosh',
+      'Source of referral: Emergency',
+      'Reason: Acute withdrawal tremors',
+      'Medications:',
+      'Tab. Thiamine 100 mg · PO · TDS'
+    ].join('\n')
+  });
+  assert.equal(htmlOut.includes('26/11482'), false);
+  assert.equal(htmlOut.includes('MRD-4410'), false);
+  assert.equal(htmlOut.includes('Alcohol dependence'), false);
+  assert.equal(htmlOut.includes('Emergency'), true);
+  assert.equal(htmlOut.includes('Acute withdrawal tremors'), true);
+  assert.equal(htmlOut.includes('Tab. Thiamine 100 mg · PO · TDS'), true);
+});
+
+test('buildRecordPdf renders single-sheet layout with pinned summary and preserves chronological order', () => {
+  const bytes = buildRecordPdf(
+    {
+      name: 'Sanjib Chouhan',
+      ageSex: '26M',
+      bedLabel: 'Bed E-29',
+      legal: ['JAIL'],
+      version: 'R2.0.30',
+      dept: 'Department of Psychiatry - AMCH Dibrugarh',
+      dxMain: 'Psychosis NOS',
+      dxExtra: 'Comorbidities: Alcohol dependence',
+      entryCount: 3,
+      line: 'Hosp No: 20260346553 · Consultant: Dr S Ghosh',
+      gen: 'Generated 12 Dec 2026, 21:00',
+      genShort: '12 Dec 2026, 21:00'
+    },
+    [
+      {
+        kind: 'admit',
+        kindLabel: 'ADMISSION',
+        date: '01 Dec 2026',
+        time: '14:47',
+        actor: 'Dr T. Alom',
+        title: 'Admitted to E-29',
+        kv: [{ k: 'Source of referral', v: 'Central Jail' }, { k: 'Reason', v: 'Observation' }],
+        admitMeds: ['Tab. Olanzapine · 10mg · PO · HS']
+      },
+      {
+        kind: 'med',
+        kindLabel: 'MEDICATION',
+        date: '03 Dec 2026',
+        time: '09:15–10:00',
+        actor: 'Dr T. Alom',
+        title: 'Medication changes · Morning shift',
+        summary: 'Started 1 · Changed 1',
+        meds: [
+          { text: 'Tab. Lorazepam · 2mg · PO · BD', isNew: true, startedThis: true },
+          { text: 'Tab. Olanzapine · 15mg · PO · HS', changed: true, change: '10mg → 15mg' }
+        ]
+      },
+      {
+        kind: 'mse',
+        kindLabel: 'MSE',
+        date: '05 Dec 2026',
+        time: '11:20',
+        actor: 'Dr S. Roy',
+        urgent: true,
+        pill: 'High risk',
+        title: 'Mental status examination',
+        msx: [{ lb: 'Mood', v: ['Feels guarded'] }]
+      }
+    ]
+  );
+  const pdf = Buffer.from(bytes).toString('latin1');
+  assert.equal(pdf.startsWith('%PDF-1.4'), true);
+  assert.equal(pdf.trimEnd().endsWith('%%EOF'), true);
+  assert.equal(pdf.includes('(Psychosis NOS)'), true);
+  assert.equal(pdf.includes('(JAIL)'), true);
+  assert.equal(pdf.includes('(Central Jail)'), true);
+  assert.equal(pdf.includes('(Started)'), true);
+  assert.equal(pdf.includes('(High risk)'), true);
+  // Chronological oldest-to-newest order must be preserved (Admission before Med changes before MSE).
+  const idxAdmit = pdf.indexOf('(Admitted to E-29)');
+  const idxMed = pdf.indexOf('(Medication changes');
+  const idxMse = pdf.indexOf('(Mental status examination)');
+  assert.ok(idxAdmit > 0 && idxMed > idxAdmit && idxMse > idxMed, 'PDF entries must stay chronological');
 });

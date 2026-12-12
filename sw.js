@@ -1,12 +1,12 @@
-const VERSION = "ward-sync-pwa-r2.0.0-75";
+const VERSION = "ward-sync-pwa-r2.0.0-79";
 // R1.3.134: the on-device scanner engine lives in its own cache, filled and verified by the page; never deleted on update.
 const OCR_CACHE = "ocr-assets-v7";
 const PRECACHE = [
   "./",
   "./index.html",
   "./ml-documents.js",
-  "./medical-banner-50px-v8.svg",
-  "./medical-banner-50px-v8-dark.svg",
+  "./medical-banner-25px.js",
+  "./medical-banner-25px.svg",
   "./ward-sync-session-loader.svg",
   "./manifest.json",
   "./icon-192.png",
