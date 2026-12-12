@@ -7868,7 +7868,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.21";
+const APP_VERSION="R2.0.26";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -8896,7 +8896,7 @@ async function doCloudPull(opts){
   if(unit[0]){S.unit={name:unit[0].unit_name||(S.unit&&S.unit.name)||"Psychiatry Ward"}; if(unit[0].ward_password) S.wardPassword=unit[0].ward_password}
   ensureUnits();
   S.sections=wardSort(sections.map(r=>({id:r.id,name:sectionLabel(r.name),active:r.active!==false,sort:Number(r.sort_order)||0})));
-  S.residents=residents.filter(r=>r.active!==false).map(r=>({id:r.id,username:r.username,displayName:r.display_name,fullName:r.full_name||"",designation:r.designation||"",role:r.role,active:r.active!==false}));
+  S.residents=residents.filter(r=>r.active!==false).map(r=>({id:r.id,username:r.username,displayName:r.display_name,fullName:r.full_name||"",designation:r.designation||"",role:r.role,active:r.active!==false,bdft_batch:r.bdft_batch||"",bdft_short:r.bdft_short||"",bdft_order:r.bdft_order??null}));
   S.dutyList=(wardState.duty||[]).map(d=>({userId:d.resident_id,shift:d.shift,at:d.started_at,area:d.duty_area||null,name:d.display_name||d.username||rname(d.resident_id)}));
   S.consultants=(consultants||[]).filter(r=>r.active!==false).map(r=>({id:r.id,name:r.name,designation:r.designation||""}));
   const occupancyHold=unresolved.some(o=>["patients","beds","patient_bed_assignments"].includes(o.table));
@@ -11838,13 +11838,15 @@ function disDraftApply(id){
   ui.disForm=true;render();
 }
 
-function disReviewOpen(){
+async function disReviewOpen(){
   censusDraft();
-  const id=ui.disId; const p=patient(id); if(!p) return;
+  const id=ui.disId; let p=patient(id); if(!p) return;
   if((ui.census||{}).mode==="transfer"){
     const miss=disMissing(p,ui.census||{});
     if(miss.length){disShowMissing(miss);return;}
   }
+  await r17EnsureDischargeLabs(id);
+  p=patient(id);if(!p)return;
   const review=r17ReviewFor(id);
   const open=function(){ ui.disPreview=true; render(); };
   if(review.warn){ ui.r17Next=open; r17OpenWarn(id,review); return; }
@@ -18491,36 +18493,64 @@ function bdftToggleNewUserBed(id){
   ui.fields.nbeds=a.includes(id)?a.filter(x=>x!==id):a.concat(id);
   render({force:1});
 }
-function bdftSaveNewResidentSetup(username,displayName,batch,shortName,bedIds){
-  try{
-    ensureConfiguration();
-    let foundDoc=null;
-    for(const b of (configuration.batches||[])){
-      const d=(b.doctors||[]).find(x=>x.name.toLowerCase()===displayName.toLowerCase()||(x.abbreviation||"").toLowerCase()===shortName.toLowerCase());
-      if(d){foundDoc=d;d.name=displayName;d.abbreviation=shortName;break}
-    }
-    if(!foundDoc){
-      let targetBatch=(configuration.batches||[]).find(b=>b.name.toLowerCase()===batch.toLowerCase());
-      if(!targetBatch && configuration.batches&&configuration.batches.length) targetBatch=configuration.batches[0];
-      if(targetBatch){
-        foundDoc={id:generateId("doc"),name:displayName,abbreviation:shortName,enabled:true,order:(targetBatch.doctors||[]).length};
-        targetBatch.doctors=targetBatch.doctors||[];
-        targetBatch.doctors.push(foundDoc);
-      }
-    }
-    if(bedIds&&bedIds.length){
-      const bedCodes=bedIds.map(id=>{const b=(S.beds||[]).find(x=>x.id===id);return b?b.no:id});
-      configuration.fixedBedMatrix[displayName]=bedCodes.join(",");
-    }
-    saveConfigurationToStorage(configuration);
-    buildRuntimeFromConfig(configuration);
-  }catch(e){console.warn("bdftSaveNewResidentSetup",e)}
+function bdftSaveNewResidentSetup(username,displayName,batch,shortName,bedIds,residentId){
+  ensureConfiguration();
+  const canonicalName = String(displayName || username || "").trim();
+  const nameKey = bdftNormDoctorName(canonicalName);
+  let foundDoc = null;
+
+  // Match by resident name only. Initials are not unique identifiers.
+  for(const b of (configuration.batches || [])){
+    const match = (b.doctors || []).find(d => bdftNormDoctorName(d.name) === nameKey);
+    if(match && !foundDoc) foundDoc = match;
+    b.doctors = (b.doctors || []).filter(d => bdftNormDoctorName(d.name) !== nameKey);
+  }
+
+  const targetBatchName = bdftCanonicalBatch(batch) || "1st Year";
+  const targetBatch = (configuration.batches || []).find(b => bdftCanonicalBatch(b.name) === targetBatchName);
+  if(!targetBatch) throw new Error("The selected BDFT batch is not configured.");
+
+  const doc = foundDoc || {id:String(residentId || generateId("doc"))};
+  doc.id = String(residentId || doc.id || generateId("doc"));
+  doc.name = canonicalName;
+  doc.abbreviation = String(shortName || "").trim().toUpperCase() || bdftDocInitials(canonicalName);
+  doc.enabled = true;
+  doc.order = (targetBatch.doctors || []).length;
+  targetBatch.doctors = targetBatch.doctors || [];
+  targetBatch.doctors.push(doc);
+
+  if(!configuration.fixedBedMatrix) configuration.fixedBedMatrix = {};
+  if(bedIds && bedIds.length){
+    const bedCodes = bedIds.map(id => {
+      const b = (S.beds || []).find(x => String(x.id) === String(id));
+      return b ? b.no : id;
+    });
+    configuration.fixedBedMatrix[canonicalName] = bedCodes.join(",");
+  } else if(!Object.prototype.hasOwnProperty.call(configuration.fixedBedMatrix, canonicalName)){
+    configuration.fixedBedMatrix[canonicalName] = "";
+  }
+
+  const profile = (S.residents || []).find(r =>
+    (residentId && String(r.id) === String(residentId)) ||
+    String(r.username || "").toLowerCase() === String(username || "").toLowerCase()
+  );
+  if(profile){
+    profile.bdft_batch = targetBatchName;
+    profile.batch = targetBatchName;
+    profile.bdft_short = doc.abbreviation;
+    profile.short = doc.abbreviation;
+  }
+
+  saveConfigurationToStorage(configuration);
+  buildRuntimeFromConfig(configuration);
+  return true;
 }
+
 async function inviteUser(){
   if(!canAdmin()){toast("Admin only","bad");return}
   const username=(val("nu")||"").trim(), name=(val("nd")||"").trim(), pw=val("np")||"", role=ui.addUser==="intern"?"intern":ui.addUser==="nurse"?"nurse":ui.addUser==="office_admin"?"office_admin":(val("nrole")||"resident");
   const batch=String(val("nbatch")||"1st year"), shortName=String(val("nshort")||"").trim(), bedIds=ui.fields&&Array.isArray(ui.fields.nbeds)?ui.fields.nbeds.slice():[];
-  if(!["consultant","intern","nurse","office_admin"].includes(role)&&(!["1st year","2nd year","3rd year"].includes(batch)||!shortName)){toast("Select a batch and enter a short name.","bad");return}
+  if(isResidentRosterRole({role,active:true})&&(!["1st year","2nd year","3rd year"].includes(batch.toLowerCase())||!shortName)){toast("Select a batch and enter a short name.","bad");return}
   if(!username||!name||!pw){toast("Username, display name and password are required.","bad");return}
   const phRaw=["consultant","intern","nurse","office_admin"].includes(role)||ui.addUser==="consultant"?"":String(val("nph")||"").trim();
   const phNew=phRaw?phoneE164(phRaw):"";
@@ -18529,32 +18559,87 @@ async function inviteUser(){
   if(!sessionTok){toast("Sign in again to add a user.","bad");return}
   if(!sb){toast("Connect to the project first.","bad");return}
   setBusy(true,"Creating account…");
+  let accountCreated=false;
   try{
     const {data,error}=await sb.rpc("ward_invite_user",{
       p_token:sessionTok,p_username:username,p_password:pw,p_display:name,p_role:role
     });
     if(error) throw error;
     if(!data) throw new Error("Invite did not apply. Sign in again as admin.");
-    S.residents=S.residents.filter(r=>r.username!==username.toLowerCase());
-    S.residents.unshift({id:uid("r"),username:username.toLowerCase(),displayName:name,role:role,active:true});
-    const des=role==="consultant"?(val("ndes")||"").trim():"";
-    if(des){try{const {error:dErr}=await sb.rpc("ward_set_user_designation",{p_token:sessionTok,p_username:username.toLowerCase(),p_designation:des});if(dErr) throw dErr;const nr=S.residents[0];if(nr) nr.designation=des;}catch(e){toast("Account created; designation not saved: "+(e.message||e),"bad")}}
-    let phFail=false;
-    if(phNew){try{const d=await rpcSetPhone(username.toLowerCase(),phNew); if(d.changed) ev(null,"Phone number updated · "+name,true)}catch(e){phFail=true}}
-    let bdftFail="";
-    if(!["consultant","intern","nurse","office_admin"].includes(role)){
-      try{await bdftSaveNewResidentSetup(username.toLowerCase(),name,batch,shortName,bedIds)}
-      catch(e){bdftFail=String(e.message||e)}
+    accountCreated=true;
+
+    // Refresh from the server before using the new resident in any ward/BDFT payload.
+    const responseId = typeof data === "string"
+      ? data.trim()
+      : String(data?.id || data?.resident_id || data?.residentId || "").trim();
+    try{await cloudPull()}catch(refreshError){console.warn("Resident list refresh after invite failed",refreshError)}
+    const serverRow = (S.residents || []).find(r =>
+      String(r.username || "").trim().toLowerCase() === username.toLowerCase()
+    );
+    const canonicalId = String(serverRow?.id || responseId || "").trim();
+    if(!canonicalId){
+      throw new Error("The account was created, but its database resident ID could not be confirmed. Refresh the resident list before configuring BDFT.");
     }
+
+    S.residents = (S.residents || []).filter(r =>
+      String(r.username || "").trim().toLowerCase() !== username.toLowerCase()
+    );
+    const inBdft = isResidentRosterRole({role,active:true});
+    const residentRow = {
+      id: canonicalId,
+      username: username.toLowerCase(),
+      displayName: name,
+      role: role,
+      active: true,
+      designation: "",
+      bdft_batch: inBdft ? (bdftCanonicalBatch(batch) || "1st Year") : "",
+      bdft_short: inBdft ? shortName.toUpperCase() : ""
+    };
+    S.residents.unshift(residentRow);
+
+    const des=role==="consultant"?(val("ndes")||"").trim():"";
+    if(des){
+      try{
+        const {error:dErr}=await sb.rpc("ward_set_user_designation",{p_token:sessionTok,p_username:username.toLowerCase(),p_designation:des});
+        if(dErr) throw dErr;
+        residentRow.designation=des;
+      }catch(e){toast("Account created; designation not saved: "+(e.message||e),"bad")}
+    }
+
+    let phFail=false;
+    if(phNew){
+      try{
+        const d=await rpcSetPhone(username.toLowerCase(),phNew);
+        if(d.changed) ev(null,"Phone number updated · "+name,true);
+      }catch(e){phFail=true}
+    }
+
+    let bdftFail="";
+    if(isResidentRosterRole({role,active:true})){
+      try{
+        bdftSaveNewResidentSetup(username.toLowerCase(),name,batch,shortName,bedIds,canonicalId);
+        const syncResult=await bdftSyncSetupToSupabase();
+        if(!syncResult.ok) throw new Error(syncResult.error || "BDFT profile was not saved to Supabase.");
+        if(bdftSupabasePullPromise) await bdftSupabasePullPromise.catch(()=>{});
+        await bdftLoadFromSupabase(true);
+      }catch(e){bdftFail=String(e.message||e)}
+    }
+
     ui.fields=ui.fields||{};
-    ui.fields.nu="";ui.fields.nd="";ui.fields.np="";ui.fields.ndes="";ui.fields.nph="";ui.fields.nrole="resident";ui.fields.nbatch="1st year";ui.fields.nshort="";ui.fields.nbeds=[];ui.bedPickerOpen=false;
+    ui.fields.nu="";ui.fields.nd="";ui.fields.np="";ui.fields.ndes="";ui.fields.nph="";
+    ui.fields.nrole="resident";ui.fields.nbatch="1st year";ui.fields.nshort="";ui.fields.nbeds=[];ui.bedPickerOpen=false;
+
     if(bdftFail) toast("Account created; BDFT setup needs completion: "+bdftFail,"bad");
     else if(phFail) toast("Account created; phone not saved — add it in Settings.","bad");
     else toast("Account and resident setup saved · "+username,"ok");
+
     save();
     if(ui.addUser){dismissOverlay({after:()=>{render();Promise.resolve().then(()=>cloudPull()).catch(()=>{})}})}else render();
-  }catch(e){toast(e.message||String(e),"bad")}finally{setBusy(false);}
+  }catch(e){
+    toast(accountCreated ? "Account created, but setup needs attention: "+(e.message||e) : (e.message||String(e)),"bad");
+  }finally{setBusy(false);}
 }
+
 function setUserRole(username,role){
   if(!canAdmin()){toast("Admin only","bad");return}
   if(username===user().username){toast("You cannot change your own role.","bad");return}
@@ -23437,7 +23522,11 @@ function dcertView(){
   const mseLine=m.mse?`${m.mse.last?"Last recorded MSE":"MSE at discharge"}, ${certDT(m.mse.e.at)} IST${m.mse.chosen?" (chosen)":""}`:(m.row&&m.row.edits&&m.row.edits.mse==="none")?"MSE left blank (chosen)":(m.mode==="death"?"MSE not applicable":m.mode==="abscond"?"MSE not applicable (absconded)":"MSE not recorded (blank lines print)");
   const p2l=m.p2labs||{n:0,reports:0};
   const labNote=p2l.n?`investigations (${p2l.n} test${p2l.n===1?"":"s"} from ${p2l.reports} report${p2l.reports===1?"":"s"}, latest value each${p2l.hidden?`, ${p2l.hidden} left off`:""})`:(m.mode==="abscond"||m.mode==="death"?"no investigations recorded (block left out)":"investigations (none recorded: prints “No investigations recorded”)");
-  setTimeout(()=>{scHistFetch(p.id).then(ch=>{if(ch&&route.page==="dcert")render({bg:1})}).catch(()=>{})},0); // R1.3.143: full rating history for page 2
+  setTimeout(()=>{
+    Promise.all([labLoadHistory(p.id),scHistFetch(p.id)]).then(([labsChanged,scalesChanged])=>{
+      if((labsChanged||scalesChanged)&&route&&route.page==="dcert"&&String(route.id)===String(p.id))render({bg:1});
+    }).catch(()=>{});
+  },0); // Load full investigation and rating history before refreshing the certificate's page-two blocks.
   const scNote=m.p2scales&&m.p2scales.n?" · rating scales ("+m.p2scales.lines.map(x=>x.lb).join(", ")+")":"";
   const meds=m.meds.length?`medications on discharge (${m.meds.length})`:(m.mode==="abscond"||m.mode==="death"?"no medicines table ("+esc(labelOf(DISCHARGE_MODES,m.mode))+")":"no discharge medications recorded");
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
@@ -25458,9 +25547,38 @@ function r17HoldForSubmit(pid, again){
   if(ui.r17Ov&&r17OverrideMatches(ui.r17Ov,review)){ui.r17Next=null;return true}
   ui.r17Next=again;r17OpenWarn(pid,review);return false;
 }
-function r17EnterDischarge(pid, proceed){
+const r17LabHistoryInflight = new Map();
+const r17LabHistoryFreshAt = new Map();
+async function r17EnsureDischargeLabs(pid){
+  const key=String(pid||"");
+  if(!key||isIntern())return false;
+  const freshAt=r17LabHistoryFreshAt.get(key)||0;
+  if(Date.now()-freshAt<60000)return false;
+  if(r17LabHistoryInflight.has(key))return r17LabHistoryInflight.get(key);
+  const job=(async()=>{
+    const queued=(typeof pending!=="undefined"?pending:[]).some(o=>
+      o&&o.status!=="acked"&&o.table==="lab_reports"&&o.row&&
+      String(o.row.patient_id||o.row.pid||"")===key
+    );
+    // A locally queued report must reach the server before it can be counted as a saved investigation.
+    if(queued&&navigator.onLine!==false&&sb&&sessionTok){
+      try{await flushPending()}catch(e){}
+    }
+    try{
+      const loaded=await labLoadHistory(pid,true);
+      if(loaded)r17LabHistoryFreshAt.set(key,Date.now());
+      return loaded;
+    }catch(e){return false}
+  })();
+  r17LabHistoryInflight.set(key,job);
+  try{return await job}
+  finally{if(r17LabHistoryInflight.get(key)===job)r17LabHistoryInflight.delete(key)}
+}
+async function r17EnterDischarge(pid, proceed){
   if(!needWrite())return;
-  const p=patient(pid);if(!p||(p.status!=="admitted"&&p.status!=="observation"))return;
+  let p=patient(pid);if(!p||(p.status!=="admitted"&&p.status!=="observation"))return;
+  await r17EnsureDischargeLabs(pid);
+  p=patient(pid);if(!p||(p.status!=="admitted"&&p.status!=="observation"))return;
   const review=r17ReviewFor(pid);
   if(!review.warn){ui.r17Ov=null;proceed();return}
   ui.r17Next=proceed;r17OpenWarn(pid,review);
@@ -25681,8 +25799,8 @@ function r17VitalsBoard(patients, vitals, ops, today){
   return {rows:rows,completed:completed,remaining:rows.length-completed,saving:rows.filter(function(r){return r.state==="saving"}).length,failed:rows.filter(function(r){return r.state==="failed"}).length,today:today};
 }
 function r17PickLatest(list){return (list||[]).slice().filter(Boolean).sort(function(a,b){return String(b.at||b.reportedAt||"").localeCompare(String(a.at||a.reportedAt||""))})[0]||null}
-function r17MseWhy(patient, m, ops){if(!m)return "none";if(m.deleted)return "deleted";if(!r17OnAdmission(patient.admittedAt,m.at,6*3600e3))return "prior";const st=r17OpState(ops,"mse_entries",m.id);return st==="saved"?"eligible":st}
-function r17RepWhy(patient, r, ops){if(!r)return "none";if(r.deleted)return "deleted";if(!r17OnAdmission(patient.admittedAt,r.reportedAt||r.at,6*3600e3))return "prior";const st=r17OpState(ops,"lab_reports",r.id);return st==="saved"?"eligible":st}
+function r17MseWhy(patient, m, ops){if(!m)return "none";return m.deleted?"deleted":"eligible"}
+function r17RepWhy(patient, r, ops){if(!r)return "none";return r.deleted?"deleted":"eligible"}
 function r17DischargeReview(patient, mses, reports, opts){
   opts=opts||{};const ops=opts.ops||[];
   const mineM=(mses||[]).filter(function(m){return m&&String(m.pid)===String(patient.id)});
@@ -25691,7 +25809,7 @@ function r17DischargeReview(patient, mses, reports, opts){
   const repOk=mineR.filter(function(r){return r17RepWhy(patient,r,ops)==="eligible"});
   const staged=!!(opts.stagedMse&&opts.stagedMse.data);
   const stagedAtomic=!!opts.stagedAtomic;
-  const hasMse=mseOk.length>0||stagedAtomic;
+  const hasMse=mseOk.length>0||staged||stagedAtomic;
   const hasReport=repOk.length>0;
   const latestEligibleMse=r17PickLatest(mseOk);
   const latestAnyMse=r17PickLatest(mineM);
@@ -25710,10 +25828,8 @@ function r17ReviewFingerprint(review){if(!review)return "";return [review.pid||"
 function r17OverrideMatches(override, review){if(!review||!review.warn)return true;if(!override||override.allow!==true)return false;if(String(override.pid)!==String(review.pid||""))return false;return override.fp===r17ReviewFingerprint(review)}
 function r17WarnLines(review){
   const lines=[];
-  if(!review.hasMse){lines.push("No eligible MSE on this admission.");if(review.latestMseAt)lines.push("Latest MSE "+r17IstWhen(review.latestMseAt)+" ("+(review.latestMseWhy||"not counted")+") — not counted.");else lines.push("No MSE on record.")}
-  if(!review.hasReport){lines.push("No eligible investigation report on this admission.");if(review.latestReportAt)lines.push("Latest report "+r17IstWhen(review.latestReportAt)+" ("+(review.latestReportWhy||"not counted")+") — not counted.");else lines.push("No report on record.")}
-  if(review.stagedPrepared)lines.push("An MSE is filled on this device but not saved. It counts only if it is saved with the discharge.");
-  lines.push("A saved report does not mean every investigation is complete.");
+  if(!review.hasMse)lines.push("No MSE recorded.");
+  if(!review.hasReport)lines.push("No investigations recorded.");
   return lines;
 }
 function r17ReportCanLink(task, report, patient, ops){
@@ -28249,10 +28365,11 @@ function syncWardResidentsWithBdft(){
   });
 
   const assignedResIds = new Set();
+  const pendingRelocations = [];
   let changed = false;
 
-  // Pass 1: Filter existing doctors in configuration.batches.
-  // ONLY keep doctors who match an active resident in Ward Sync AND have not yet been assigned!
+  // Pass 1: match existing BDFT doctors to canonical Ward Sync residents.
+  // A persisted resident batch takes precedence over the old local batch.
   configuration.batches.forEach(batch => {
     const validDoctors = [];
     (batch.doctors || []).forEach(doc => {
@@ -28265,11 +28382,24 @@ function syncWardResidentsWithBdft(){
           doc.name = canonicalName;
           changed = true;
         }
-        if(!doc.abbreviation){
+        const canonicalShort = String(matchedRes.bdft_short || matchedRes.short || "").trim();
+        if(canonicalShort && doc.abbreviation !== canonicalShort){
+          doc.abbreviation = canonicalShort;
+          changed = true;
+        } else if(!doc.abbreviation){
           doc.abbreviation = bdftDocInitials(canonicalName);
           changed = true;
         }
-        validDoctors.push(doc);
+        const preferredBatch = bdftCanonicalBatch(matchedRes.bdft_batch || matchedRes.batch);
+        const targetBatch = preferredBatch
+          ? configuration.batches.find(x => bdftCanonicalBatch(x.name) === preferredBatch)
+          : null;
+        if(targetBatch && targetBatch !== batch){
+          pendingRelocations.push({targetBatch, doc});
+          changed = true;
+        } else {
+          validDoctors.push(doc);
+        }
       } else {
         // Not in Ward Sync OR duplicate entry! Drop it.
         changed = true;
@@ -28281,12 +28411,22 @@ function syncWardResidentsWithBdft(){
     }
   });
 
+  pendingRelocations.forEach(({targetBatch, doc}) => {
+    targetBatch.doctors = targetBatch.doctors || [];
+    if(!targetBatch.doctors.some(existing =>
+      bdftNormDoctorName(existing.name) === bdftNormDoctorName(doc.name)
+    )){
+      doc.order = targetBatch.doctors.length;
+      targetBatch.doctors.push(doc);
+    }
+  });
+
   // Pass 2: For any resident in Ward Sync who was NOT in configuration, add them once!
   wardRes.forEach(r => {
     if(!assignedResIds.has(r.id)){
       assignedResIds.add(r.id);
       const canonicalName = r.displayName || r.username;
-      const rBatch = (r.batch || "").toLowerCase();
+      const rBatch = String(r.bdft_batch || r.batch || "").toLowerCase();
       let targetBatch = null;
       if(rBatch.includes("3")) targetBatch = configuration.batches.find(b => b.name.includes("3"));
       else if(rBatch.includes("2")) targetBatch = configuration.batches.find(b => b.name.includes("2"));
@@ -28374,6 +28514,23 @@ async function bdftLoadFromSupabase(quiet){
       ensureConfiguration();
 
       if(Array.isArray(data.people) && data.people.length > 0){
+        const activeBdftRes = (S.residents || []).filter(isResidentRosterRole);
+        (data.people || []).forEach(p => {
+          const pName = bdftNormDoctorName(p.name || p.username || "");
+          const byId = activeBdftRes.find(r => r && p.id && String(r.id) === String(p.id));
+          const byName = byId ? null : activeBdftRes.filter(r =>
+            bdftNormDoctorName(r.displayName || r.username || "") === pName
+          );
+          const resident = byId || (byName && byName.length === 1 ? byName[0] : null);
+          if(resident){
+            resident.bdft_batch = String(p.batch || "").trim();
+            resident.batch = resident.bdft_batch;
+            resident.bdft_short = String(p.short || "").trim();
+            resident.short = resident.bdft_short;
+            resident.bdft_order = p.ord ?? null;
+          }
+        });
+
         const bMap = new Map();
         bMap.set("3rd year", { id: "batch-0", name: "3rd Year", enabled: true, order: 0, doctors: [] });
         bMap.set("2nd year", { id: "batch-1", name: "2nd Year", enabled: true, order: 1, doctors: [] });
@@ -28512,43 +28669,88 @@ async function bdftSyncSetupToSupabase(){
   if(!sb || !sessionTok) return { ok: false, error: "offline" };
   ensureConfiguration();
 
-  const wardRes = (S.residents || []).filter(isResidentRosterRole);
-  const payloadPeople = wardRes.map(r => {
-    const bName = bdftGetResidentBatch(r);
-    const sName = bdftGetResidentShort(r);
-    return {
-      id: r.id,
-      batch: bName,
-      short: sName,
-      order: 0
-    };
-  });
-
-  const payloadOwners = [];
-  const bedLookup = new Map();
-  (S.beds || []).forEach(b => {
-    bedLookup.set(bdftCanonBed(b.no || b.id), b.id);
-    bedLookup.set(String(b.id).toLowerCase(), b.id);
-  });
-
-  Object.entries(configuration.fixedBedMatrix || {}).forEach(([docName, bedStr]) => {
-    const r = wardRes.find(x => (x.displayName || x.username || "").toLowerCase() === docName.toLowerCase());
-    if(!r) return;
-    const beds = String(bedStr || "").split(",").map(s => s.trim()).filter(Boolean);
-    beds.forEach(bedCode => {
-      const bId = bedLookup.get(bdftCanonBed(bedCode));
-      if(bId) payloadOwners.push({ bedId: bId, residentId: r.id });
-    });
-  });
-
   try {
+    const remoteState = await bdftRpc("ward_bdft_state");
+    const remotePeople = Array.isArray(remoteState?.people) ? remoteState.people : [];
+    const wardRes = (S.residents || []).filter(isResidentRosterRole);
+
+    const resolveRemoteResident = r => {
+      const byId = remotePeople.filter(p => p && p.id && String(p.id) === String(r.id));
+      if(byId.length === 1) return byId[0];
+      const key = bdftNormDoctorName(r.displayName || r.username || "");
+      const byName = remotePeople.filter(p =>
+        p && bdftNormDoctorName(p.name || p.username || "") === key
+      );
+      if(byName.length === 1) return byName[0];
+      if(byName.length > 1) throw new Error("More than one server resident matches " + (r.displayName || r.username) + ". Correct the duplicate display names before saving.");
+      return null;
+    };
+
+    const localToRemote = new Map();
+    const remoteToLocal = new Map();
+    for(const r of wardRes){
+      const remote = resolveRemoteResident(r);
+      if(!remote) throw new Error("Could not find the registered server account for " + (r.displayName || r.username) + ". Refresh the resident list and retry; no local placeholder ID was submitted.");
+      const remoteId = String(remote.id);
+      if(remoteToLocal.has(remoteId) && remoteToLocal.get(remoteId) !== r){
+        throw new Error("Multiple local resident entries map to the same server account: " + (r.displayName || r.username));
+      }
+      localToRemote.set(String(r.id), remote);
+      remoteToLocal.set(remoteId, r);
+    }
+
+    const payloadPeople = wardRes.map(r => {
+      const remote = localToRemote.get(String(r.id));
+      return {
+        id: remote.id,
+        batch: bdftGetResidentBatch(r),
+        short: bdftGetResidentShort(r),
+        order: Number.isFinite(Number(r.bdft_order)) ? Number(r.bdft_order) : 0
+      };
+    });
+
+    const payloadOwners = [];
+    const serverPeopleById = new Map(remotePeople.map(p => [String(p.id), p]));
+    // Preserve existing ownership for inactive or locally unavailable residents.
+    (remoteState.owners || []).forEach(o => {
+      const ownerId = String(o.residentId || "");
+      const owner = serverPeopleById.get(ownerId);
+      if(!remoteToLocal.has(ownerId) || owner?.active === false){
+        payloadOwners.push({bedId:o.bedId,residentId:o.residentId});
+      }
+    });
+
+    const bedLookup = new Map();
+    (S.beds || []).forEach(b => {
+      bedLookup.set(bdftCanonBed(b.no || b.id), b.id);
+      bedLookup.set(String(b.id).toLowerCase(), b.id);
+    });
+
+    Object.entries(configuration.fixedBedMatrix || {}).forEach(([docName, bedStr]) => {
+      const key = bdftNormDoctorName(docName);
+      const matches = wardRes.filter(r =>
+        bdftNormDoctorName(r.displayName || r.username || "") === key ||
+        bdftNormDoctorName(r.username || "") === key
+      );
+      if(matches.length > 1) throw new Error("Bed ownership for " + docName + " is ambiguous. Correct the duplicate resident names before saving.");
+      const r = matches[0];
+      if(!r) return;
+      const remote = localToRemote.get(String(r.id));
+      if(!remote) return;
+      const beds = String(bedStr || "").split(",").map(x => x.trim()).filter(Boolean);
+      beds.forEach(bedCode => {
+        const bedId = bedLookup.get(bdftCanonBed(bedCode));
+        if(bedId) payloadOwners.push({bedId,residentId:remote.id});
+      });
+    });
+
     const { data, error } = await sb.rpc("ward_bdft_save_setup", {
       p_token: sessionTok,
       p_people: payloadPeople,
       p_owners: payloadOwners
     });
     if(error) return { ok: false, error: error.message };
-    if(data && data.ok) {
+    if(data && data.ok){
       ui.bdftState = data;
       return { ok: true };
     }
@@ -29469,7 +29671,15 @@ function bdftMountSetup(root){
   root.innerHTML=html;
 }
 
+function bdftCanonicalBatch(value){
+  const raw=String(value||"").trim().toLowerCase();
+  return ["1st Year","2nd Year","3rd Year"].find(x=>x.toLowerCase()===raw)||"";
+}
+
 function bdftGetResidentBatch(r){
+  if(!r) return "1st Year";
+  const profileBatch=bdftCanonicalBatch(r.bdft_batch||r.batch);
+  if(profileBatch) return profileBatch;
   if(!configuration) return "1st Year";
   const name=(r.displayName||r.username||"").toLowerCase();
   for(const b of configuration.batches){
@@ -29479,6 +29689,9 @@ function bdftGetResidentBatch(r){
 }
 
 function bdftGetResidentShort(r){
+  if(!r) return "DR";
+  const profileShort=String(r.bdft_short||r.short||"").trim();
+  if(profileShort) return profileShort;
   if(!configuration) return "DR";
   const name=(r.displayName||r.username||"").toLowerCase();
   for(const b of configuration.batches){
@@ -29579,6 +29792,17 @@ function bdftSaveResidentModal(){
     configuration.fixedBedMatrix[otherDoc]=cleaned.join(",");
   });
   configuration.fixedBedMatrix[name]=bedList.join(",");
+
+  const residentProfile = (S.residents || []).filter(isResidentRosterRole).find(r =>
+    String(r.id) === String(m.resId) ||
+    bdftNormDoctorName(r.displayName || r.username || "") === bdftNormDoctorName(name)
+  );
+  if(residentProfile){
+    residentProfile.bdft_batch = bdftCanonicalBatch(batchName) || batchName;
+    residentProfile.batch = residentProfile.bdft_batch;
+    residentProfile.bdft_short = short;
+    residentProfile.short = short;
+  }
 
   saveConfigurationToStorage(configuration);
   buildRuntimeFromConfig(configuration);

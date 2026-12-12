@@ -1,3 +1,33 @@
+## 2026-12-12 — Merge Upstream BDFT & Discharge Fixes with Nursing Staff Workspace (R2.0.26)
+
+### Merged
+- Merged upstream `origin/main` updates (`29a89e4`, `3114745`, `38026ca`, `7d59a65`): server-verified BDFT resident IDs and batch/short synchronization (`inviteUser`, `bdftLoadFromSupabase`, `bdftSyncSetupToSupabase`, `bdftCanonicalBatch`), discharge investigation history loading (`r17EnsureDischargeLabs`, `disReviewOpen`, `dcertView`), and simplified MSE/investigation presence checks.
+- Preserved Nursing Staff exclusion (`isResidentRosterRole`) across `inviteUser`, `bdftSyncSetupToSupabase`, `bdftLoadFromSupabase`, `bdftSaveResidentModal`, and `syncWardResidentsWithBdft` so `nurse` accounts never enter BDFT synchronization.
+- Client version: `R2.0.26`; service-worker cache: `ward-sync-pwa-r2.0.0-73`.
+
+## 2026-12-10 — Count any existing MSE and investigation in discharge reminder (R2.0.22)
+
+### Changed
+- Discharge readiness now counts any non-deleted MSE or investigation for the patient, regardless of when it was recorded, investigation type, report count, or whether its local sync is still pending.
+- A non-empty staged discharge-MSE draft also counts as present.
+- The pre-discharge reminder now reports only whether an MSE or investigation is absent; it no longer describes older or unsynced records as ineligible.
+
+### Preserved
+- Deleted records do not count as present.
+- No patient records or database schema changed.
+- Client version: `R2.0.22`; service-worker cache: `ward-sync-pwa-r2.0.0-62`.
+
+## 2026-12-10 — Restore saved investigations in discharge review (R2.0.21)
+
+### Fixed
+- Fetch the patient's full saved investigation history before checking MSE/investigation readiness during discharge.
+- Flush queued investigation reports for that patient when online before treating them as server-saved; failed or still-pending reports remain excluded from the readiness check.
+- Load investigation history before building the discharge certificate's page-two investigation section, then refresh the certificate after the history response arrives.
+
+### Preserved
+- No patient records or database schema changed.
+- Client version: `R2.0.21`; service-worker cache: `ward-sync-pwa-r2.0.0-61`.
+
 ## 2026-12-09 — Medication Log Patient Identifiers, Custom Frequency Grid & Nurse Theme
 
 ### Changed
@@ -5,7 +35,7 @@
 - **4-box multi-row custom frequency builder (`freqPickHtml`, `freqGridAnalyze`, `freqGridParse`)**: Replaced the manual custom frequency textarea across both Nurse and Resident medication add/edit pickers with structured `Morn`, `Noon`, `Night`, `Days` input rows (`Blank = 0`, `+ Add taper / titration step`, live per-step `BD`/`TDS`/`HS`/`ODCM` preview hints, and clean edit pre-fill).
 - **Date-aware multi-step schedule resolution (`nurseParseCustomDosing`, `nurseOrderSlots`, `freqShort`)**: Advances automatically through multi-phase taper/titration durations from `start_date`, classifying each active step cleanly as `BD` / `TDS` / `HS` / `ODCM`, handling finite course completion (`customCompleted`), and normalizing Unicode `×`, `f/b`, and newline-separated taper schedules.
 - **Nurse exclusion from residents & BDFT**: Added centralized `isResidentRosterRole` + normalized `normRole` across client BDFT/directory helpers (`bdftLoadFromSupabase`, `bdftSaveCurrentEdits`, `bdftOpenResidentModal`, `bdftGetMyAssignedBeds`, `syncWardResidentsWithBdft`, `pgtPeople`, `usersView`) and applied Supabase migration `migrations/r2_0_26_nurse_bdft_resident_exclusion.sql` excluding `nurse` from `bdft_compute`, `ward_bdft_move`, `ward_sign_duty`, and clearing stale BDFT ownership/metadata on role transitions.
-- Plain white minimal Nursing Staff theme (`html.ws-nurse`) with flat `#2563eb` / `#1d4ed8` blue accents, `#ffffff` surfaces, and no gradients (`background-image: none`); bumped service-worker cache to `ward-sync-pwa-r2.0.0-71` and expanded unit suite `tests/nurse-rules.test.mjs` (`9` passing tests).
+- Plain white minimal Nursing Staff theme (`html.ws-nurse`) with flat `#2563eb` / `#1d4ed8` blue accents, `#ffffff` surfaces, and no gradients (`background-image: none`); bumped service-worker cache to `ward-sync-pwa-r2.0.0-71` and expanded unit suite `tests/nurse-rules.test.mjs` (`10` passing tests).
 
 ## 2026-12-07 — Nursing Staff role & Medication Administration Record (R2.0.21)
 
