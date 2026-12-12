@@ -7868,7 +7868,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.26";
+const APP_VERSION="R2.0.27";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -18495,6 +18495,7 @@ function bdftToggleNewUserBed(id){
 }
 function bdftSaveNewResidentSetup(username,displayName,batch,shortName,bedIds,residentId){
   ensureConfiguration();
+  bdftLocalEditSeq++;
   const canonicalName = String(displayName || username || "").trim();
   const nameKey = bdftNormDoctorName(canonicalName);
   let foundDoc = null;
@@ -18573,6 +18574,7 @@ async function inviteUser(){
       ? data.trim()
       : String(data?.id || data?.resident_id || data?.residentId || "").trim();
     try{await cloudPull()}catch(refreshError){console.warn("Resident list refresh after invite failed",refreshError)}
+    if(bdftSupabasePullPromise) await bdftSupabasePullPromise.catch(()=>{});
     const serverRow = (S.residents || []).find(r =>
       String(r.username || "").trim().toLowerCase() === username.toLowerCase()
     );
@@ -28436,7 +28438,7 @@ function syncWardResidentsWithBdft(){
         targetBatch = configuration.batches.find(b => b.name.includes("1")) || configuration.batches[configuration.batches.length - 1];
       }
       if(targetBatch){
-        const abbr = bdftDocInitials(canonicalName);
+        const abbr = String(r.bdft_short || r.short || "").trim() || bdftDocInitials(canonicalName);
         targetBatch.doctors.push({
           id: generateId("doc"),
           name: canonicalName,
@@ -28477,6 +28479,26 @@ async function bdftRpc(name, args){
 }
 
 let bdftSupabasePullPromise = null;
+let bdftLocalEditSeq = 0;
+function bdftApplyPeopleMeta(people){
+  if(!Array.isArray(people)) return;
+  const activeBdftRes = (S.residents || []).filter(isResidentRosterRole);
+  people.forEach(p => {
+    const pName = bdftNormDoctorName(p.name || p.username || "");
+    const byId = activeBdftRes.find(r => r && p.id && String(r.id) === String(p.id));
+    const byName = byId ? null : activeBdftRes.filter(r =>
+      bdftNormDoctorName(r.displayName || r.username || "") === pName
+    );
+    const resident = byId || (byName && byName.length === 1 ? byName[0] : null);
+    if(resident){
+      resident.bdft_batch = String(p.batch || "").trim();
+      resident.batch = resident.bdft_batch;
+      resident.bdft_short = String(p.short || "").trim();
+      resident.short = resident.bdft_short;
+      resident.bdft_order = p.ord ?? null;
+    }
+  });
+}
 function bdftFindResident(wardRes, nameOrShort){
   if(!nameOrShort) return null;
   const list = wardRes || (S.residents || []);
@@ -28505,31 +28527,18 @@ function bdftFindResident(wardRes, nameOrShort){
 async function bdftLoadFromSupabase(quiet){
   if(!sb || !sessionTok) return { ok: false, reason: "offline" };
   if(bdftSupabasePullPromise) return bdftSupabasePullPromise;
+  const startSeq = bdftLocalEditSeq;
   bdftSupabasePullPromise = (async () => {
     try {
       const data = await bdftRpc("ward_bdft_state");
       if(!data || !data.ok) return { ok: false };
+      if(bdftLocalEditSeq !== startSeq) return { ok: false, stale: true };
       ui.bdftState = data;
       
       ensureConfiguration();
 
       if(Array.isArray(data.people) && data.people.length > 0){
-        const activeBdftRes = (S.residents || []).filter(isResidentRosterRole);
-        (data.people || []).forEach(p => {
-          const pName = bdftNormDoctorName(p.name || p.username || "");
-          const byId = activeBdftRes.find(r => r && p.id && String(r.id) === String(p.id));
-          const byName = byId ? null : activeBdftRes.filter(r =>
-            bdftNormDoctorName(r.displayName || r.username || "") === pName
-          );
-          const resident = byId || (byName && byName.length === 1 ? byName[0] : null);
-          if(resident){
-            resident.bdft_batch = String(p.batch || "").trim();
-            resident.batch = resident.bdft_batch;
-            resident.bdft_short = String(p.short || "").trim();
-            resident.short = resident.bdft_short;
-            resident.bdft_order = p.ord ?? null;
-          }
-        });
+        bdftApplyPeopleMeta(data.people);
 
         const bMap = new Map();
         bMap.set("3rd year", { id: "batch-0", name: "3rd Year", enabled: true, order: 0, doctors: [] });
@@ -28709,14 +28718,17 @@ async function bdftSyncSetupToSupabase(){
       };
     });
 
-    const payloadOwners = [];
+    const ownerByBed = new Map();
+    const inactiveProtectedBeds = new Set();
     const serverPeopleById = new Map(remotePeople.map(p => [String(p.id), p]));
     // Preserve existing ownership for inactive or locally unavailable residents.
     (remoteState.owners || []).forEach(o => {
       const ownerId = String(o.residentId || "");
       const owner = serverPeopleById.get(ownerId);
       if(!remoteToLocal.has(ownerId) || owner?.active === false){
-        payloadOwners.push({bedId:o.bedId,residentId:o.residentId});
+        const bKey = String(o.bedId || "");
+        ownerByBed.set(bKey, {bedId:o.bedId,residentId:o.residentId});
+        if(owner?.active === false) inactiveProtectedBeds.add(bKey);
       }
     });
 
@@ -28740,9 +28752,12 @@ async function bdftSyncSetupToSupabase(){
       const beds = String(bedStr || "").split(",").map(x => x.trim()).filter(Boolean);
       beds.forEach(bedCode => {
         const bedId = bedLookup.get(bdftCanonBed(bedCode));
-        if(bedId) payloadOwners.push({bedId,residentId:remote.id});
+        const bKey = bedId ? String(bedId) : "";
+        if(bedId && !inactiveProtectedBeds.has(bKey)) ownerByBed.set(bKey, {bedId,residentId:remote.id});
       });
     });
+
+    const payloadOwners = Array.from(ownerByBed.values());
 
     const { data, error } = await sb.rpc("ward_bdft_save_setup", {
       p_token: sessionTok,
@@ -28751,7 +28766,9 @@ async function bdftSyncSetupToSupabase(){
     });
     if(error) return { ok: false, error: error.message };
     if(data && data.ok){
+      bdftLocalEditSeq++;
       ui.bdftState = data;
+      if(Array.isArray(data.people)) bdftApplyPeopleMeta(data.people);
       return { ok: true };
     }
     return { ok: false, error: "Save returned false" };
@@ -29681,9 +29698,9 @@ function bdftGetResidentBatch(r){
   const profileBatch=bdftCanonicalBatch(r.bdft_batch||r.batch);
   if(profileBatch) return profileBatch;
   if(!configuration) return "1st Year";
-  const name=(r.displayName||r.username||"").toLowerCase();
+  const name=bdftNormDoctorName(r.displayName||r.username||"");
   for(const b of configuration.batches){
-    if((b.doctors||[]).some(d=>d.name.toLowerCase()===name)) return b.name;
+    if((b.doctors||[]).some(d=>bdftNormDoctorName(d.name)===name)) return b.name;
   }
   return "1st Year";
 }
@@ -29692,13 +29709,14 @@ function bdftGetResidentShort(r){
   if(!r) return "DR";
   const profileShort=String(r.bdft_short||r.short||"").trim();
   if(profileShort) return profileShort;
-  if(!configuration) return "DR";
-  const name=(r.displayName||r.username||"").toLowerCase();
-  for(const b of configuration.batches){
-    const d=(b.doctors||[]).find(x=>x.name.toLowerCase()===name);
-    if(d&&d.abbreviation) return d.abbreviation;
+  if(configuration){
+    const name=bdftNormDoctorName(r.displayName||r.username||"");
+    for(const b of configuration.batches){
+      const d=(b.doctors||[]).find(x=>bdftNormDoctorName(x.name)===name);
+      if(d&&d.abbreviation) return d.abbreviation;
+    }
   }
-  return (r.displayName||r.username||"DR").split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,3);
+  return bdftDocInitials(r.displayName||r.username||"");
 }
 
 function bdftGetResidentBeds(r){
@@ -29762,16 +29780,18 @@ function bdftSaveResidentModal(){
     return;
   }
   ensureConfiguration();
+  bdftLocalEditSeq++;
   const name=m.name;
+  const nameKey=bdftNormDoctorName(name);
   const batchName=m.batch||"1st Year";
   const short=(m.short||"DR").toUpperCase().trim()||"DR";
   const bedList=m.beds||[];
 
   // Update batch & doctor
   configuration.batches.forEach(b=>{
-    b.doctors=(b.doctors||[]).filter(d=>d.name.toLowerCase()!==name.toLowerCase());
+    b.doctors=(b.doctors||[]).filter(d=>bdftNormDoctorName(d.name)!==nameKey);
   });
-  let targetBatch=configuration.batches.find(b=>b.name.toLowerCase()===batchName.toLowerCase());
+  let targetBatch=configuration.batches.find(b=>bdftCanonicalBatch(b.name)===bdftCanonicalBatch(batchName));
   if(!targetBatch&&configuration.batches.length) targetBatch=configuration.batches[0];
   if(targetBatch){
     targetBatch.doctors.push({
@@ -29786,7 +29806,7 @@ function bdftSaveResidentModal(){
   // Update fixed bed matrix (ensuring single ownership)
   const canonAssigned=new Set(bedList.map(bdftCanonBed));
   Object.keys(configuration.fixedBedMatrix).forEach(otherDoc=>{
-    if(otherDoc.toLowerCase()===name.toLowerCase()) return;
+    if(bdftNormDoctorName(otherDoc)===nameKey) return;
     const otherBeds=(configuration.fixedBedMatrix[otherDoc]||"").split(",").map(b=>b.trim()).filter(Boolean);
     const cleaned=otherBeds.filter(b=>!canonAssigned.has(bdftCanonBed(b)));
     configuration.fixedBedMatrix[otherDoc]=cleaned.join(",");

@@ -22,7 +22,12 @@ const helperSnips = [
   html.match(/function freqGridParse\(raw\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function freqEmptyGridRow\(\)\{[^\n]+\}/)?.[0],
   html.match(/function freqGridHasAny\(rows\)\{[\s\S]*?\n\}/)?.[0],
-  html.match(/function freqGridAnalyze\(rows,legacyText\)\{[\s\S]*?\n\}/)?.[0]
+  html.match(/function freqGridAnalyze\(rows,legacyText\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftNormDoctorName\(name\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftDocInitials\(name\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftCanonicalBatch\(value\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftGetResidentBatch\(r\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftGetResidentShort\(r\)\{[\s\S]*?\n\}/)?.[0]
 ];
 assert.ok(helperSnips.every(Boolean), 'All role and custom-frequency helpers must be extractable from index.html');
 
@@ -44,7 +49,12 @@ const {
   nurseEventPatient,
   isResidentRosterRole,
   freqGridParse,
-  freqGridAnalyze
+  freqGridAnalyze,
+  bdftNormDoctorName,
+  bdftDocInitials,
+  bdftCanonicalBatch,
+  bdftGetResidentBatch,
+  bdftGetResidentShort
 } = ctx;
 
 test('IST date and default slot boundaries', () => {
@@ -321,4 +331,19 @@ test('nurseEventPatient resolves bed number and patient name from synced or loca
   const unlinked = nurseEventPatient({ id: 'e5', pid: null, title: 'Ward sync' }, pts, beds);
   assert.equal(unlinked.bed, '');
   assert.equal(unlinked.name, '');
+});
+
+test('BDFT batch & short helpers strip Dr titles consistently and avoid single-word DS collisions', () => {
+  ctx.configuration = {
+    batches: [
+      { id: 'batch-1', name: '2nd Year', doctors: [{ name: 'Dr. Shabnam', abbreviation: 'SHA' }] },
+      { id: 'batch-2', name: '1st Year', doctors: [] }
+    ]
+  };
+  assert.equal(bdftCanonicalBatch('2nd year'), '2nd Year');
+  assert.equal(bdftGetResidentBatch({ displayName: 'Dr Shabnam', bdft_batch: '2nd Year' }), '2nd Year');
+  assert.equal(bdftGetResidentBatch({ displayName: 'Dr Shabnam', bdft_batch: '' }), '2nd Year');
+  assert.equal(bdftGetResidentShort({ displayName: 'Dr Shabnam', bdft_short: '' }), 'SHA');
+  assert.equal(bdftGetResidentShort({ displayName: 'Dr Siddeeq', bdft_short: '' }), 'SID');
+  assert.equal(bdftGetResidentShort({ displayName: 'Dr Akaash', bdft_short: '' }), 'AKA');
 });
