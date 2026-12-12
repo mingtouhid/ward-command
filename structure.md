@@ -32,6 +32,7 @@ This is the quick repository map. See [WARD_SYNC_ARCHITECTURE.md](WARD_SYNC_ARCH
 | `ocr/` | Tesseract.js runtime, trained data, workers/wasm, OCR manifest and Ward Sync OCR integration. |
 | `migrations/` | Supabase SQL migrations, rollback scripts and test/precheck files, including the canonical PGT resident-identity migration and verification script. Presence in Git does not establish production apply status. |
 | `supabase/functions/dispatch-bdft/` | BDFT push-dispatch Edge Function, worker module, Deno config and schedule notes. |
+| `tests/` | Unit tests run under Node (`tests/nurse-rules.test.mjs` for Nursing MAR slot/safety rules). |
 | `docs/superpowers/specs/` | Historical design specifications for R1.7 and R1.8 work. |
 | `docs/superpowers/plans/` | Historical implementation plans associated with those specifications. |
 | `.github/workflows/` | GitHub Actions jobs, including keep-alive and the legacy/manual index assembler. |
@@ -39,7 +40,7 @@ This is the quick repository map. See [WARD_SYNC_ARCHITECTURE.md](WARD_SYNC_ARCH
 ## Runtime boundaries
 
 - `index.html` is the frontend source of truth in this repository. The current project has no frontend package/bundler build step; Vercel serves the repository root.
-- Residents, admins and consultants use the clinical shell with role-specific capabilities. Interns use a reduced shell. `office_admin` uses an isolated Office Administration workspace rather than the patient-care shell.
+- Residents, admins and consultants use the clinical shell with role-specific capabilities. Interns use a reduced shell. Nursing staff (`nurse`) use a dedicated MAR workspace (`nurseShell`) with restricted safety context and no shift sign-in. `office_admin` uses an isolated Office Administration workspace rather than the patient-care shell.
 - Office Admin covers PGT monthly and Faculty weekly roster administration, reusable PGT group sets, account management, and ward configuration. PGT group membership is keyed by `residents.id`; roster snapshots retain that ID alongside historical display name/code. The published staff roster library is read-only.
 - Supabase provides Postgres, RLS and RPCs. Vercel serves the static PWA. The source for BDFT dispatch is in this repository; some other server functions invoked by the client are not included.
 

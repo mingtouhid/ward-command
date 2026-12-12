@@ -32,6 +32,7 @@ The HTML client reports `APP_VERSION = "R2.0.7"`. The inlined BDFT engine report
 The application has separate role surfaces:
 - The standard clinical shell is used by residents, admins and consultants with role-specific capabilities.
 - Interns use a reduced intern shell and a restricted RPC allow-list.
+- Nursing staff (`nurse`) use a dedicated MAR/Medication Round workspace (`nurseShell`) and restricted RPC allow-list (`NURSE_RPCS`) with read-only safety context.
 - `office_admin` uses the isolated Office Administration workspace, not the clinical patient shell.
 
 Other frontend/runtime files:
@@ -67,10 +68,11 @@ Clinical sign-in is `cloudLogin()` → `ward_login(p_username, p_password)`. The
 - `admin` and legacy `SR` → `admin`
 - `consultant` / `Consultant` → `consultant`
 - `intern` / `Intern` → `intern`
+- `nurse` / `Nurse` → `nurse`
 - `office_admin` / `officeAdmin` → `office_admin`
 - Other ordinary resident roles → `resident`
 
-The session login role is authoritative for intern and Office Admin routing. `canWrite()` excludes consultants, interns and Office Admin; the normal clinical write surface is for residents and admins. Office Admin is not a clinical user role and cannot use the normal patient workflow through its isolated workspace. The Office Admin ward-setup UI explicitly states that patient identity and occupancy are not available there. Client checks are not a substitute for server-side RPC/RLS enforcement.
+The session login role is authoritative for intern, nurse and Office Admin routing. `canWrite()` excludes consultants, interns, nurses and Office Admin; `canWriteMeds()` grants full medication-order and MAR charting permissions to residents, admins and nurses. Nursing staff have no shift sign-in and log in directly to their medication round workspace (`nurseShell`, tabs `home` / `patients`, plus `#/snap/:id` and `#/nlog`), enforcing `NURSE_RPCS` (`ward_login`, `ward_nurse_read_state`, `ward_record_medication_dose`, `ward_upsert_medication_order`, `ward_edit_med_order`, `ward_write_activity_log` with `kind = 'med'`). Server-side, `ward_nurse_sessions` (RLS forced, no policies) and `ward_med_actor` enforce the boundary; `ward_read_ward_state`, `ward_ensure_session_writer`, `bdft_actor`, and `ward_list_pgts` reject or exclude `nurse` accounts. `BD` schedules expand to Morning (`am`) + Evening (`eve`) in IST, `ODCM` maps to Morning (`am`), `TDS` maps to Morning (`am`) + Noon (`pm`) + Night (`hs`), and structured 3-part custom dosing triplets (such as `1-x-2` / `1-0-2` → `BD`, `1-1-2` → `TDS`, `0-0-1` → `HS`, `1-0-0` → `ODCM`) map onto those slots with per-slot quantities while keeping full schedule text visible.
 
 Interns retain their reduced shell even when the read-state response omits a full resident profile. Their client RPC allow-list is `INTERN_RPCS`: `ward_login`, `ward_intern_read_state`, `ward_intern_save_lab_report`, `ward_save_vitals`, `ward_intern_save_scale`, `ward_complete_intern_task`, `ward_undo_intern_task`, and `ward_link_intern_report_task`. The client comment describes a corresponding server-side intern-session boundary. Interns do not subscribe to realtime.
 

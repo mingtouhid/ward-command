@@ -1,3 +1,26 @@
+## 2026-12-09 — Medication Log Patient Identifiers, Custom Frequency Grid & Nurse Theme
+
+### Changed
+- **Medication Log patient identifiers (`nurseEventPatient`, `nurseMedLogView`, `nurseApply`, `applyRemote`, `ev`)**: Enriched synced and local `S.events` entries with resolved `bed` (`D-02`, `M-12`, `OBS`, or prior bed via `lastBedObj`) and `patientName`, and updated `nurseMedLogView` to display each row's blue bed pill and clickable patient name (`go('snap', ...)` for active ward patients).
+- **4-box multi-row custom frequency builder (`freqPickHtml`, `freqGridAnalyze`, `freqGridParse`)**: Replaced the manual custom frequency textarea across both Nurse and Resident medication add/edit pickers with structured `Morn`, `Noon`, `Night`, `Days` input rows (`Blank = 0`, `+ Add taper / titration step`, live per-step `BD`/`TDS`/`HS`/`ODCM` preview hints, and clean edit pre-fill).
+- **Date-aware multi-step schedule resolution (`nurseParseCustomDosing`, `nurseOrderSlots`, `freqShort`)**: Advances automatically through multi-phase taper/titration durations from `start_date`, classifying each active step cleanly as `BD` / `TDS` / `HS` / `ODCM`, handling finite course completion (`customCompleted`), and normalizing Unicode `×`, `f/b`, and newline-separated taper schedules.
+- **Nurse exclusion from residents & BDFT**: Added centralized `isResidentRosterRole` + normalized `normRole` across client BDFT/directory helpers (`bdftLoadFromSupabase`, `bdftSaveCurrentEdits`, `bdftOpenResidentModal`, `bdftGetMyAssignedBeds`, `syncWardResidentsWithBdft`, `pgtPeople`, `usersView`) and applied Supabase migration `migrations/r2_0_26_nurse_bdft_resident_exclusion.sql` excluding `nurse` from `bdft_compute`, `ward_bdft_move`, `ward_sign_duty`, and clearing stale BDFT ownership/metadata on role transitions.
+- Plain white minimal Nursing Staff theme (`html.ws-nurse`) with flat `#2563eb` / `#1d4ed8` blue accents, `#ffffff` surfaces, and no gradients (`background-image: none`); bumped service-worker cache to `ward-sync-pwa-r2.0.0-71` and expanded unit suite `tests/nurse-rules.test.mjs` (`9` passing tests).
+
+## 2026-12-07 — Nursing Staff role & Medication Administration Record (R2.0.21)
+
+### Added
+- Dedicated `nurse` role (**Nursing Staff**) with isolated session tokens (`public.ward_nurse_sessions`), no shift sign-in required, and no access to MSE, labs, rating scales, discharge forms, clinical/PGT notes, handovers, tasks, resident phones, or BDFT.
+- Purpose-built Nursing workspace (`nurseShell`):
+  - **Round** (`#/home`): IST slot tabs (`AM`, `Noon`, `Eve`, `HS`, `All`) where `BD` maps strictly to Morning + Evening (`am`, `eve`) and `TDS` to Morning + Noon + Night (`am`, `pm`, `hs`); structured custom dosing triplets (`1-x-2`, `1-0-2`, `1-1-2`, `0-0-1`, `1-0-0`, fractional/tab expressions) classify automatically as `BD` / `TDS` / `HS` / `ODCM` with per-slot quantities (`1 tab`, `2 tabs`) while preserving full taper notes; live progress bar, clutter-free search + collapsible completed section, prominent bed/name/age/diagnosis header, 1-tap `Give`, patient-level `Give all`, `⋯` exception charting sheet (`Hold` / `Refused` / `Missed` with preset reasons and remarks), NPO oral safety confirmation, 8-second `Undo` toast, independent `SOS/PRN` quick charting, and `Custom` dose logging for unparsed free-text schedules.
+  - **Patients** (`#/patients`) and **Patient Medication Chart** (`#/snap/:id` with Prev/Next bed navigation): bed, demographics, diagnosis, read-only safety flags (with vitals hidden), interactive Today's MAR grid, SOS/PRN controls, `+ Add drug` / `Edit` / `Pause` / `Resume` / `Stop`, and 30-day MAR history toggle, plus ward **Medication Log** (`#/nlog`).
+- Resident/Consultant `Meds` tab now shows Today's MAR slot pills, remarks, and derived `BD`/`TDS`/`HS`/`ODCM` labels for custom dosing triplets.
+- Clinical Admin and Office Admin user management support creating/editing `nurse` accounts while excluding them from BDFT and PGT directories.
+- Pure rules unit suite `tests/nurse-rules.test.mjs` (`TZ=Asia/Kolkata node --test`) and applied Supabase migrations `migrations/r2_0_25_nurse_role.sql` + `migrations/r2_0_25b_nurse_read_state_fix.sql` (+ rollback and test scripts).
+
+### Preserved
+- Resident, Admin, Consultant, Intern, and Office Admin workflows remain unchanged; client version `R2.0.21`, service-worker cache `ward-sync-pwa-r2.0.0-64`.
+
 ## 2026-12-07 — Discharge form draft persistence (R2.0.19)
 
 ### Fixed
