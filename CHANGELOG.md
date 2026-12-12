@@ -4,7 +4,8 @@
 - **Postgres `pg_safeupdate` error on `ward_bdft_save_setup` (`migrations/r2_0_27_bdft_safeupdate_and_read_state_fix.sql`):** Replaced `delete from public.bdft_bed_owners;` with `delete from public.bdft_bed_owners where bed_id is not null;` so admin BDFT saves and newly created resident batch assignments succeed instead of failing with `DELETE requires a WHERE clause`.
 - **`ward_read_ward_state` BDFT metadata retention:** Included `bdft_batch`, `bdft_short`, and `bdft_order` in `v_residents` so `doCloudPull` preserves resident batch and initials across refreshes.
 - **User creation & BDFT Settings race/initials fixes (`index.html`):** Awaited any in-flight `bdftSupabasePullPromise` inside `inviteUser`, guarded `bdftLoadFromSupabase` with monotonic `bdftLocalEditSeq` against overwriting newer local edits, fixed `bdftGetResidentShort` fallback to strip `"Dr"` titles (`bdftDocInitials`) instead of collapsing `"Dr Shabnam"` and `"Dr Siddeeq"` to `"DS"`, normalized doctor name comparisons in `bdftGetResidentBatch` / `bdftSaveResidentModal`, and deduplicated `payloadOwners` in `bdftSyncSetupToSupabase`.
-- Client version: `R2.0.27`; service-worker cache: `ward-sync-pwa-r2.0.0-74`.
+- **Inactive duplicate bed exclusion (`bdftActiveBedLookup`, `bdftToWardBedNo`):** Excluded inactive beds (such as deactivated `ISO-26` / `bed_h0sttb` shadowing active `Iso-26` / `bed_4p275l`) when resolving bed IDs in `bdftSyncSetupToSupabase` and `bdftFinaliseAndSave`, preventing `Unknown bed` errors from `ward_bdft_save_setup`.
+- Client version: `R2.0.28`; service-worker cache: `ward-sync-pwa-r2.0.0-75`.
 
 ## 2026-12-12 — Merge Upstream BDFT & Discharge Fixes with Nursing Staff Workspace (R2.0.26)
 

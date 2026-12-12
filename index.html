@@ -7798,8 +7798,23 @@ function bdftBedsMatch(a, b) {
 }
 function bdftToWardBedNo(code) {
   const canon = bdftCanonBed(code);
-  const wardBed = (S.beds || []).find(b => bdftCanonBed(b.no || b.id) === canon);
+  const list = S.beds || [];
+  const wardBed = list.find(b => b && b.active !== false && bdftCanonBed(b.no || b.id) === canon)
+    || list.find(b => b && bdftCanonBed(b.no || b.id) === canon);
   return wardBed ? wardBed.no : code;
+}
+function bdftActiveBedLookup(extraBeds) {
+  const map = new Map();
+  (extraBeds || []).forEach(b => {
+    if (!b || b.active === false) return;
+    map.set(bdftCanonBed(b.label || b.no || b.id), b.id);
+    map.set(String(b.id).toLowerCase(), b.id);
+  });
+  (S.beds || []).filter(b => b && b.active !== false).forEach(b => {
+    map.set(bdftCanonBed(b.no || b.id), b.id);
+    map.set(String(b.id).toLowerCase(), b.id);
+  });
+  return map;
 }
 function parseBedCode(code) {
   const clean = String(code).trim().toUpperCase().replace(/\s+/g, "");
@@ -7868,7 +7883,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.27";
+const APP_VERSION="R2.0.28";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -28732,11 +28747,7 @@ async function bdftSyncSetupToSupabase(){
       }
     });
 
-    const bedLookup = new Map();
-    (S.beds || []).forEach(b => {
-      bedLookup.set(bdftCanonBed(b.no || b.id), b.id);
-      bedLookup.set(String(b.id).toLowerCase(), b.id);
-    });
+    const bedLookup = bdftActiveBedLookup(remoteState.beds);
 
     Object.entries(configuration.fixedBedMatrix || {}).forEach(([docName, bedStr]) => {
       const key = bdftNormDoctorName(docName);
@@ -29531,11 +29542,7 @@ async function bdftFinaliseAndSave(){
   try {
       const planDateIso = bdftIstTomorrow();
       const rows = [];
-      const bedLookup = new Map();
-      (S.beds || []).forEach(b => {
-        bedLookup.set(bdftCanonBed(b.no || b.id), b.id);
-        bedLookup.set(String(b.id).toLowerCase(), b.id);
-      });
+      const bedLookup = bdftActiveBedLookup();
       const wardRes = (S.residents || []).filter(isResidentRosterRole);
 
       Object.entries(dist.tiers || {}).forEach(([yr, docs]) => {

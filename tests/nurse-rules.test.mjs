@@ -23,6 +23,9 @@ const helperSnips = [
   html.match(/function freqEmptyGridRow\(\)\{[^\n]+\}/)?.[0],
   html.match(/function freqGridHasAny\(rows\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function freqGridAnalyze\(rows,legacyText\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftCanonBed\(code\)\s*\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftToWardBedNo\(code\)\s*\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftActiveBedLookup\(extraBeds\)\s*\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftNormDoctorName\(name\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftDocInitials\(name\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftCanonicalBatch\(value\)\{[\s\S]*?\n\}/)?.[0],
@@ -50,6 +53,9 @@ const {
   isResidentRosterRole,
   freqGridParse,
   freqGridAnalyze,
+  bdftCanonBed,
+  bdftToWardBedNo,
+  bdftActiveBedLookup,
   bdftNormDoctorName,
   bdftDocInitials,
   bdftCanonicalBatch,
@@ -346,4 +352,23 @@ test('BDFT batch & short helpers strip Dr titles consistently and avoid single-w
   assert.equal(bdftGetResidentShort({ displayName: 'Dr Shabnam', bdft_short: '' }), 'SHA');
   assert.equal(bdftGetResidentShort({ displayName: 'Dr Siddeeq', bdft_short: '' }), 'SID');
   assert.equal(bdftGetResidentShort({ displayName: 'Dr Akaash', bdft_short: '' }), 'AKA');
+});
+
+test('bdftActiveBedLookup and bdftToWardBedNo skip inactive duplicate bed records', () => {
+  ctx.S = {
+    beds: [
+      { id: 'bed_4p275l', no: 'Iso-26', active: true },
+      { id: 'bed_h0sttb', no: 'ISO-26', active: false },
+      { id: 'bed_9l7d2f', no: 'Iso-27', active: true },
+      { id: 'bed_d18lsf', no: 'ISO-27', active: false }
+    ]
+  };
+  const lookup = bdftActiveBedLookup([
+    { id: 'bed_4p275l', label: 'Iso-26' },
+    { id: 'bed_9l7d2f', label: 'Iso-27' }
+  ]);
+  assert.equal(lookup.get(bdftCanonBed('Iso-26')), 'bed_4p275l');
+  assert.equal(lookup.get(bdftCanonBed('Iso-27')), 'bed_9l7d2f');
+  assert.equal(lookup.has('bed_h0sttb'), false);
+  assert.equal(bdftToWardBedNo('ISO-26'), 'Iso-26');
 });
