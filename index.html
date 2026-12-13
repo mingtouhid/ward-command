@@ -7906,7 +7906,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.31";
+const APP_VERSION="R2.0.32";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -12193,7 +12193,7 @@ function homeView(){
   const opinionChip={k:"opinion",n:opinionCount(),l:"Opinion",c:"blue",fn:"ui.ptag='';ui.pcon='';ui.preason='opinion';ui.pf='';go('patients')"};
   if(isConsultant()){F.push({k:"mine",n:myPatientCount(),l:"My patients",c:"blue",fn:"ui.ptag='mine';ui.preason='';ui.pcon='';ui.pf='';go('patients')"});F.push(opinionChip)}
   else{F.splice(1,0,{k:"handover",n:inbox,l:"Handover",c:"amber",fn:"go('handover')"});F.push(opinionChip)}
-  const on=F.filter(f=>f.n>0),off=F.filter(f=>!f.n);
+  const on=F.filter(f=>f.n>0);
   const mlFilterChip=`<button type="button" class="r146-fchip blue" data-flag="ml" onclick="ui.ptag='ml';ui.preason='';ui.pcon='';ui.pf='';go('patients')">${mlN} ML</button>`;
   const sh=currentShift(),d=new Date(),W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const dateLine=`${W[d.getDay()]}, ${M[d.getMonth()]} ${d.getDate()}`;
@@ -12278,7 +12278,6 @@ function homeView(){
     <section class="r2-flags" aria-label="Clinical flags">
       <div class="row"><span class="r2-cardh">Clinical flags</span><button type="button" class="r2-link" onclick="clearPatientListFilters(true)">View all →</button></div>
       <div class="r146-flag-chips" style="margin-top:8px">${on.map(f=>`<button type="button" class="r146-fchip ${f.c}" data-flag="${f.k}" onclick="${f.fn}">${f.n} ${esc(f.l)}</button>`).join("")}${mlFilterChip}</div>
-      ${off.length?`<p class="r2-none">None: ${off.map(f=>`<button type="button" class="r146-zchip" data-flag="${f.k}" onclick="${f.fn}">${esc(f.l)}</button>`).join(" · ")}</p>`:""}
     </section>
     ${consHome?"":r146ScheduleHtml()}
     ${hasResidentPermission() && !isConsultant() && !isIntern() && !isOfficeAdmin() ? wsFacultyDutyCard("mobile") : ""}

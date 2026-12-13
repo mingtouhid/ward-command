@@ -1,3 +1,9 @@
+## 2026-12-13 — Hide Zero-Count Clinical Flag Links on Home (R2.0.32)
+
+### Changed
+- **Clinical flags card (`.r2-flags`):** Removed the `None:` dotted-link row (`r2-none` / `r146-zchip`) below the active flag chips on Home so only the active chips (`View all →` remains available in the card header) are displayed.
+- Client version: `R2.0.32`; service-worker cache: `ward-sync-pwa-r2.0.0-81`.
+
 ## 2026-12-12 — Exclude Discharge Certificate Entries & Remove Banner Container Box (R2.0.31)
 
 ### Changed
