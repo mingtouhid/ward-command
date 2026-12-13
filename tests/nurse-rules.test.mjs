@@ -37,6 +37,8 @@ const helperSnips = [
   html.match(/const fmt=iso=>[^\n]+/)?.[0],
   html.match(/const stampTime=iso=>\{[\s\S]*?\n\};/)?.[0],
   html.match(/function recHistorySort\(items\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function recSkipEventTitle\(title\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function recSkipEvent\(e\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function recDateTimeParts\(it\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function recAdmissionParts\(raw\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function recAdmissionSheetHtml\(it\)\{[\s\S]*?\n\}/)?.[0],
@@ -72,6 +74,8 @@ const {
   bdftGetResidentBatch,
   bdftGetResidentShort,
   recHistorySort,
+  recSkipEventTitle,
+  recSkipEvent,
   recDateTimeParts,
   recAdmissionParts,
   recAdmissionSheetHtml,
@@ -528,4 +532,23 @@ test('buildRecordPdf renders single-sheet layout with pinned summary and preserv
   const idxMed = pdf.indexOf('(Medication changes');
   const idxMse = pdf.indexOf('(Mental status examination)');
   assert.ok(idxAdmit > 0 && idxMed > idxAdmit && idxMse > idxMed, 'PDF entries must stay chronological');
+});
+
+test('recSkipEvent excludes discharge certificate events from clinical history while keeping clinical events', () => {
+  assert.equal(recSkipEventTitle('Discharge certificate printed · v1'), true);
+  assert.equal(recSkipEvent({ id: 'dcert-123', title: 'Discharge certificate re-printed · v2', kind: 'note' }), true);
+  assert.equal(recSkipEvent({ id: 'ev-9', title: 'Printed summary', kind: 'dcert' }), true);
+  assert.equal(recSkipEvent({
+    id: 'dedit-1',
+    title: 'Discharge record edited · edit 1',
+    kind: 'note',
+    detail: 'Reason: typo\nCertificate wording / page 2: A -> B'
+  }), true);
+  assert.equal(recSkipEvent({
+    id: 'dedit-2',
+    title: 'Discharge record edited · edit 2',
+    kind: 'note',
+    detail: 'Reason: updated meds\nMedications on discharge: Old -> New'
+  }), false);
+  assert.equal(recSkipEvent({ id: 'ev-10', title: 'Status updated', kind: 'note', detail: 'Calm today' }), false);
 });

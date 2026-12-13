@@ -7906,7 +7906,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.30";
+const APP_VERSION="R2.0.31";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -20762,7 +20762,19 @@ function medEventActor(pid,drug,at,verbs){
 
 function recSkipEventTitle(title){
   const s=(title||"").toLowerCase();
-  return /notification (dispatched|sent)/.test(s) || /^failed\b/.test(s) || /^admission notification|^discharge notification|^transfer notification|^ect notification|^task notification|^handover notification|^critical status update sent/.test(s);
+  return /notification (dispatched|sent)/.test(s) || /^failed\b/.test(s) || /\bdischarge certificate\b/.test(s) || /^admission notification|^discharge notification|^transfer notification|^ect notification|^task notification|^handover notification|^critical status update sent/.test(s);
+}
+function recSkipEvent(e){
+  if(!e) return true;
+  if(recSkipEventTitle(e.title)) return true;
+  if(/^dcert-/i.test(String(e.id||""))) return true;
+  const k=String(e.kind||"").toLowerCase();
+  if(k==="dcert"||k==="cert") return true;
+  if(/^discharge record (?:edited|restored)\b/i.test(String(e.title||""))){
+    const lines=String(e.detail||"").replace(/\\n/g,"\n").split("\n").map(x=>x.trim()).filter(Boolean).filter(x=>!/^reason:/i.test(x));
+    if(lines.length && lines.every(x=>/^certificate wording\b/i.test(x))) return true;
+  }
+  return false;
 }
 /* R1.3.109: medication history reconstruction (no DB migration).
    stop_date is DATE-only, edits supersede rows, so precise times come from created_at,
@@ -22734,7 +22746,7 @@ function patientRecordItems(pid){
   }
   const disCard=!!(p.dischargedAt && !obsOnlyDischarge(p));
   evCollapse((S.events||[]).filter(e=>e.pid===pid)).forEach(e=>{
-    if(recSkipEventTitle(e.title)) return;
+    if(recSkipEvent(e)) return;
     if(/^mse (recorded|at discharge recorded)/i.test(e.title||"")) return; // R1.3.124: MSE has its own card
     if(/^investigations added/i.test(e.title||"")) return; // R1.3.128: the report has its own card
     const title=e.title||"Event";
@@ -22744,8 +22756,7 @@ function patientRecordItems(pid){
     if(disCard && /^discharged\b/.test(low)) return; // R1.3.124c: already shown as the Discharged card
     if(disCard && p.dischargeMode==="transfer" && tref && /^patient transferred\b/i.test(low)) return;
     let kind=e.kind||evKind(title);
-    if(/^discharge certificate/.test(low)) kind="note"; // R1.3.126
-    else if(/transfer/.test(low)) kind="xfer";
+    if(/transfer/.test(low)) kind="xfer";
     else if(/discharg/.test(low)) kind="dis";
     else if(/restrain/.test(low)) kind="restrain";
     else if(kind==="status") kind="crit";
@@ -35389,17 +35400,11 @@ html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim {
   height: 25px;
   max-height: 25px;
   margin: 0 0 8px !important;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--teal) 5%, var(--panel2));
-  border: 1px solid color-mix(in srgb, var(--teal) 13%, var(--line));
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
   overflow: hidden;
-}
-html[data-theme="dark"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim,
-html[data-theme="night"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim,
-html[data-theme="ot"]:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim {
-  background: color-mix(in srgb, var(--teal) 9%, var(--panel2));
-  border-color: color-mix(in srgb, var(--teal) 24%, var(--line));
 }
 html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim svg,
 html:not(.ws-resident-tablet) #app.app .ws-mob-hero .ws-mob-hero-anim img {

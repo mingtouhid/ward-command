@@ -1,3 +1,10 @@
+## 2026-12-12 — Exclude Discharge Certificate Entries & Remove Banner Container Box (R2.0.31)
+
+### Changed
+- **Clinical History filter (`recSkipEventTitle`, `recSkipEvent`, `patientRecordItems`):** Excluded discharge-certificate-related activity entries (`Discharge certificate printed`/`re-printed`, `dcert-*` IDs, `dcert`/`cert` kinds, and certificate-wording-only `dedit` events) from both the Clinical History sheet (`recordView`) and exported Clinical History PDFs (`exportPatientRecord`), while preserving clinical events in the Activity log.
+- **Unboxed Home hero medical banner (`.ws-mob-hero-anim`):** Removed the rounded border, background tint/fill, and horizontal inner padding around the 25px hero animation container across Light and Dark/Night/OT modes.
+- Client version: `R2.0.31`; service-worker cache: `ward-sync-pwa-r2.0.0-80`.
+
 ## 2026-12-12 — Single-Sheet Newest-First Clinical History Redesign (R2.0.30)
 
 ### Changed
