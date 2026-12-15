@@ -56,7 +56,7 @@ The principal route groups are:
 
 Interns do not use the standard shell. Their reduced shell exposes Home, Vitals (`ivitals`) and Reports (`ireports`), with its own page map and RPC allow-list.
 
-Office Admin does not enter the clinical shell. After an `office_admin` login, the isolated workspace has four primary areas: roster management, saved PGT groups, user management and ward setup. It has a horizontal desktop/landscape layout with its own sidebar and scrollable content area.
+Office Admin does not enter the clinical shell. After an `office_admin` login, the isolated workspace has five primary areas: roster management, saved PGT groups, ward setup, fixed beds (`fixed_beds`) and user management. It has a horizontal desktop/landscape layout with its own sidebar and scrollable content area.
 
 Published duty rosters are also available in a separate read-only staff roster library. The client calls `ward_list_published_rosters`; PGT monthly and Faculty weekly schedules are listed separately and opened in read-only detail views.
 
@@ -110,7 +110,7 @@ The Office Admin user page groups accounts by role and supports create/edit/deac
 
 ### Client loading and backend contract
 
-The OA client uses short-lived in-memory caches: roster list about 20 seconds; saved groups and user list about 60 seconds; ward setup about 30 seconds. Mutating RPCs invalidate those caches. The frontend references an `office_admin_*` RPC family for session, roster lifecycle, groups, accounts, phone and ward-configuration operations. The published read-only library calls `ward_list_published_rosters`.
+The OA client uses short-lived in-memory caches: roster list about 20 seconds; saved groups and user list about 60 seconds; ward setup and fixed beds about 30 seconds. Mutating RPCs invalidate those caches. The frontend references an `office_admin_*` RPC family for session, roster lifecycle, groups, accounts, phone, ward-configuration, and fixed bed distribution (`office_admin_read_fixed_beds`, `office_admin_save_fixed_beds`) operations, returning no patient identity or bed occupancy status. The published read-only library calls `ward_list_published_rosters`.
 
 The checked-in `migrations/r20_canonical_pgt_resident_identity.sql` versions the PGT group identity tables and the relevant Office Admin list/save/publish RPCs. Other Office Admin RPCs still have live database definitions not fully represented in this repository. The migration is applied separately to Supabase; file presence alone does not prove production apply status.
 
@@ -158,6 +158,7 @@ A 45 s timer reconnects realtime. A 15 s timer retries due outbox ops. `wardFetc
 | `r161_archive_rerun_request.sql` | Rerun request columns and pg_cron job `ward-archive-rerun` |
 | `r18_bdft.sql` | `residents.bdft_batch`, `bdft_short`, `bdft_order`; `bdft_bed_owners`, `bdft_distributions`, `bdft_rows`. Header says prepared, not applied to production |
 | `r18_1_bdft_resident_self_edit.sql` | Replaces `ward_bdft_save_setup` and adds `ward_bdft_save_distribution` |
+| `r2_0_28_fixed_bed_distribution_setup.sql` | Adds `private.bdft_replace_fixed_bed_owners`, `office_admin_read_fixed_beds`, `office_admin_save_fixed_beds`, and `ward_admin_save_fixed_beds` for shared `bdft_bed_owners` setup |
 
 RLS on the new clinical and BDFT tables in these files is enabled and forced, with no policies, and `anon` / `authenticated` have table privileges revoked. Access is `SECURITY DEFINER` RPCs. Grants to `anon` and `authenticated` are `EXECUTE` on the session-token RPCs the browser calls. Helpers such as `bdft_compute`, `bdft_actor`, `ward_bdft_service_claim`, and `ward_archive_state` are revoked from `anon` and `authenticated`.
 
@@ -177,7 +178,7 @@ Clinical writes: the flush list above, plus `ward_edit_med_order`, `ward_edit_ad
 
 Notifications and backup: `ward_create_notification_event`, `ward_list_notification_inbox`, `ward_mark_notification_read`, `ward_get_notification_preferences`, `ward_set_notification_preferences`, `ward_register_push_subscription`, `ward_unregister_push_subscription`, `ward_broadcast_list`, `ward_broadcast_mark_read`, `ward_broadcast_send`, `ward_broadcast_delete`, `ward_create_nightly_backup`.
 
-BDFT session RPCs the client calls: `ward_bdft_state`, `ward_bdft_save_setup`, `ward_bdft_save_distribution`.
+BDFT session RPCs the client calls: `ward_bdft_state`, `ward_bdft_save_setup`, `ward_admin_save_fixed_beds`, `ward_bdft_save_distribution`.
 
 BDFT session RPCs defined in `r18_bdft.sql` with no caller in `index.html`: `ward_bdft_generate`, `ward_bdft_move`, `ward_bdft_undo`, `ward_bdft_regenerate`, `ward_bdft_open`, `ward_bdft_dispatch_scope`.
 
@@ -242,7 +243,7 @@ Settings rows: `canEdit` is admin, or `bdftIsSelf`, or evening duty. That flag i
 
 ### Ownership sync
 
-`ward_bdft_state` returns people (id, name, batch, short, active, order), beds, owners, and `current` distribution rows. `bdftLoadFromSupabase` maps people into the three batches, fills `fixedBedMatrix` from `bdft_bed_owners`, and merges that over the matrix already in memory (`Object.assign` of the previous matrix and the new one). A local key that the server omits is left in place.
+`ward_bdft_state` returns people (id, name, batch, short, active, order), beds, owners, and `current` distribution rows. `bdftLoadFromSupabase` maps people into the three batches and fills `fixedBedMatrix` from server `bdft_bed_owners` (including empty string `""` when cleared) before writing back to local configuration so cleared ownership does not leave stale beds cached locally. Both Office Admin (`OA.page = 'fixed_beds'`) and Admin (`#/fixedbeds`) also edit `bdft_bed_owners` directly through the dedicated Fixed Bed Distribution Setup view (`FB`), with space-separated input fields per resident grouped by year, a cursor-aware bed suggestion dropdown, and the built-in shorthand bed translator (`bdftTranslateBedCode` / `bdftResolveBedToken`).
 
 `bdftSyncSetupToSupabase` sends active non-intern non-consultant residents and the matrix as `{bedId, residentId}` via `ward_bdft_save_setup`. Bed ids are resolved through the live `S.beds` list. Saving the resident modal writes `localStorage` first, then this RPC.
 
@@ -333,6 +334,18 @@ Assigned beds and Make BDFT sit inside the Bed Distribution card. Opinion stays 
 - Do not put Vault secret values, service-role keys, VAPID private keys, or FCM credentials in the repo, in logs, or in cron command text. The BDFT cron command is documented as reading the secret inside Postgres and sending it only as a header.
 - The page embeds a VAPID public key and a default publishable key. Those are client identifiers. They are still credentials and stay out of docs and screenshots.
 - `seed()` contains a demo ward. It is local fallback data, not a production roster.
+
+## Guided 5-Step Discharge Workflow (R2.0.35)
+
+- **Scope & entry points:** Preserves all existing discharge entry points (`openSnapDischarge` / `openSnapDischargeNow`, Census Outbox `#disContinue`, panel handoff `continueDischargeFromPanel`), Recent Discharges (`ui.disListOnly`), historical `dsummary`, and observation disposition (`closeObservation`). Refactors only the active discharge form (`censusView` when `ui.disForm === true`) into a five-step guided wizard (`1. Clinical Details`, `2. Discharge Type`, `3. Medications`, `4. Instructions & Review`, `5. Final Review`).
+- **Shared state & validation:** Uses existing `ui.census`, `ui.obsClose`, `ui.fields`, and staged discharge MSE keys with UI-only navigation state (`ui.disStep`, `ui.disStepHistory`, `ui.disStepErrors`, `ui.disSaveStatus`). Step validation and final submission share a single validator (`disWizCollectErrors`), keeping existing date-independent MSE/investigation checks (`r17DischargeReview` / `r17ReviewFor`), transfer referral rules, and MRD/DAMA checks intact.
+- **Draft persistence & preview:** Extends the existing `version: 2` draft object (`ward_save_discharge_draft`, `ward_get_discharge_draft`, `ws_dis_draft_<id>`) with `disStep`, adds debounced autosave and reconnect sync without changing DB schema, previews certificate-eligible modes directly with `certModel` + `buildCertPdf` (`disBuildCertPreviewPdf`), and commits exclusively via `dischargeFromCensus()` → `dischargeCommit()`.
+
+## Office Admin Discharge Certificate PDFs (R2.0.34)
+
+- **Single active PDF per discharge episode:** `private.office_admin_discharge_certificates` (`migrations/r2_0_29_office_admin_discharge_certificates.sql`) keys rows by `cert_id` (PK referencing `public.discharge_certificates(id) ON DELETE CASCADE`) with a unique index on `(patient_id, discharged_at)`. It stores a single `bytea` PDF payload (`pdf_bytes`) up to 5 MB alongside SHA-256 hash, monotonic `revision`, patient/episode snapshot metadata, and download/print audit timestamps. Updating a certificate executes `ON CONFLICT (cert_id) DO UPDATE`, replacing `pdf_bytes` in place without retaining prior PDFs.
+- **Access isolation:** RLS is enabled and forced with zero client policies on `private.office_admin_discharge_certificates`. Clinicians (`resident`, `admin`/`sr`, `consultant`) upload via `ward_office_cert_upsert` and prune ineligible episodes (`lama`, `transfer`) via `ward_office_cert_delete` (backed by DB trigger `oa_dcert_patient_sync_guard_trg` on `public.patients`). `office_admin` lists metadata via `office_admin_list_discharge_certificates` (omitting `pdf_bytes`) and fetches single PDF payloads on demand via `office_admin_get_discharge_certificate_pdf(..., 'view' | 'download' | 'print')`.
+- **Live delivery & direct print:** Upon discharge confirmation (`dischargeCommit`), certificate wording saves/resets (`certQueueSave`, `certFlushEdit`), Edit Discharge saves/restores (`dedSave`, `dedRestore`), or prints (`printDischargeCert`), the client builds the binary A4 PDF (`buildCertPdf`), uploads via RPC, and emits a non-PHI `cert_updated` signal on Supabase Realtime Broadcast channel `oa-discharge-certs-live`. Office Admin sessions (`oaStartCertLiveSync`) subscribe to that channel alongside visibility/focus hooks and a 20s visible metadata poll, rendering the PDF via same-origin `blob:` URLs for download (`downloadBlob`) and direct printing (`oaPrintPdfBlob` off-screen A4 iframe on desktop; `navigator.share` on mobile).
 
 ## Deployment and caching
 

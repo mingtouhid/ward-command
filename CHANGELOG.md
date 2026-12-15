@@ -1,3 +1,33 @@
+## 2026-12-15 — Five-Step Guided Discharge Workflow (R2.0.35)
+
+### Changed
+- **Guided 5-Step Discharge Wizard (`censusView`, `disWizStep1Html`–`disWizStep5Html`, `disWizGo`, `disWizConfirm`):** Divided the discharge form into five structured steps (`1. Clinical Details`, `2. Discharge Type`, `3. Medications`, `4. Instructions & Review`, `5. Final Review`) with an interactive progress indicator, persistent read-only patient baseline bar, back-without-loss navigation, inline validation error chips that jump directly to the failing step and field, and consolidated Step 5 edit shortcuts.
+- **Step 5 Canonical Document Preview (`disBuildCertPreviewPdf`, `disPreviewOverlay`, `disReviewOpen`):** Renders a live two-page A4 discharge certificate PDF preview using the canonical `certModel` + `buildCertPdf` generator for certificate-eligible modes and preserves the referral summary preview for `transfer` discharges before explicit final confirmation via `dischargeFromCensus()` / `dischargeCommit()`.
+- **Draft Autosave, Step Resume & Recovery (`disDraftBuildKeep`, `disDraftMergeChoice`, `disDraftSaveNow`, `disDraftScheduleAuto`, `disDraftLoadCloud`, `disDraftApply`):** Added `disStep` persistence inside the existing `version: 2` draft payload (`ward_save_discharge_draft` / `ws_dis_draft_<id>`), debounced autosave with save status indicator (`Saving`, `Saved & synced`, `Saved on this device only`, `Save failed`), automatic retry on reconnect, race-guarded cloud/local timestamp merging, and prefill consistency for `dx2`, `dx3`, and `comorb`.
+- **Tests:** Added comprehensive unit tests in `tests/nurse-rules.test.mjs` covering step-scoped validation across ordinary, DAMA, and transfer discharges, MRD/meds/date checks, draft payload construction, and timestamp merge precedence.
+- Client version: `R2.0.35`; service-worker cache: `ward-sync-pwa-r2.0.0-84`.
+
+## 2026-12-15 — Instant Discharge Certificate PDF Delivery & Direct Print for Office Admin (R2.0.34)
+
+### Added
+- **Immediate Discharge Certificate Sync (`dischargeCommit`, `oaCertSyncForPatient`, `oaCertFlushPending`):** Immediately upon confirming an eligible ward discharge (`advice`, `request`, `dama`, `death`, `abscond`), the resident client generates the A4 binary PDF (`buildCertPdf`), uploads it atomically via `ward_office_cert_upsert`, refreshes if asynchronous Page 2 history loads new labs/scales, and persists retry markers in `ws_oa_cert_pending_v1` for reconnect recovery.
+- **In-Place Overwrite on Certificate Modifications (`certQueueSave`, `certFlushEdit`, `certReset`, `dedSave`, `dedRestore`, `printDischargeCert`):** Any edit to discharge certificate wording/sections, Edit Discharge demographics/medications/mode changes, restores, or certificate re-prints immediately overwrites the active PDF in place (incrementing `revision` without retaining old PDF bytes) or deletes it automatically (`ward_office_cert_delete` + `oa_dcert_patient_sync_guard_trg`) if the mode becomes LAMA or Transfer.
+- **Office Admin `Discharge PDFs` Workspace (`oaDischargeCertsView`, `oaCertDownload`, `oaCertPrint`, `oaCertPreview`, `oaPrintPdfBlob`):** Added an Office Admin workspace page with unread/re-print sidebar badges, Realtime broadcast (`oa-discharge-certs-live`) + focus/visibility + 20s polling live refresh, status/search filtering, inline A4 PDF preview modal, one-click PDF download, and direct browser print via same-origin `blob:` iframe (`navigator.share` on mobile).
+- **Database Schema & Security (`migrations/r2_0_29_office_admin_discharge_certificates.sql`):** Added RLS-locked `private.office_admin_discharge_certificates` storing one active `bytea` PDF per discharge episode (`cert_id` PK on `public.discharge_certificates`), patient-sync cleanup trigger, `ward_office_cert_upsert`, `ward_office_cert_delete`, `office_admin_list_discharge_certificates`, and `office_admin_get_discharge_certificate_pdf`, with rollback and transaction-wrapped verification SQL scripts.
+- **Tests:** Added unit tests in `tests/nurse-rules.test.mjs` verifying >64 KB multi-chunk binary `%PDF-` base64 round-tripping, status/re-print badge transitions across in-place revisions, and filter helpers.
+- Client version: `R2.0.34`; service-worker cache: `ward-sync-pwa-r2.0.0-83`.
+
+## 2026-12-14 — Fixed Bed Distribution Setup Page & Shorthand Translator (R2.0.33)
+
+### Added
+- **Dedicated Fixed Bed Distribution Setup (`OA` `Fixed beds` + Admin `#/fixedbeds`):** Added a shared setup screen for `office_admin` (inside the isolated Office Administration workbench without patient/occupancy exposure) and clinical `admin` users (`More` -> `Administration` -> `Fixed Bed Setup`, plus shortcuts in BDFT Settings and the BDFT Admin sheet). Lists all eligible ward residents (`resident`, `admin`/`sr`) grouped by year (`3rd Year`, `2nd Year`, `1st Year`, and `Year not set`) with a space-separated bed input next to each resident's name, live conflict detection (`Keep here only`), unassigned active bed quick-append chips, and bulk translate/reset/save controls.
+- **Built-in Bed Shorthand Translator & Suggestion Dropdown (`bdftBuildTranslatorCatalog`, `bdftResolveBedToken`, `bdftTranslateBedCode`, `bdftParseSpaceSeparatedBeds`, `bdftTokenAtCursor`, `bdftSuggestBeds`):** Automatically translates shorthand bed tokens into canonical active ward labels (for example `M2` -> `M-02`, `d5` -> `D-05`, `pc1` -> `PC-01`, `iso26` / `i26` -> `Iso-26`, `mx1` -> `MX-01`, `ddc3` -> `D-03`) on delimiter/paste/blur/pick while surfacing a cursor-aware suggestion dropdown showing section names, shorthand previews, and current ownership.
+- **Fixed Bed RPCs (`migrations/r2_0_28_fixed_bed_distribution_setup.sql`):** Added `private.bdft_replace_fixed_bed_owners(text, jsonb)`, `public.office_admin_read_fixed_beds(uuid)`, `public.office_admin_save_fixed_beds(uuid, jsonb)`, and `public.ward_admin_save_fixed_beds(uuid, jsonb)` writing atomically to `public.bdft_bed_owners` while enforcing Office Admin privacy and non-resident role exclusions, plus rollback and transaction-wrapped verification SQL scripts.
+
+### Fixed
+- **Stale `fixedBedMatrix` clearing (`bdftLoadFromSupabase`):** Always wrote per-resident strings from server `bdft_bed_owners` (including empty string `""` when all beds are cleared) so cleared fixed bed ownership no longer leaves stale beds cached in `localStorage`.
+- Client version: `R2.0.33`; service-worker cache: `ward-sync-pwa-r2.0.0-82`.
+
 ## 2026-12-13 — Hide Zero-Count Clinical Flag Links on Home (R2.0.32)
 
 ### Changed

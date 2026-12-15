@@ -26,6 +26,9 @@ const helperSnips = [
   html.match(/function bdftCanonBed\(code\)\s*\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftToWardBedNo\(code\)\s*\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftActiveBedLookup\(extraBeds\)\s*\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function parseBedCode\(code\)\s*\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function bdftMatchBed\(b,\s*q,\s*sections\)\s*\{[\s\S]*?\n\}/)?.[0],
+  html.match(/\/\* BDFT_TRANSLATOR_START[\s\S]*?\/\* BDFT_TRANSLATOR_END \*\//)?.[0],
   html.match(/function bdftNormDoctorName\(name\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftDocInitials\(name\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function bdftCanonicalBatch\(value\)\{[\s\S]*?\n\}/)?.[0],
@@ -42,11 +45,13 @@ const helperSnips = [
   html.match(/function recDateTimeParts\(it\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function recAdmissionParts\(raw\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/function recAdmissionSheetHtml\(it\)\{[\s\S]*?\n\}/)?.[0],
-  html.match(/const PDF_HELV_W=[\s\S]*?function buildRecordPdf\(meta,items\)\{[\s\S]*?\n\}/)?.[0]
+  html.match(/const PDF_HELV_W=[\s\S]*?function buildRecordPdf\(meta,items\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/\/\* OA_CERT_RULES_START \*\/([\s\S]*?)\/\* OA_CERT_RULES_END \*\//)?.[1],
+  html.match(/\/\* DIS_WIZ_RULES_START \*\/([\s\S]*?)\/\* DIS_WIZ_RULES_END \*\//)?.[1]
 ];
 assert.ok(helperSnips.every(Boolean), 'All role and custom-frequency helpers must be extractable from index.html');
 
-const ctx = { Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp };
+const ctx = { Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Uint8Array, Error, btoa, atob };
 vm.createContext(ctx);
 vm.runInContext(m[1] + '\n' + helperSnips.join('\n'), ctx);
 
@@ -68,6 +73,13 @@ const {
   bdftCanonBed,
   bdftToWardBedNo,
   bdftActiveBedLookup,
+  bdftBuildTranslatorCatalog,
+  bdftFormatStructuralBedCode,
+  bdftResolveBedToken,
+  bdftTranslateBedCode,
+  bdftParseSpaceSeparatedBeds,
+  bdftTokenAtCursor,
+  bdftSuggestBeds,
   bdftNormDoctorName,
   bdftDocInitials,
   bdftCanonicalBatch,
@@ -79,7 +91,17 @@ const {
   recDateTimeParts,
   recAdmissionParts,
   recAdmissionSheetHtml,
-  buildRecordPdf
+  buildRecordPdf,
+  oaCertBytesToB64,
+  oaCertB64ToBytes,
+  oaCertStatusMeta,
+  oaCertFilterRows,
+  DIS_WIZ_STEPS,
+  disWizClampStep,
+  disDraftBuildKeep,
+  disDraftMergeChoice,
+  disWizCollectErrors,
+  disBuildPreviewPatient
 } = ctx;
 
 test('IST date and default slot boundaries', () => {
@@ -551,4 +573,256 @@ test('recSkipEvent excludes discharge certificate events from clinical history w
     detail: 'Reason: updated meds\nMedications on discharge: Old -> New'
   }), false);
   assert.equal(recSkipEvent({ id: 'ev-10', title: 'Status updated', kind: 'note', detail: 'Calm today' }), false);
+});
+
+test('Bed number shorthand translator handles ward codes, aliases, and inactive beds', () => {
+  const sampleBeds = [
+    { id: 'b_e28', no: 'E-28', sectionId: 'sec_e', sectionName: 'E Ward', sectionSort: 0, active: true },
+    { id: 'b_m01', no: 'M-01', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_m02', no: 'M-02', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_m12', no: 'M-12', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_mx01', no: 'MX-01', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_mx05_inact', no: 'MX-05', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: false },
+    { id: 'b_f18', no: 'F-18', sectionId: 'sec_f', sectionName: 'Female', sectionSort: 2, active: true },
+    { id: 'b_iso26_inact', no: 'ISO-26', sectionId: 'sec_i', sectionName: 'Isolation', sectionSort: 3, active: false },
+    { id: 'b_iso26', no: 'Iso-26', sectionId: 'sec_i', sectionName: 'Isolation', sectionSort: 3, active: true },
+    { id: 'b_pc01', no: 'PC-01', sectionId: 'sec_pc', sectionName: 'Paying Cabin', sectionSort: 4, active: true },
+    { id: 'b_d03', no: 'D-03', sectionId: 'sec_d', sectionName: 'De-addiction', sectionSort: 5, active: true },
+    { id: 'b_d08', no: 'D-08', sectionId: 'sec_d', sectionName: 'De-addiction', sectionSort: 5, active: true },
+    { id: 'b_ddc_inact', no: 'DDC-03', sectionId: 'sec_d', sectionName: 'De-addiction', sectionSort: 5, active: false }
+  ];
+  const cat = bdftBuildTranslatorCatalog(sampleBeds);
+
+  // User example + common shorthand translations
+  assert.equal(bdftTranslateBedCode('M2', cat), 'M-02');
+  assert.equal(bdftTranslateBedCode('m 02', cat), 'M-02');
+  assert.equal(bdftTranslateBedCode('m12', cat), 'M-12');
+  assert.equal(bdftTranslateBedCode('pc1', cat), 'PC-01');
+  assert.equal(bdftTranslateBedCode('p1', cat), 'PC-01');
+  assert.equal(bdftTranslateBedCode('mx1', cat), 'MX-01');
+  assert.equal(bdftTranslateBedCode('e28', cat), 'E-28');
+  assert.equal(bdftTranslateBedCode('iso26', cat), 'Iso-26');
+  assert.equal(bdftTranslateBedCode('i26', cat), 'Iso-26');
+  assert.equal(bdftTranslateBedCode('ddc3', cat), 'D-03');
+  assert.equal(bdftTranslateBedCode('male2', cat), 'M-02');
+  // Standalone structural formatting without a loaded catalog
+  assert.equal(bdftTranslateBedCode('M2'), 'M-02');
+  assert.equal(bdftTranslateBedCode('iso26'), 'Iso-26');
+
+  // Direct active label must beat alias fallback if P-01 exists alongside PC-01
+  const catWithDirectP = bdftBuildTranslatorCatalog([
+    ...sampleBeds,
+    { id: 'b_p01', no: 'P-01', sectionId: 'sec_pc', sectionName: 'Paying Cabin', sectionSort: 4, active: true }
+  ]);
+  assert.equal(bdftTranslateBedCode('p1', catWithDirectP), 'P-01');
+
+  // Inactive and unknown tokens must be flagged cleanly instead of resolving silently
+  const inact = bdftResolveBedToken('mx5', cat);
+  assert.equal(inact.ok, false);
+  assert.equal(inact.reason, 'inactive');
+  assert.equal(inact.inactiveCode, 'MX-05');
+
+  const unknown = bdftResolveBedToken('Z99', cat);
+  assert.equal(unknown.ok, false);
+  assert.equal(unknown.reason, 'unknown');
+  assert.equal(bdftTranslateBedCode('Z99', cat), 'Z99');
+
+  // Space-separated parser translates, deduplicates, and reports unknown tokens
+  const parsed = bdftParseSpaceSeparatedBeds('M2 d8, F-18; M-02 mx5 Z99', cat);
+  assert.equal(parsed.formatted, 'M-02 D-08 F-18');
+  assert.deepEqual(Array.from(parsed.duplicates), ['M-02']);
+  assert.deepEqual(Array.from(parsed.unknown.map(u => u.raw)), ['mx5', 'Z99']);
+});
+
+test('Bed suggestion dropdown ranks exact shorthand matches, cursor tokens, and owner availability', () => {
+  const cat = bdftBuildTranslatorCatalog([
+    { id: 'b_m01', no: 'M-01', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_m02', no: 'M-02', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_m10', no: 'M-10', sectionId: 'sec_m', sectionName: 'Male', sectionSort: 1, active: true },
+    { id: 'b_d03', no: 'D-03', sectionId: 'sec_d', sectionName: 'De-addiction', sectionSort: 5, active: true }
+  ]);
+
+  const tokMid = bdftTokenAtCursor('M-01 d3 F-18', 6);
+  assert.equal(tokMid.token, 'd3');
+  assert.equal(tokMid.before, 'M-01 ');
+  assert.equal(tokMid.after, ' F-18');
+
+  const tokTrail = bdftTokenAtCursor('M-01 ', 5);
+  assert.equal(tokTrail.token, '');
+
+  const ownerByBedId = new Map([
+    ['b_m01', { residentId: 'res_b', displayName: 'Dr B', short: 'DB' }]
+  ]);
+  const sM1 = bdftSuggestBeds('M1', cat, {
+    currentResidentId: 'res_a',
+    ownerByBedId,
+    inDraftBedIds: new Set()
+  });
+  assert.equal(sM1[0].code, 'M-01');
+  assert.equal(sM1[0].exactFromQuery, true);
+  assert.equal(sM1[0].owner.displayName, 'Dr B');
+  assert.equal(sM1.some(s => s.code === 'M-10'), true);
+
+  // When query is empty, available beds appear ahead of claimed beds
+  const sAll = bdftSuggestBeds('', cat, {
+    currentResidentId: 'res_a',
+    ownerByBedId,
+    inDraftBedIds: new Set()
+  });
+  assert.notEqual(sAll[0].code, 'M-01');
+  assert.equal(sAll[sAll.length - 1].code, 'M-01');
+});
+
+test('Office Admin discharge PDF codec round-trips multi-chunk binary PDFs and tracks revisions', () => {
+  // Larger than the 32 KB (0x8000) chunk size to exercise multi-chunk encoding cleanly
+  const largePdf = new Uint8Array(68000);
+  largePdf.set([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a], 0);
+  for (let i = 15; i < largePdf.length; i++) largePdf[i] = (i * 131 + 17) & 0xff;
+  const b64 = oaCertBytesToB64(largePdf);
+  assert.ok(b64.length > 0);
+  const decoded = oaCertB64ToBytes(b64);
+  assert.equal(decoded.length, largePdf.length);
+  assert.deepEqual(Array.from(decoded.slice(0, 32)), Array.from(largePdf.slice(0, 32)));
+  assert.deepEqual(Array.from(decoded.slice(-32)), Array.from(largePdf.slice(-32)));
+  assert.equal(oaCertBytesToB64(new Uint8Array(0)), '');
+  assert.throws(() => oaCertB64ToBytes('   '), /Empty PDF payload/);
+
+  // Built-in PDF generator bytes also round-trip identically
+  const built = buildRecordPdf(
+    {
+      name: 'Test Patient',
+      ageSex: '29M',
+      bedLabel: 'Bed M-02',
+      version: 'R2.0.34',
+      dept: 'Department of Psychiatry - AMCH',
+      entryCount: 0,
+      gen: '15 Dec 2026, 18:00',
+      genShort: '15 Dec 2026, 18:00'
+    },
+    []
+  );
+  const rebuilt = oaCertB64ToBytes(oaCertBytesToB64(built));
+  assert.equal(rebuilt.length, built.length);
+  assert.equal(String.fromCharCode(...rebuilt.slice(0, 5)), '%PDF-');
+
+  // Revision / print / download status badges update cleanly as updates replace prior PDFs
+  assert.deepEqual({ ...oaCertStatusMeta({ revision: 1, downloaded_revision: 0, printed_revision: 0 }) }, {
+    label: 'New v1 · awaiting print',
+    tone: 'new',
+    needsAction: true
+  });
+  assert.deepEqual({ ...oaCertStatusMeta({ revision: 1, downloaded_revision: 1, printed_revision: 0 }) }, {
+    label: 'Downloaded v1 · print ready',
+    tone: 'info',
+    needsAction: true
+  });
+  assert.deepEqual({ ...oaCertStatusMeta({ revision: 1, downloaded_revision: 1, printed_revision: 1 }) }, {
+    label: 'Printed v1',
+    tone: 'ok',
+    needsAction: false
+  });
+  // After an edit overwrites revision 1 with revision 2 in place:
+  assert.deepEqual({ ...oaCertStatusMeta({ revision: 2, downloaded_revision: 1, printed_revision: 1 }) }, {
+    label: 'Updated v2 · re-print',
+    tone: 'warn',
+    needsAction: true
+  });
+
+  const sampleList = [
+    { cert_id: 'c1', patient_name: 'Asha Devi', hospital_no: 'H-101', mrd_no: 'MRD-9', sent_by_name: 'Dr K', discharge_mode: 'advice', revision: 2, printed_revision: 1 },
+    { cert_id: 'c2', patient_name: 'Ramesh Rao', hospital_no: 'H-102', mrd_no: 'MRD-10', sent_by_name: 'Dr M', discharge_mode: 'request', revision: 1, printed_revision: 1 }
+  ];
+  assert.deepEqual(oaCertFilterRows(sampleList, '', 'unprinted').map(x => x.cert_id), ['c1']);
+  assert.deepEqual(oaCertFilterRows(sampleList, '', 'updated').map(x => x.cert_id), ['c1']);
+  assert.deepEqual(oaCertFilterRows(sampleList, 'mrd-10', 'all').map(x => x.cert_id), ['c2']);
+});
+
+test('5-step discharge wizard validates per-step rules, conditional modes, drafts, and merge precedence', () => {
+  const mkCtx = (opts = {}) => ({
+    nowMs: Date.parse('2026-12-15T12:00:00Z'),
+    normMrdFn: v => String(v == null ? '' : v).trim(),
+    mrdOwnerFn: opts.mrdOwnerFn || (() => null),
+    mrdDupMsgFn: o => 'MRD No. already belongs to ' + ((o && o.name) || 'another patient'),
+    disNeedsMrdFn: p => !!p && !String(p.mrdNo || '').trim(),
+    disReqNormFn: (list, mode) => (Array.isArray(list) ? list : []).filter(k => k !== 'self' || mode !== 'dama'),
+    disCertModeFn: m => ['advice', 'request', 'dama'].includes(m || 'advice'),
+    disTransferDeptStateFn: d => ({ choice: (d && d.transferDeptChoice) || '', other: (d && d.transferDeptOther) || '' }),
+    disTransferDeptValFn: d => ((d && d.transferDeptChoice) === 'Other' ? String((d && d.transferDeptOther) || '').trim() : String((d && (d.transferDeptChoice || d.transferDept)) || '').trim()),
+    dmCountFn: dm => Object.keys((dm && dm.sel) || {}).filter(k => dm.sel[k]).length + ((dm && dm.add) || []).filter(m => String((m && m.drug) || '').trim()).length,
+    dmSplitNameFn: nm => ({ name: nm, rest: '' }),
+    certAdviceLinesFn: x => String((x && x.dischargeAdvice) || '').split(/\n+/).map(s => s.trim()).filter(Boolean),
+    badDate: !!opts.badDate
+  });
+
+  const patNoMrd = { id: 'p1', name: 'Asha', admittedAt: '2026-12-10T06:00:00Z', mrdNo: '' };
+  const patWithMrd = { id: 'p2', name: 'Ravi', admittedAt: '2026-12-10T06:00:00Z', mrdNo: 'MRD-88' };
+
+  // Step clamping & step metadata
+  assert.equal(DIS_WIZ_STEPS.length, 5);
+  assert.equal(disWizClampStep(0), 1);
+  assert.equal(disWizClampStep(9), 5);
+  assert.equal(disWizClampStep('3'), 3);
+
+  const pairs = errs => Array.from(errs, e => `${e.step}:${e.id}`);
+
+  // Step 1: MRD missing flagged cleanly
+  const eMrd = disWizCollectErrors(patNoMrd, { mode: 'advice', ddate: '2026-12-15T10:00', dnomeds: true, dadvice: 'Rest', dreview: '2 weeks' }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(eMrd), ['1:dmrd']);
+
+  // Step 2: invalid / pre-admission / future discharge date flagged on step 2
+  const ePreAdm = disWizCollectErrors(patWithMrd, { mode: 'advice', ddate: '2026-12-09T10:00', dnomeds: true, dadvice: 'Rest', dreview: '2 weeks' }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(ePreAdm), ['2:ddate']);
+  const eFuture = disWizCollectErrors(patWithMrd, { mode: 'advice', ddate: '2026-12-16T12:00', dnomeds: true, dadvice: 'Rest', dreview: '2 weeks' }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(eFuture), ['2:ddate']);
+
+  // Step 2: DAMA requires requester; allows DAMA without mandatory advice/review
+  const eDamaNoReq = disWizCollectErrors(patWithMrd, { mode: 'dama', ddate: '2026-12-15T10:00', dreq: [], dnomeds: true }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(eDamaNoReq), ['2:disReq']);
+  const eDamaOk = disWizCollectErrors(patWithMrd, { mode: 'dama', ddate: '2026-12-15T10:00', dreq: ['spouse'], dnomeds: true }, { sel: {}, add: [] }, mkCtx());
+  assert.equal(eDamaOk.length, 0);
+
+  // Step 2: Transfer requires receiving department & reason, skips discharge meds/advice steps
+  const eXferMiss = disWizCollectErrors(patWithMrd, { mode: 'transfer', ddate: '2026-12-15T10:00', transferDeptChoice: 'Other', transferDeptOther: '', transferReason: '' }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(eXferMiss), ['2:dtransferdeptOther', '2:dtransferreason']);
+  const eXferOk = disWizCollectErrors(patWithMrd, { mode: 'transfer', ddate: '2026-12-15T10:00', transferDeptChoice: 'Neurology', transferReason: 'Focal deficit' }, { sel: {}, add: [] }, mkCtx());
+  assert.equal(eXferOk.length, 0);
+
+  // Step 3: Ordinary advice requires meds or dnomeds, plus dose & freq/taper instructions
+  const eNoMeds = disWizCollectErrors(patWithMrd, { mode: 'advice', ddate: '2026-12-15T10:00', dnomeds: false, dadvice: 'Continue', dreview: '2 weeks' }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(eNoMeds), ['3:dmAcc']);
+  const eMedFields = disWizCollectErrors(patWithMrd, { mode: 'advice', ddate: '2026-12-15T10:00', dadvice: 'Continue', dreview: '2 weeks' }, { sel: {}, add: [{ drug: 'Olanzapine', dose: '', freq: '', instr: '' }] }, mkCtx());
+  assert.deepEqual(pairs(eMedFields), ['3:dmdose0', '3:dmfreq0']);
+  const eMedTaperOk = disWizCollectErrors(patWithMrd, { mode: 'advice', ddate: '2026-12-15T10:00', dadvice: 'Continue', dreview: '2 weeks' }, { sel: {}, add: [{ drug: 'Lorazepam', dose: '1 mg', freq: '', instr: '1 tab HS x 5 days then stop' }] }, mkCtx());
+  assert.equal(eMedTaperOk.length, 0);
+
+  // Step 4: Missing advice / review caught cleanly on Step 4
+  const eStep4 = disWizCollectErrors(patWithMrd, { mode: 'advice', ddate: '2026-12-15T10:00', dnomeds: true, dadvice: '', dreview: '' }, { sel: {}, add: [] }, mkCtx());
+  assert.deepEqual(pairs(eStep4), ['4:dadvice', '4:dreview']);
+
+  // Draft builder includes full state + disStep and preserves backwards-compatible v2 merge rules
+  const keep = disDraftBuildKeep('p2', {
+    ddx: 'BPAD', ddx2: 'AUD', ddx3: '', dcomorb: 'T2DM',
+    mode: 'request', outcome: 'improved', ddate: '2026-12-15T10:00',
+    dadvice: 'Rest', dreview: '3 weeks', treat: ['conservative', 'ect'], dect: 6,
+    dmrd: 'MRD-88', dnomeds: false, dreq: ['self'], dreqName: 'Ravi',
+    transferDeptChoice: '', transferReason: ''
+  }, { sel: {}, add: [{ drug: 'Lithium', dose: '400 mg', route: 'PO', freq: 'BD', instr: '' }] }, 4, { savedAt: '2026-12-15T11:00:00Z', hasDisMse: true, tfState: { choice: '', other: '' }, tfVal: '' });
+  assert.equal(keep.version, 2);
+  assert.equal(keep.disStep, 4);
+  assert.equal(keep.hasDisMse, true);
+  assert.equal(keep.meds.add.length, 1);
+  assert.equal(keep.ddx2, 'AUD');
+
+  const olderRemote = { patientId: 'p2', savedAt: '2026-12-15T10:00:00Z', disStep: 2 };
+  const newerLocal = { patientId: 'p2', savedAt: '2026-12-15T11:30:00Z', disStep: 3 };
+  const mergeLocalWins = disDraftMergeChoice(newerLocal, olderRemote, olderRemote.savedAt);
+  assert.equal(mergeLocalWins.source, 'local');
+  assert.equal(mergeLocalWins.needsCloudPush, true);
+  assert.equal(mergeLocalWins.chosen.disStep, 3);
+
+  const newerRemote = { patientId: 'p2', savedAt: '2026-12-15T12:00:00Z', disStep: 5 };
+  const mergeRemoteWins = disDraftMergeChoice(newerLocal, newerRemote, newerRemote.savedAt);
+  assert.equal(mergeRemoteWins.source, 'remote');
+  assert.equal(mergeRemoteWins.needsCloudPush, false);
+  assert.equal(mergeRemoteWins.chosen.disStep, 5);
 });
