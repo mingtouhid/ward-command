@@ -2044,3 +2044,84 @@ test('Discharge cleanup, split PG/Faculty rosters, phone back navigation, and di
   assert.match(html, /#app\.app:has\(> \.login\),[\s\S]*?#app\.app\.ws-login-screen\{[^}]*width:100%!important;margin:0!important/, 'Login screen resets .app left rail margin on wide screens');
   assert.match(html, /el\.classList\.add\("ws-login-screen"\)/, 'render marks #app with ws-login-screen while signed out');
 });
+
+test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and red highlight wiring', () => {
+  const escSnip = html.match(/const esc=s=>[^\n]+/)?.[0];
+  const bdftRulesMatch = html.match(/\/\* BDFT_RULES_START[\s\S]*?\/\* BDFT_RULES_END \*\//);
+  const warningHtmlMatch = html.match(/function bdftBedLegend\(hasConsecutive\)\{[\s\S]*?(?=function getAvatarClass\()/);
+  assert.ok(escSnip && bdftRulesMatch && warningHtmlMatch, 'BDFT rule helpers and warning renderer must extract cleanly');
+
+  const bdftCtx = {
+    S: { beds: [] },
+    Set, Map, Array, Object, String, Number, Boolean, Math
+  };
+  vm.createContext(bdftCtx);
+  vm.runInContext(
+    escSnip + '\n' + bdftRulesMatch[0] + '\n' + warningHtmlMatch[0] +
+    '\nObject.assign(this, { bdftCanonBed, parseBedCode, bdftAreBedsConsecutive, createsConsecutiveConflict, bdftFindConsecutiveConflictsInList, bdftCollectDistributionConflicts, bdftConsecSummaryText, bdftDistributeBatchOrphans, bdftBedLegend, bdftConsecWarningHtml });',
+    bdftCtx
+  );
+
+  // 1. Consecutive bed identification across prefixes & formats
+  assert.equal(bdftCtx.bdftAreBedsConsecutive('M-01', 'M-02'), true);
+  assert.equal(bdftCtx.bdftAreBedsConsecutive('M1', 'M-02'), true);
+  assert.equal(bdftCtx.bdftAreBedsConsecutive('Iso-26', 'Iso-27'), true);
+  assert.equal(bdftCtx.bdftAreBedsConsecutive('MX-01', 'MX-02'), true);
+  assert.equal(bdftCtx.bdftAreBedsConsecutive('M-01', 'MX-01'), false, 'Different bay prefixes must not falsely match');
+  assert.equal(bdftCtx.bdftAreBedsConsecutive('M-01', 'M-03'), false);
+
+  // 2. MRV constraint ordering avoids false consecutive conflicts under equal load
+  const batchMrv = {
+    'Dr A': [{ code: 'M-01', originalOwner: 'A' }],
+    'Dr B': [{ code: 'F-15', originalOwner: 'B' }],
+    'Dr C': [{ code: 'F-17', originalOwner: 'C' }]
+  };
+  const orphansMrv = [
+    { code: 'E-28', originalOwner: 'X' },
+    { code: 'M-02', originalOwner: 'X' },
+    { code: 'F-16', originalOwner: 'X' }
+  ];
+  bdftCtx.bdftDistributeBatchOrphans(['Dr A', 'Dr B', 'Dr C'], batchMrv, orphansMrv, { 'Dr A': 'A', 'Dr B': 'B', 'Dr C': 'C' });
+  const cMrv = bdftCtx.bdftCollectDistributionConflicts({ tiers: { '2nd Year': batchMrv }, orphans: [] }, { 'Dr A': 'A', 'Dr B': 'B', 'Dr C': 'C' }, ['2nd Year']);
+  assert.equal(cMrv.totalPairs, 0, 'MRV must place F-16 on Dr A first so all 3 doctors stay conflict-free at 2 beds each');
+  assert.deepEqual(['Dr A', 'Dr B', 'Dr C'].map((d) => batchMrv[d].length), [2, 2, 2]);
+
+  // 3. 1-for-1 redistributed-bed swap preserves equal load while eliminating consecutive conflict
+  const batchSwap = {
+    'Dr A': [{ code: 'M-01', originalOwner: 'A' }, { code: 'E-28', originalOwner: 'X' }],
+    'Dr B': [{ code: 'D-05', originalOwner: 'B' }]
+  };
+  bdftCtx.bdftDistributeBatchOrphans(['Dr A', 'Dr B'], batchSwap, [{ code: 'D-06', originalOwner: 'Y' }], { 'Dr A': 'A', 'Dr B': 'B' });
+  const cSwap = bdftCtx.bdftCollectDistributionConflicts({ tiers: { '2nd Year': batchSwap }, orphans: [] }, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
+  assert.equal(cSwap.totalPairs, 0, '1-for-1 redistributed swap must prevent D-05/D-06 on Dr B while keeping 2 beds each');
+  assert.equal(batchSwap['Dr A'].length, 2);
+  assert.equal(batchSwap['Dr B'].length, 2);
+
+  // 4. Skewed load avoids consecutive assignment rather than forcing onto min-load doctor with conflict
+  const batchSkew = {
+    'Dr A': [{ code: 'M-01', originalOwner: 'A' }],
+    'Dr B': [{ code: 'D-05', originalOwner: 'B' }, { code: 'F-20', originalOwner: 'B' }]
+  };
+  bdftCtx.bdftDistributeBatchOrphans(['Dr A', 'Dr B'], batchSkew, [{ code: 'M-02', originalOwner: 'C' }], { 'Dr A': 'A', 'Dr B': 'B' });
+  const cSkew = bdftCtx.bdftCollectDistributionConflicts({ tiers: { '2nd Year': batchSkew }, orphans: [] }, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
+  assert.equal(cSkew.totalPairs, 0, 'When min-load doctor conflicts with M-02, assign M-02 to conflict-free batch doctor instead');
+
+  // 5. Truly inevitable conflict flags beds and renders Mandatory Consecutive Bed Warning
+  const batchInev = {
+    'Dr A': [{ code: 'M-01', originalOwner: 'A' }, { code: 'F-15', originalOwner: 'A' }],
+    'Dr B': [{ code: 'M-03', originalOwner: 'B' }, { code: 'F-17', originalOwner: 'B' }]
+  };
+  bdftCtx.bdftDistributeBatchOrphans(['Dr A', 'Dr B'], batchInev, [{ code: 'M-02', originalOwner: 'C' }], { 'Dr A': 'A', 'Dr B': 'B' });
+  const inevDist = { tiers: { '2nd Year': batchInev }, orphans: [] };
+  const cInev = bdftCtx.bdftCollectDistributionConflicts(inevDist, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
+  assert.ok(cInev.totalPairs >= 1, 'Inevitable conflict across all available batch residents must be reported');
+  assert.ok(bdftCtx.bdftConsecWarningHtml(cInev, { readonly: false }).includes('Mandatory Consecutive Bed Warning'));
+  assert.ok(bdftCtx.bdftBedLegend(true).includes('consecutive-conflict'));
+  assert.equal(bdftCtx.bdftConsecWarningHtml(cSkew), '');
+
+  // 6. Verify red highlight & mandatory save confirmation wiring in index.html
+  assert.match(html, /\.bed-tag\.consecutive-conflict,[\s\S]*?!important/);
+  assert.match(html, /\.pill\.consecutive-conflict,[\s\S]*?!important/);
+  assert.match(html, /fn:"bdftFinalise"/, 'Finalising with consecutive beds opens mandatory confirmation warning');
+  assert.match(html, /fn:"bdftSaveEdits"/, 'Saving edited board with consecutive beds opens mandatory confirmation warning');
+});

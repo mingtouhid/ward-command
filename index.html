@@ -3339,7 +3339,17 @@ html[data-accent="purple"][data-theme="dark"] .bed-tag.reassigned,html[data-acce
 .bdft-own-row .bed-tag{cursor:default;font-size:12px;padding:2px 8px}
 .bdft-picker-secs{max-height:min(52vh,360px);overflow-y:auto;padding:2px;overscroll-behavior:contain}
 .bdft-sec-k{margin:10px 2px 4px;font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.bed-tag.consecutive-conflict,.bed-tag.invalid{background:color-mix(in srgb,var(--red,#ef4444) 15%,transparent);color:var(--red,#ef4444);border:1px solid color-mix(in srgb,var(--red,#ef4444) 30%,transparent)}
+.bed-tag.consecutive-conflict,.bed-tag.original.consecutive-conflict,.bed-tag.reassigned.consecutive-conflict,html[data-theme] .bed-tag.consecutive-conflict,html[data-accent] .bed-tag.consecutive-conflict,.bed-tag.invalid{background:color-mix(in srgb,var(--danger,#ef4444) 16%,var(--panel))!important;color:var(--danger,#b91c1c)!important;border:1.5px solid var(--danger,#ef4444)!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--danger,#ef4444) 16%,transparent)}
+html[data-theme="dark"] .bed-tag.consecutive-conflict,html[data-theme="night"] .bed-tag.consecutive-conflict,html[data-theme="ot"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="dark"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="night"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="ot"] .bed-tag.consecutive-conflict{background:rgba(239,68,68,.22)!important;color:#fca5a5!important;border-color:#ef4444!important}
+.pill.consecutive-conflict,.bed-pick .pill.consecutive-conflict,.bdft-panel .pill.consecutive-conflict{background:color-mix(in srgb,var(--danger,#ef4444) 16%,var(--panel))!important;border:1.5px solid var(--danger,#ef4444)!important;color:var(--danger,#b91c1c)!important}
+html[data-theme="dark"] .pill.consecutive-conflict,html[data-theme="night"] .pill.consecutive-conflict,html[data-theme="ot"] .pill.consecutive-conflict{background:rgba(239,68,68,.22)!important;border-color:#ef4444!important;color:#fca5a5!important}
+.doctor-row.has-consecutive-conflict{border-left:3px solid var(--danger,#ef4444);padding-left:8px;border-radius:8px;background:color-mix(in srgb,var(--danger,#ef4444) 5%,transparent)}
+.bdft-consec-warn{margin:0 0 16px;padding:11px 13px;border-radius:12px;border:1px solid color-mix(in srgb,var(--danger,#ef4444) 42%,var(--line));border-left:4px solid var(--danger,#ef4444);background:color-mix(in srgb,var(--danger,#ef4444) 9%,var(--panel));color:var(--ink);text-align:left}
+.bdft-consec-warn-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--danger,#b91c1c)}
+.bdft-consec-warn-sub{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.4}
+.bdft-consec-warn-list{margin:8px 0 0;padding:0 0 0 18px;font-size:12px;line-height:1.45}
+.bdft-consec-warn-list li{margin:2px 0}
+html[data-theme="dark"] .bdft-consec-warn-head,html[data-theme="night"] .bdft-consec-warn-head,html[data-theme="ot"] .bdft-consec-warn-head{color:#fca5a5}
 .bed-tag.tapped-active{border:2px solid var(--teal);transform:scale(1.08);z-index:10;box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 25%,transparent)}
 .happy-day-tag{background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 25%,transparent);padding:5px 12px;border-radius:10px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
 .remove-doctor-btn,.remove-batch-btn{background:transparent;color:var(--muted);border:none;width:32px;height:32px;font-size:18px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%}
@@ -7916,19 +7926,162 @@ function bdftActiveBedLookup(extraBeds) {
   return map;
 }
 function parseBedCode(code) {
-  const clean = String(code).trim().toUpperCase().replace(/\s+/g, "");
+  const norm = (typeof bdftToWardBedNo === "function" && typeof S !== "undefined") ? bdftToWardBedNo(code) : code;
+  const clean = String(norm || code || "").trim().toUpperCase().replace(/\s+/g, "");
   const match = clean.match(/^([A-Z]+)\s*[-_]?\s*0*(\d+)$/i);
   if (!match) return { prefix: clean, num: -999 };
   return { prefix: match[1], num: parseInt(match[2], 10) };
 }
+function bdftAreBedsConsecutive(codeA, codeB) {
+  const a = parseBedCode(codeA);
+  const b = parseBedCode(codeB);
+  return a.num !== -999 && b.num !== -999 && a.prefix === b.prefix && Math.abs(a.num - b.num) === 1;
+}
 function createsConsecutiveConflict(bedList, candidateBed) {
-  const cand = parseBedCode(candidateBed);
-  if (cand.num === -999) return false;
   return (bedList || []).some(b => {
-    const existingCode = typeof b === "string" ? b : (b.code || b);
-    const existing = parseBedCode(existingCode);
-    return existing.prefix === cand.prefix && Math.abs(existing.num - cand.num) === 1;
+    const existingCode = typeof b === "string" ? b : (b && (b.code || b.no || b));
+    return existingCode ? bdftAreBedsConsecutive(existingCode, candidateBed) : false;
   });
+}
+function bdftFindConsecutiveConflictsInList(bedList) {
+  const items = Array.isArray(bedList) ? bedList : [];
+  const conflictSet = new Set();
+  const pairs = [];
+  const seenPairs = new Set();
+  for (let i = 0; i < items.length; i++) {
+    const codeA = typeof items[i] === "string" ? items[i] : (items[i] && (items[i].code || items[i].no || ""));
+    if (!codeA) continue;
+    for (let j = i + 1; j < items.length; j++) {
+      const codeB = typeof items[j] === "string" ? items[j] : (items[j] && (items[j].code || items[j].no || ""));
+      if (!codeB) continue;
+      if (bdftAreBedsConsecutive(codeA, codeB)) {
+        const canonA = bdftCanonBed(codeA);
+        const canonB = bdftCanonBed(codeB);
+        conflictSet.add(canonA);
+        conflictSet.add(canonB);
+        const pairKey = [canonA, canonB].sort().join("|");
+        if (!seenPairs.has(pairKey)) {
+          seenPairs.add(pairKey);
+          const pa = parseBedCode(codeA), pb = parseBedCode(codeB);
+          pairs.push(pa.num <= pb.num ? { a: codeA, b: codeB } : { a: codeB, b: codeA });
+        }
+      }
+    }
+  }
+  return { conflictSet, pairs };
+}
+function bdftCollectDistributionConflicts(dist, abbrMap, yearOrder) {
+  const byDoctor = new Map();
+  const items = [];
+  let totalPairs = 0;
+  let totalBeds = 0;
+  const tiers = (dist && dist.tiers) || {};
+  const years = (Array.isArray(yearOrder) && yearOrder.length) ? yearOrder : Object.keys(tiers);
+  years.forEach(yr => {
+    const docs = tiers[yr] || {};
+    Object.keys(docs).forEach(doc => {
+      const res = bdftFindConsecutiveConflictsInList(docs[doc] || []);
+      if (!res.pairs.length) return;
+      byDoctor.set(yr + "\x1f" + doc, res.conflictSet);
+      totalPairs += res.pairs.length;
+      totalBeds += res.conflictSet.size;
+      const short = (abbrMap && abbrMap[doc]) || doc;
+      items.push({
+        year: yr,
+        doctor: doc,
+        short,
+        pairs: res.pairs,
+        pairsText: res.pairs.map(p => `${p.a} & ${p.b}`),
+        bedCanons: Array.from(res.conflictSet)
+      });
+    });
+  });
+  return { totalPairs, totalBeds, byDoctor, items };
+}
+function bdftConsecSummaryText(conflicts) {
+  if (!conflicts || !conflicts.items || !conflicts.items.length) return "";
+  return conflicts.items.map(it => `${it.doctor} (${it.pairsText.join(", ")})`).join("; ");
+}
+function bdftDistributeBatchOrphans(avail, batchTiers, orphans, abbrMap) {
+  if (!Array.isArray(avail) || !avail.length || !Array.isArray(orphans) || !orphans.length) return;
+  const fixedSets = new Map();
+  avail.forEach(doc => {
+    const list = batchTiers[doc] || [];
+    const ownerShort = String((abbrMap && abbrMap[doc]) || doc).trim().toLowerCase();
+    const fSet = new Set();
+    list.forEach(b => {
+      const own = String((b && b.originalOwner) || "").trim().toLowerCase();
+      if (!own || own === ownerShort || own === String(doc).trim().toLowerCase()) fSet.add(b);
+    });
+    fixedSets.set(doc, fSet);
+  });
+
+  const remaining = orphans.slice();
+  while (remaining.length) {
+    const loads = avail.map(d => (batchTiers[d] || []).length);
+    const min = Math.min(...loads);
+    const tied = avail.filter(d => (batchTiers[d] || []).length === min);
+
+    // Most constrained orphan first (fewest conflict-free tied hosts, then fewest total conflict-free hosts).
+    let bestIdx = 0;
+    let bestTiedFree = Infinity;
+    let bestAllFree = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const code = remaining[i].code;
+      const tiedFree = tied.filter(d => !createsConsecutiveConflict(batchTiers[d], code)).length;
+      const allFree = avail.filter(d => !createsConsecutiveConflict(batchTiers[d], code)).length;
+      if (tiedFree < bestTiedFree || (tiedFree === bestTiedFree && allFree < bestAllFree)) {
+        bestIdx = i;
+        bestTiedFree = tiedFree;
+        bestAllFree = allFree;
+      }
+    }
+
+    const ob = remaining.splice(bestIdx, 1)[0];
+    const item = { code: ob.code, originalOwner: ob.originalOwner };
+
+    // 1. Strict equal-load tied doctor with no consecutive conflict.
+    let chosen = tied.find(d => !createsConsecutiveConflict(batchTiers[d], ob.code));
+    if (chosen) {
+      batchTiers[chosen].push(item);
+      continue;
+    }
+
+    // 2. 1-for-1 redistributed-bed swap preserving equal load while avoiding consecutive beds.
+    let swapped = false;
+    const byLoadAsc = avail.slice().sort((a, b) => (batchTiers[a] || []).length - (batchTiers[b] || []).length);
+    for (const dOther of byLoadAsc) {
+      if (tied.includes(dOther)) continue;
+      const dList = batchTiers[dOther] || [];
+      const fixedOfOther = fixedSets.get(dOther) || new Set();
+      for (let bi = 0; bi < dList.length; bi++) {
+        const candBed = dList[bi];
+        if (fixedOfOther.has(candBed)) continue;
+        const withoutCand = dList.filter((_, k) => k !== bi);
+        if (createsConsecutiveConflict(withoutCand, ob.code)) continue;
+        const receiver = tied.find(dt => !createsConsecutiveConflict(batchTiers[dt], candBed.code));
+        if (receiver) {
+          dList.splice(bi, 1);
+          dList.push(item);
+          batchTiers[receiver].push(candBed);
+          swapped = true;
+          break;
+        }
+      }
+      if (swapped) break;
+    }
+    if (swapped) continue;
+
+    // 3. Lowest-load available doctor in this batch with no consecutive conflict.
+    const conflictFreeAny = byLoadAsc.find(d => !createsConsecutiveConflict(batchTiers[d], ob.code));
+    if (conflictFreeAny) {
+      batchTiers[conflictFreeAny].push(item);
+      continue;
+    }
+
+    // 4. Inevitable across all available doctors in this batch: fall back to tied[0] (mandatory warning + red highlight will trigger).
+    batchTiers[tied[0]].push(item);
+  }
 }
 function bdftMatchBed(b, q, sections) {
   if (!q) return true;
@@ -8309,7 +8462,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.43";
+const APP_VERSION="R2.0.44";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -21543,6 +21696,8 @@ function confirmYes(){
   if(c.fn==="toggleTag") return toggleTagNow(c.id,c.tag,c.adding);
   if(c.fn==="sendCritical") return sendCriticalStatusUpdate(c.pid);
   if(c.fn==="removeAdvice") return removeAdviceNow(c.id);
+  if(c.fn==="bdftFinalise") return bdftFinaliseAndSave(true);
+  if(c.fn==="bdftSaveEdits") return bdftSaveCurrentEdits(true);
   render();
   };
   dismissOverlay({after:run});
@@ -33480,17 +33635,20 @@ function bdftHomeCard(){
   }
 
   const beds=info.beds||[];
+  const myConsec=bdftFindConsecutiveConflictsInList(beds);
   const bedChipsHtml=beds.length ? beds.map(b=>{
     const code=typeof b==="string"?b:(b.code||b.no||b);
     const p=bdftGetPatientForBed(code);
     const isOcc=!!p;
+    const isConsec=myConsec.conflictSet.has(bdftCanonBed(code));
     const pName=p?(p.name||""):"";
-    return `<button type="button" class="pill ${isOcc?'full':'empty'}" style="min-height:28px;height:28px;padding:2px 6px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;width:100%;" onclick="bdftTapBedPatient('${esc(code)}')" title="${isOcc?`${esc(code)}: ${esc(pName)}`:`${esc(code)}: Vacant`}">
+    return `<button type="button" class="pill ${isOcc?'full':'empty'}${isConsec?' consecutive-conflict':''}" style="min-height:28px;height:28px;padding:2px 6px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;width:100%;" onclick="bdftTapBedPatient('${esc(code)}')" title="${isConsec?'Consecutive bed assignment · ':''}${isOcc?`${esc(code)}: ${esc(pName)}`:`${esc(code)}: Vacant`}">
       <b style="font-size:11.5px;font-weight:750;letter-spacing:.02em;">${esc(code)}</b>
     </button>`;
   }).join("") : `<div style="grid-column:1/-1;padding:2px 0;"><span class="happy-day-tag" style="font-size:11px;padding:2px 6px;">🌴 Happy Day</span><span class="tiny muted" style="margin-left:6px;font-size:11px;">No beds assigned ${bdftDayOffset(info.dateStr)===0?"today":"tomorrow"}</span></div>`;
+  const consecWarnHtml=myConsec.pairs.length?`<div style="margin-top:6px;padding:5px 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--danger,#ef4444) 45%,transparent);background:color-mix(in srgb,var(--danger,#ef4444) 10%,var(--panel));font-size:11px;font-weight:700;color:var(--danger,#b91c1c);">⚠ Consecutive bed warning: ${esc(myConsec.pairs.map(pr=>pr.a+" & "+pr.b).join(", "))}</div>`:"";
 
-  return `<div class="card" style="margin:0 0 8px;padding:9px 12px;border-left:3px solid var(--teal);">
+  return `<div class="card" style="margin:0 0 8px;padding:9px 12px;border-left:3px solid ${myConsec.pairs.length?'var(--danger,#ef4444)':'var(--teal)'};">
     <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:6px;">
       <span class="tiny" style="font-weight:700;color:var(--teal);letter-spacing:.03em;text-transform:uppercase;">${bdftDateLabel(info.dateStr)} (${beds.length})</span>
       <button type="button" class="btn ghost sm" style="padding:2px 8px;font-size:11px;min-height:24px;height:24px;border-radius:6px;" onclick="bdftOpenReadOnly()">See BDFT</button>
@@ -33498,6 +33656,7 @@ function bdftHomeCard(){
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:5px;">
       ${bedChipsHtml}
     </div>
+    ${consecWarnHtml}
   </div>`;
 }
 
@@ -33545,9 +33704,21 @@ function bdftCancelCurrentEdit(){
   ui.bdftEditMode=false;ui.bdftMode="readonly";
   bdftLoadFromSupabase(true).finally(()=>render({force:true,forceLeave:true}));
 }
-async function bdftSaveCurrentEdits(){
+async function bdftSaveCurrentEdits(skipConsecConfirm){
   if(!ui.bdftEditMode||!AppState.distribution||!AppState.bdftEditMeta)return;
   if(!(sb&&sessionTok)){toast("Sign in again before saving BDFT changes.","bad");return}
+  const conflicts=bdftCollectDistributionConflicts(AppState.distribution,abbreviations,YEAR_ORDER);
+  if(conflicts.totalPairs>0&&!skipConsecConfirm){
+    ui.confirm={
+      fn:"bdftSaveEdits",
+      title:"Consecutive bed warning",
+      ok:"Save anyway",
+      danger:true,
+      body:"Consecutive bed numbers are assigned to "+bdftConsecSummaryText(conflicts)+". Only proceed if this arrangement is inevitable."
+    };
+    render({force:1});
+    return;
+  }
   const meta=AppState.bdftEditMeta,dist=AppState.distribution,byBed=new Map();
   for(const docs of Object.values(dist.tiers||{})) for(const [name,beds] of Object.entries(docs||{})){
     const resident=bdftFindResident((S.residents||[]).filter(isResidentRosterRole),name);
@@ -33602,18 +33773,20 @@ function bdftMountReadOnly(root){
   const tiers=dist.tiers;
   const dateStr=dist.dateStr||"Tomorrow";
 
+  const years=YEAR_ORDER.length?YEAR_ORDER:Object.keys(tiers);
+  const conflicts=bdftCollectDistributionConflicts(dist,abbreviations,years);
   let html=`<div class="card read-only-board" id="distribution-card" style="padding:24px 18px;">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:24px;">
       <div style="text-align:center;flex:1;min-width:0;">
         <h2 style="font-size:24px;font-weight:800;letter-spacing:-0.5px;margin:0 0 4px;">BDFT — ${esc(dateStr)}</h2>
         <div class="tiny muted">Department of Psychiatry, AMCH</div>
-        ${bdftBedLegend()}
+        ${bdftBedLegend(conflicts.totalPairs>0)}
       </div>
       ${bdftCanEditCurrent()?'<button type="button" class="btn sm" onclick="bdftStartCurrentEdit()">Edit</button>':""}
     </div>
+    ${bdftConsecWarningHtml(conflicts,{readonly:true})}
     <div class="distribution-grid">`;
 
-  const years=YEAR_ORDER.length?YEAR_ORDER:Object.keys(tiers);
   years.forEach(y=>{
     const docs=tiers[y]||{};
     const doctorNames=Object.keys(docs);
@@ -33622,8 +33795,9 @@ function bdftMountReadOnly(root){
     doctorNames.forEach(doc=>{
       const beds=docs[doc]||[];
       const short=abbreviations[doc]||doc.split(" ").map(w=>w[0]).join("");
+      const docConsec=conflicts.byDoctor.get(y+"\x1f"+doc);
       totalAssigned+=beds.length;
-      html+=`<div class="doctor-row">
+      html+=`<div class="doctor-row${docConsec?' has-consecutive-conflict':''}">
         <div class="doctor-avatar avatar-${getAvatarClass(y)}">${esc(short)}</div>
         <div class="beds-container">`;
       if(!beds.length){
@@ -33631,7 +33805,8 @@ function bdftMountReadOnly(root){
       }else{
         beds.forEach(b=>{
           const kind=bdftBedKind(b,short,doc);
-          html+=`<span class="bed-tag ${kind}" data-bed="${esc(b.code)}" title="${kind==="reassigned"?"Redistributed":"Owned"}">${esc(b.code)}</span>`;
+          const isConsec=!!(docConsec&&docConsec.has(bdftCanonBed(b.code)));
+          html+=`<span class="bed-tag ${kind}${isConsec?' consecutive-conflict':''}" data-bed="${esc(b.code)}" title="${isConsec?'Consecutive bed conflict':(kind==="reassigned"?"Redistributed":"Owned")}">${esc(b.code)}</span>`;
         });
       }
       html+=`</div></div>`;
@@ -33688,8 +33863,17 @@ function bdftBedKind(b, holderShort, holderName){
   if(!own||!holds.length||holds.includes(own)) return "original";
   return "reassigned";
 }
-function bdftBedLegend(){
-  return `<div class="bdft-key"><span class="bed-tag original">Owned</span><span class="bed-tag reassigned">Redistributed</span></div>`;
+function bdftBedLegend(hasConsecutive){
+  return `<div class="bdft-key"><span class="bed-tag original">Owned</span><span class="bed-tag reassigned">Redistributed</span>${hasConsecutive?'<span class="bed-tag consecutive-conflict">Consecutive bed</span>':""}</div>`;
+}
+function bdftConsecWarningHtml(conflicts, opts){
+  if(!conflicts||!conflicts.totalPairs) return "";
+  const ro=!!(opts&&opts.readonly);
+  return `<div class="bdft-consec-warn" role="alert">
+    <div class="bdft-consec-warn-head"><span aria-hidden="true">⚠</span><span>Mandatory Consecutive Bed Warning (${conflicts.totalPairs} ${conflicts.totalPairs===1?"conflict":"conflicts"})</span></div>
+    <p class="bdft-consec-warn-sub">${ro?"Consecutive bed numbers were assigned where no conflict-free distribution was possible (highlighted in red).":"Consecutive bed numbers are assigned (highlighted in red). Reassign if avoidable; confirmation is required before saving if inevitable."}</p>
+    <ul class="bdft-consec-warn-list">${conflicts.items.map(it=>`<li><b>${esc(it.doctor)}</b> (${esc(it.year)}): ${esc(it.pairsText.join(", "))}</li>`).join("")}</ul>
+  </div>`;
 }
 function getAvatarClass(yearName){
   if(!yearName) return "1";
@@ -33754,13 +33938,7 @@ function bdftCalculateDistribution(){
     if(avail.length===0){
       orphans.forEach(b=>globalOrphans.push(b));
     }else{
-      orphans.forEach(ob=>{
-        const loads=avail.map(d=>tiers[yr][d].length);
-        const min=Math.min(...loads);
-        let tied=avail.filter(d=>tiers[yr][d].length===min);
-        let chosen=tied.find(d=>!createsConsecutiveConflict(tiers[yr][d],ob.code))||tied[0];
-        tiers[yr][chosen].push({code:ob.code,originalOwner:ob.originalOwner});
-      });
+      bdftDistributeBatchOrphans(avail,tiers[yr],orphans,abbreviations);
     }
   });
 
@@ -33781,21 +33959,28 @@ function bdftCalculateDistribution(){
   const dateStr=tomorrow.toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
   AppState.distribution={dateStr,tiers,orphans:globalOrphans};
   bdftRenderInteractiveDistribution();
-  toast("Distribution generated","ok");
+  const genConflicts=bdftCollectDistributionConflicts(AppState.distribution,abbreviations,YEAR_ORDER);
+  if(genConflicts.totalPairs>0){
+    toast("Consecutive bed warning: "+bdftConsecSummaryText(genConflicts)+" highlighted in red.","bad");
+  }else{
+    toast("Distribution generated","ok");
+  }
 }
 
 function bdftRenderInteractiveDistribution(){
   const out=document.getElementById("bdft-distribution-output");
   if(!out||!AppState.distribution) return;
   const dist=AppState.distribution;
+  const conflicts=bdftCollectDistributionConflicts(dist,abbreviations,YEAR_ORDER);
   let totalAssigned=0;
 
   let html=`<div class="card" id="distribution-card" style="padding:24px 18px;margin-top:16px;">
     <div style="text-align:center;margin-bottom:20px;">
       <h2 style="font-size:24px;font-weight:800;letter-spacing:-0.5px;margin:0 0 4px;">BDFT — ${esc(dist.dateStr)}</h2>
       <div class="tiny muted">Department of Psychiatry, AMCH</div>
-      ${bdftBedLegend()}
+      ${bdftBedLegend(conflicts.totalPairs>0)}
     </div>
+    ${bdftConsecWarningHtml(conflicts,{readonly:false})}
     <div class="distribution-grid">`;
 
   YEAR_ORDER.forEach(y=>{
@@ -33811,8 +33996,9 @@ function bdftRenderInteractiveDistribution(){
     doctorNames.forEach(doc=>{
       const beds=docs[doc]||[];
       const short=abbreviations[doc]||doc.split(" ").map(w=>w[0]).join("");
+      const docConsec=conflicts.byDoctor.get(y+"\x1f"+doc);
       totalAssigned+=beds.length;
-      html+=`<div class="doctor-row" data-doctor="${esc(doc)}" data-year="${esc(y)}">
+      html+=`<div class="doctor-row${docConsec?' has-consecutive-conflict':''}" data-doctor="${esc(doc)}" data-year="${esc(y)}">
         <div class="doctor-avatar avatar-${getAvatarClass(y)}">${esc(short)}</div>
         <div class="beds-container">`;
       if(!beds.length){
@@ -33821,7 +34007,8 @@ function bdftRenderInteractiveDistribution(){
         beds.forEach(b=>{
           const sel=AppState.selectedBed&&bdftBedsMatch(AppState.selectedBed.code,b.code)&&AppState.selectedBed.from&&AppState.selectedBed.from.name===doc;
           const kind=bdftBedKind(b,short,doc);
-          html+=`<span class="bed-tag ${kind}${sel?' tapped-active':''}" draggable="true" data-bed="${esc(b.code)}" title="${kind==="reassigned"?"Redistributed":"Owned"}" onclick="bdftClickBed('${esc(b.code)}','doctor','${esc(doc)}','${esc(y)}', this)">${esc(b.code)}</span>`;
+          const isConsec=!!(docConsec&&docConsec.has(bdftCanonBed(b.code)));
+          html+=`<span class="bed-tag ${kind}${isConsec?' consecutive-conflict':''}${sel?' tapped-active':''}" draggable="true" data-bed="${esc(b.code)}" title="${isConsec?'Consecutive bed conflict':(kind==="reassigned"?"Redistributed":"Owned")}" onclick="bdftClickBed('${esc(b.code)}','doctor','${esc(doc)}','${esc(y)}', this)">${esc(b.code)}</span>`;
         });
       }
       html+=`</div>
@@ -33909,7 +34096,12 @@ function bdftTransferBed(code,target){
     toast("Moved "+code+" to Orphan Pool");
   }else if(target.type==="doctor"){
     dist.tiers[target.year][target.name].push(foundBed);
-    toast("Assigned "+code+" to "+(abbreviations[target.name]||target.name));
+    const moveConsec=bdftFindConsecutiveConflictsInList(dist.tiers[target.year][target.name]);
+    if(moveConsec.pairs.length>0){
+      toast("Consecutive bed warning for "+(abbreviations[target.name]||target.name)+": "+moveConsec.pairs.map(pr=>pr.a+" & "+pr.b).join(", ")+" highlighted in red.","bad");
+    }else{
+      toast("Assigned "+code+" to "+(abbreviations[target.name]||target.name));
+    }
   }
   AppState.selectedBed=null;
   bdftRenderInteractiveDistribution();
@@ -33975,10 +34167,22 @@ function bdftRemoveBatch(year){
   toast("Removed "+year+" batch");
 }
 
-async function bdftFinaliseAndSave(){
+async function bdftFinaliseAndSave(skipConsecConfirm){
   if(!AppState.distribution) return;
   AppState.selectedBed=null;
   bdftRenderInteractiveDistribution();
+  const conflicts=bdftCollectDistributionConflicts(AppState.distribution,abbreviations,YEAR_ORDER);
+  if(conflicts.totalPairs>0&&!skipConsecConfirm){
+    ui.confirm={
+      fn:"bdftFinalise",
+      title:"Consecutive bed warning",
+      ok:"Finalise anyway",
+      danger:true,
+      body:"Consecutive bed numbers are assigned to "+bdftConsecSummaryText(conflicts)+". Only finalise if this arrangement is inevitable."
+    };
+    render({force:1});
+    return;
+  }
 
   const dist=deepClone(AppState.distribution);
   const snap={
@@ -42613,6 +42817,22 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .bed-pick .pill
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .bdft-panel .pill.full small{
   color:var(--btn-ink)!important;
   opacity:.78;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pill.consecutive-conflict,
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pill.full.consecutive-conflict{
+  background:color-mix(in srgb,var(--danger,#ef4444) 16%,var(--panel))!important;
+  border:1.5px solid var(--danger,#ef4444)!important;
+  color:var(--danger,#b91c1c)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] #app.app:not(.oa-mode) .pill.consecutive-conflict,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] #app.app:not(.oa-mode) .pill.consecutive-conflict,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] #app.app:not(.oa-mode) .pill.consecutive-conflict,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] #app.app:not(.oa-mode) .pill.full.consecutive-conflict,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] #app.app:not(.oa-mode) .pill.full.consecutive-conflict,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] #app.app:not(.oa-mode) .pill.full.consecutive-conflict{
+  background:rgba(239,68,68,.22)!important;
+  border-color:#ef4444!important;
+  color:#fca5a5!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .bdft-qa-primary,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .cert-tchip,

@@ -1,3 +1,12 @@
+## 2026-12-16 — BDFT Consecutive-Bed Rule, Mandatory Warning & Red Highlighting (R2.0.44)
+
+### Added & Changed
+- **Non-Consecutive Bed Assignment Rule (`bdftDistributeBatchOrphans`, `bdftAreBedsConsecutive`, `bdftFindConsecutiveConflictsInList`, `bdftCollectDistributionConflicts`):** Added constraint-aware distribution planning within each resident batch (most-constrained orphan first, 1-for-1 redistributed-bed swaps preserving equal load balance, and lowest-load conflict-free fallback) so residents are never assigned consecutive bed numbers whenever any conflict-free batch arrangement exists, without altering fixed ownership, batch boundaries, or occupied-bed filtering.
+- **Mandatory Consecutive Bed Warnings (`bdftConsecWarningHtml`, `bdftFinaliseAndSave`, `bdftSaveCurrentEdits`, `bdftTransferBed`, `bdftHomeCard`):** Displays a mandatory warning banner listing affected residents and consecutive bed pairs across generated, interactive, read-only published, and Home BDFT views whenever consecutive bed assignments are inevitable or manually introduced; requires explicit confirmation before saving or finalising a board containing consecutive beds.
+- **Red Accent Bed Highlighting (`.bed-tag.consecutive-conflict`, `.pill.consecutive-conflict`, `.bdft-consec-warn`):** Raised CSS specificity above dark/purple/reassigned overrides and added Minimal Dark/Light support so consecutive beds are highlighted unmistakably in red accent across interactive/published boards, PNG exports, and the Home BDFT card.
+- **Tests:** Added unit tests in `tests/nurse-rules.test.mjs` covering MRV ordering, 1-for-1 equal-load swaps, skewed-load conflict avoidance, inevitable conflict detection, mandatory warning rendering, and confirmation gate enforcement.
+- Client version: `R2.0.44`; service-worker cache: `ward-sync-pwa-r2.0.0-94`.
+
 ## 2026-12-16 — Center Login Screen on Wide Viewports (R2.0.43)
 
 ### Fixed
