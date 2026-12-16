@@ -7704,6 +7704,7 @@ function needMedWrite(){if(!canWriteMeds()){toast(isIntern()?"Not available for 
 
 const rcls=l=>"badge r-"+(l||"low");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const escAttr=s=>esc(s);
 const TAGS=[
   {id:"ect",label:"ECT"},
   {id:"restrained",label:"Restrained"},
@@ -8259,7 +8260,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.36";
+const APP_VERSION="R2.0.37";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -8599,7 +8600,7 @@ function medRowHtml(prefix,i,m){
     </div>`;
 }
 function readMedRows(prefix,list){
-  return (list||[]).map((m,i)=>{
+  return (Array.isArray(list)?list:[]).map((m,i)=>{
     const d=document.getElementById(prefix+"drug"+i);
     const ds=document.getElementById(prefix+"dose"+i);
     return {
@@ -12160,6 +12161,30 @@ function disDraftBuildKeep(id,d,medState,step,opts){
     }
   };
 }
+function disDraftToCensusPatch(keep,fallbackDx){
+  const k=keep&&typeof keep==="object"&&!Array.isArray(keep)?keep:{};
+  return {
+    ddx:k.ddx!=null?k.ddx:(fallbackDx||""),
+    ddx2:k.ddx2!=null?k.ddx2:"",
+    ddx3:k.ddx3!=null?k.ddx3:"",
+    dcomorb:k.dcomorb!=null?k.dcomorb:"",
+    mode:k.mode||"advice",
+    outcome:k.outcome||"improved",
+    ddate:k.ddate,
+    dadvice:k.dadvice!=null?k.dadvice:"",
+    dreview:k.dreview!=null?k.dreview:"",
+    treat:Array.isArray(k.treat)?k.treat.slice():["conservative"],
+    dect:k.dect===undefined?null:k.dect,
+    dmrd:k.dmrd!=null?k.dmrd:"",
+    dnomeds:!!k.dnomeds,
+    dreq:Array.isArray(k.dreq)?k.dreq.slice():[],
+    dreqName:k.dreqName!=null?k.dreqName:"",
+    transferDept:k.transferDept!=null?k.transferDept:"",
+    transferDeptChoice:k.transferDeptChoice!=null?k.transferDeptChoice:"",
+    transferDeptOther:k.transferDeptOther!=null?k.transferDeptOther:"",
+    transferReason:k.transferReason!=null?k.transferReason:""
+  };
+}
 function disDraftMergeChoice(localDraft,remoteDraft,remoteUpdatedAt){
   const local=localDraft&&typeof localDraft==="object"&&!Array.isArray(localDraft)?localDraft:null;
   const remote=remoteDraft&&typeof remoteDraft==="object"&&!Array.isArray(remoteDraft)?remoteDraft:null;
@@ -12397,9 +12422,13 @@ function disDraftApply(id,opts){
   clearTimeout(_disAutoSaveT);_disAutoSaveT=null;
   const keep=ui.disDraftPatientId===id&&ui.disDraftData?ui.disDraftData:disDraftGet(id);
   if(!keep)return;
-  ui.census=Object.assign(ui.census||{},keep,{ddxPid:id,ddx2Pid:id});
-  if(Array.isArray(keep.treat))ui.census.treat=keep.treat.slice();
-  if(keep.dect!==undefined)ui.census.dect=keep.dect;
+  const p=patient(id);
+  const prevCensus=ui.census&&typeof ui.census==="object"?ui.census:{reasons:[],treat:["conservative"],mode:"advice",outcome:"improved"};
+  // Preserve admit medication rows array; discharge draft keep.meds is an {sel, add} object for ui.obsClose.
+  const admitMeds=Array.isArray(prevCensus.meds)?prevCensus.meds:[{drug:"",dose:"",route:"PO",freq:"OD"}];
+  const patch=disDraftToCensusPatch(keep,p?p.diagnosis||"":"");
+  ui.census=Object.assign({},prevCensus,patch,{meds:admitMeds,ddxPid:id,ddx2Pid:id,_ddateBad:false});
+  delete ui.census.version;delete ui.census.patientId;delete ui.census.savedAt;delete ui.census.disStep;delete ui.census.hasDisMse;
   const st=disTransferDeptState(ui.census);
   ui.census.transferDeptChoice=st.choice;
   ui.census.transferDeptOther=st.other;
@@ -12417,17 +12446,20 @@ function disDraftApply(id,opts){
   try{dmSyncFields()}catch(e){}
   ui.disTransferErr={};
   ui.disStepErrors=[];
+  ui.disDraftLoadSeq=(ui.disDraftLoadSeq||0)+1;
   ui.disStep=disWizClampStep(cfg.step||keep.disStep||1);
   ui.disStepHistory=Array.from(new Set([1,ui.disStep]));
   ui.disSaveStatus=navigator.onLine===false?"local":(ui.disSavePendingSync?"local":"synced");
   ui.disDraftHit=false;ui.disDraftDismissedId=id;
   ui.disPreview=!!cfg.preview;
-  ui.disForm=true;render();
+  ui.disForm=true;render({force:1});
 }
 function disClosePreview(){
   ui.disPreview=false;
+  ui.disPreviewConfirmOnly=false;
+  ui.disCertPreviewBlob=null;
   if(ui.disCertPreviewUrl){try{URL.revokeObjectURL(ui.disCertPreviewUrl)}catch(_){}ui.disCertPreviewUrl=""}
-  render();
+  render({force:1});
 }
 function disBuildCertPreviewPdf(p,d){
   if(!p) return null;
@@ -12461,34 +12493,45 @@ function disOpenPreviewUrl(){
 }
 async function disReviewOpen(opts){
   const cfg=opts||{};
-  censusDraft();
-  const id=ui.disId; let p=patient(id); if(!p) return;
-  const d=ui.census||{};
-  if((d.mode||"advice")==="transfer"){
-    const miss=disWizAllErrors(p,d);
-    if(miss.length){disShowStepErrors(miss,{jumpToFirst:true});return;}
-  }
-  await r17EnsureDischargeLabs(id);
-  p=patient(id);if(!p)return;
-  const review=r17ReviewFor(id);
-  const open=function(){
-    if(ui.disCertPreviewUrl){try{URL.revokeObjectURL(ui.disCertPreviewUrl)}catch(_){}ui.disCertPreviewUrl=""}
-    ui.disCertPreviewBlob=null;
-    const mode=d.mode||"advice";
-    if(mode!=="transfer"&&mode!=="lama"){
-      const built=disBuildCertPreviewPdf(p,d);
-      if(built&&built.bytes){
-        const blob=new Blob([built.bytes],{type:"application/pdf"});
-        ui.disCertPreviewBlob=blob;
-        ui.disCertPreviewUrl=URL.createObjectURL(blob);
-      }
+  if(ui._disReviewBusy) return;
+  ui._disReviewBusy=true;
+  try{
+    censusDraft();
+    const id=ui.disId; let p=patient(id); if(!p) return;
+    const d=ui.census||{};
+    if((d.mode||"advice")==="transfer"){
+      const miss=disWizAllErrors(p,d);
+      if(miss.length){disShowStepErrors(miss,{jumpToFirst:true});return;}
     }
-    ui.disPreview=true;
-    ui.disPreviewConfirmOnly=!!cfg.confirmMode;
-    render();
-  };
-  if(review.warn&&!(ui.r17Ov&&r17OverrideMatches(ui.r17Ov,review))){ ui.r17Next=open; r17OpenWarn(id,review); return; }
-  open();
+    await r17EnsureDischargeLabs(id);
+    if(String(ui.disId)!==String(id)) return;
+    p=patient(id);if(!p)return;
+    const review=r17ReviewFor(id);
+    const open=function(){
+      if(String(ui.disId)!==String(id)) return;
+      if(ui.disCertPreviewUrl){try{URL.revokeObjectURL(ui.disCertPreviewUrl)}catch(_){}ui.disCertPreviewUrl=""}
+      ui.disCertPreviewBlob=null;
+      const mode=(ui.census&&ui.census.mode)||"advice";
+      if(mode!=="transfer"&&mode!=="lama"){
+        const built=disBuildCertPreviewPdf(p,ui.census||{});
+        if(built&&built.bytes){
+          const blob=new Blob([built.bytes],{type:"application/pdf"});
+          ui.disCertPreviewBlob=blob;
+          ui.disCertPreviewUrl=URL.createObjectURL(blob);
+        }
+      }
+      ui.disPreview=true;
+      ui.disPreviewConfirmOnly=!!cfg.confirmMode;
+      render({force:1});
+    };
+    if(review.warn&&!(ui.r17Ov&&r17OverrideMatches(ui.r17Ov,review))){ ui.r17Next=open; r17OpenWarn(id,review); return; }
+    open();
+  }catch(e){
+    console.error("Discharge preview failed",e);
+    toast("Could not open discharge preview. Please try again.","bad");
+  }finally{
+    ui._disReviewBusy=false;
+  }
 }
 function disPreviewOverlay(){
   if(!ui.disPreview) return "";
@@ -14068,7 +14111,7 @@ function ectView(){
 function addCensusMed(){censusDraft();ui.census.meds=ui.census.meds||[];ui.census.meds.push({drug:"",dose:"",route:"PO",freq:"OD"});render()}
 function censusDraft(){
   ui.census=ui.census||{reasons:[],treat:["conservative"],mode:"advice",outcome:"improved",meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};
-  if(!ui.census.meds) ui.census.meds=[{drug:"",dose:"",route:"PO",freq:"OD"}];
+  if(!Array.isArray(ui.census.meds)) ui.census.meds=[{drug:"",dose:"",route:"PO",freq:"OD"}];
   ui.census.meds=readMedRows("a",ui.census.meds);
   const g=id=>document.getElementById(id);
   if(g("ahosp")) ui.census.hosp=g("ahosp").value;
@@ -14148,7 +14191,9 @@ function openSnapDischargeNow(pid,draft){
   ui.fields.dout=startOutcome;
   ui.fields.dtransferdeptPick=startMode==="transfer"?startDeptChoice:"";
   ui.disTransferErr={};
-  ui.census=Object.assign(ui.census||{reasons:[],treat:["conservative"],mode:"advice",outcome:"improved"},{
+  const baseCensus=ui.census&&typeof ui.census==="object"?ui.census:{reasons:[],treat:["conservative"],mode:"advice",outcome:"improved"};
+  if(!Array.isArray(baseCensus.meds)) baseCensus.meds=[{drug:"",dose:"",route:"PO",freq:"OD"}];
+  ui.census=Object.assign(baseCensus,{
     ddate:localStamp(),
     _ddateBad:false,
     ddx:p.diagnosis||"",
@@ -14483,13 +14528,24 @@ function disWizNext(){
   const cur=disWizClampStep(ui.disStep||1);
   if(cur<5) disWizGo(cur+1);
 }
+let _disConfirmBusy=false;
 async function disWizConfirm(){
-  censusDraft();
-  if(ui.disStep===3&&typeof dmDraft==="function")try{dmDraft()}catch(_){}
-  const p=patient(ui.disId);if(!p||p.status==="discharged"){toast("Select a patient first.","bad");return}
-  const errs=disWizAllErrors(p,ui.census||{});
-  if(errs.length){disShowStepErrors(errs,{jumpToFirst:true});return}
-  await disReviewOpen({confirmMode:true});
+  if(!needWrite())return;
+  if(_disConfirmBusy)return;
+  _disConfirmBusy=true;
+  try{
+    censusDraft();
+    if(ui.disStep===3&&typeof dmDraft==="function")try{dmDraft()}catch(_){}
+    const p=patient(ui.disId);if(!p||p.status==="discharged"){toast("Select a patient first.","bad");return}
+    const errs=disWizAllErrors(p,ui.census||{});
+    if(errs.length){disShowStepErrors(errs,{jumpToFirst:true});return}
+    await disReviewOpen({confirmMode:true});
+  }catch(e){
+    console.error("Discharge confirmation failed",e);
+    toast("Could not open discharge confirmation. Please try again.","bad");
+  }finally{
+    _disConfirmBusy=false;
+  }
 }
 function disWizStepperHtml(step,p,d){
   const allErr=disWizAllErrors(p,d);
@@ -17927,6 +17983,7 @@ function censusView(){
   if(tab==="out"){
     const pid=ui.disId||"";
     const p=pid?patient(pid):null;
+    if(!Array.isArray(d.meds)) d.meds=[{drug:"",dose:"",route:"PO",freq:"OD"}];
     if(p && d.ddxPid!==p.id){ clearTimeout(_disAutoSaveT);_disAutoSaveT=null;d.ddx=p.diagnosis||""; d.ddx2=p.dx2||""; d.ddx3=p.dx3||""; d.dcomorb=p.comorb||""; d.ddxPid=p.id; d.dadvice=""; d.dreview=""; d.dnomeds=false; d.dmrd=""; d._ddateBad=false; d.dect=null; d.transferDept=""; d.transferDeptChoice=""; d.transferDeptOther=""; d.transferReason=""; ui.disTransferErr={}; if(ui.fields)delete ui.fields.dtransferdeptPick; d.treat=disDefaultTreat(p); disMedsReset(p.id); ui.disStep=1;ui.disStepHistory=[1];ui.disStepErrors=[];ui.disSaveStatus="";ui.disSavePendingSync=false;ui.disDraftAsked=null; ui.disDraftHit=false;ui.disDraftData=null;ui.disDraftPatientId=null;ui.disDraftDismissedId=null;ui.disDraftLoadSeq=(ui.disDraftLoadSeq||0)+1; }
     if(p && ui.disForm && ui.disDraftAsked!==p.id){ ui.disDraftAsked=p.id; const local=disDraftGet(p.id);ui.disDraftData=local;ui.disDraftPatientId=p.id;ui.disDraftHit=!!local;if(local&&!ui.disSaveStatus)ui.disSaveStatus="local";disDraftLoadCloud(p.id); }
     const form=!!(p&&ui.disForm);
@@ -18031,7 +18088,7 @@ function censusView(){
         <div id="bedpills" class="bedf-list">${bedPillsHtml(shown,d.bed,false,"census",d.bq)}</div>`)}
       </div>
       <p class="tiny" style="margin:10px 0 6px">MEDICATIONS <em style="font-style:normal;opacity:.6">(optional)</em></p>
-      ${(d.meds&&d.meds.length?d.meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]).map((m,i)=>medRowHtml("a",i,m)).join("")}
+      ${(Array.isArray(d.meds)&&d.meds.length?d.meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]).map((m,i)=>medRowHtml("a",i,m)).join("")}
       <div class="census-admit-actions">
         <button class="btn ghost sm census-add-med" type="button" onclick="addCensusMed()">Add medication</button>
         <button class="btn block census-submit" ${empties.length?"":"disabled"} onclick="censusDraft();admitFromCensus()">Admit to bed</button>
@@ -21092,7 +21149,6 @@ function patchFrozenSheetPick(id,v){
   const def=(ui.pickDefs||{})[id];
   const row=(def&&def.rows||[]).find(r=>String(r[0])===String(v));
   const label=def&&def.freq?(v?freqLabel(v):"Select"):(row?String(row[1]):"Select");
-  const escAttr=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
   const safeId=id.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
   const re=new RegExp('(<button\\b[^>]*\\bid="'+safeId+'"[^>]*data-val=")[^"]*("[^>]*>\\s*<span>)[\\s\\S]*?(</span>)','i');
   if(re.test(ui.sheet)) ui.sheet=ui.sheet.replace(re,(m0,a,b,c)=>a+escAttr(v)+b+escAttr(label)+c); // R1.3.144: function replacer (custom text may contain "$")
@@ -34851,6 +34907,11 @@ html:not(.ws-resident-tablet) #app.app .main .r2-bdft-see{display:none!important
   html.ws-resident-tablet #app.app>.main:has(.dis-form){
     display:flex!important;flex-direction:column!important;align-items:stretch!important;
   }
+  html.ws-resident-tablet #app.app>.main:has(#ahosp)>*,
+  html.ws-resident-tablet #app.app>.main:has(#disContinue)>*,
+  html.ws-resident-tablet #app.app>.main:has(.dis-form)>*{
+    flex-shrink:0!important;
+  }
   html.ws-resident-tablet #app.app>.main:has(#ahosp)> .card,
   html.ws-resident-tablet #app.app>.main:has(#disContinue)> .card,
   html.ws-resident-tablet #app.app>.main:has(.dis-form)> .card,
@@ -38971,7 +39032,7 @@ html.ws-nurse .nav.nurse-nav button.on{
   .dis-wiz-next{grid-column:1 / -1}
 }
 @media (min-width:760px){
-  .dis-wiz-foot{position:sticky;bottom:0;background:var(--panel);z-index:5;padding-bottom:4px}
+  .dis-wiz-foot{position:sticky;bottom:0;background:var(--panel);z-index:5;padding-bottom:var(--card-pad,14px);margin-bottom:calc(-1 * var(--card-pad,14px))}
 }
 html[data-theme="dark"] .dis-save-pill.st-local,
 html[data-theme="night"] .dis-save-pill.st-local,

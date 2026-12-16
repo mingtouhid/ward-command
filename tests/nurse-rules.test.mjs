@@ -49,6 +49,9 @@ const helperSnips = [
   html.match(/\/\* OA_CERT_RULES_START \*\/([\s\S]*?)\/\* OA_CERT_RULES_END \*\//)?.[1],
   html.match(/\/\* DIS_WIZ_RULES_START \*\/([\s\S]*?)\/\* DIS_WIZ_RULES_END \*\//)?.[1],
   html.match(/\/\* LAB_RAD_RULES_START \*\/([\s\S]*?)\/\* LAB_RAD_RULES_END \*\//)?.[1],
+  html.match(/const escAttr=s=>[^\n]+/)?.[0],
+  html.match(/function readMedRows\(prefix,list\)\{[\s\S]*?\n\}/)?.[0],
+  html.match(/function disWizErrBannerHtml\(errs\)\{[\s\S]*?\n\}/)?.[0],
   `function labDef(){return null}`,
   html.match(/function labEval\(code,raw,sex,row\)\{[\s\S]*?\n\}/)?.[0]
 ];
@@ -56,7 +59,7 @@ assert.ok(helperSnips.every(Boolean), 'All role and custom-frequency helpers mus
 
 const ctx = { Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Uint8Array, Error, TextEncoder, btoa, atob };
 vm.createContext(ctx);
-vm.runInContext(m[1] + '\n' + helperSnips.join('\n') + '\nObject.assign(this, { LAB_RAD_MAX_LEN, LAB_RAD_MODALITIES });', ctx);
+vm.runInContext(m[1] + '\n' + helperSnips.join('\n') + '\nObject.assign(this, { LAB_RAD_MAX_LEN, LAB_RAD_MODALITIES, escAttr });', ctx);
 
 const {
   nurseIstDay,
@@ -102,9 +105,13 @@ const {
   DIS_WIZ_STEPS,
   disWizClampStep,
   disDraftBuildKeep,
+  disDraftToCensusPatch,
   disDraftMergeChoice,
   disWizCollectErrors,
   disBuildPreviewPatient,
+  disWizErrBannerHtml,
+  escAttr,
+  readMedRows,
   LAB_RAD_MAX_LEN,
   LAB_RAD_MODALITIES,
   labRadModality,
@@ -837,6 +844,24 @@ test('5-step discharge wizard validates per-step rules, conditional modes, draft
   assert.equal(mergeRemoteWins.source, 'remote');
   assert.equal(mergeRemoteWins.needsCloudPush, false);
   assert.equal(mergeRemoteWins.chosen.disStep, 5);
+
+  // Restoring a Step 5 draft keeps discharge meds object separate from Admit meds array so readMedRows/censusDraft never throws
+  ctx.document = { getElementById: () => null };
+  ctx.val = () => '';
+  const censusBefore = { meds: [{ drug: '', dose: '', route: 'PO', freq: 'OD' }], ddxPid: 'other' };
+  const restored = Object.assign({}, censusBefore, disDraftToCensusPatch(keep, 'Fallback Dx'), { meds: censusBefore.meds });
+  assert.equal(Array.isArray(restored.meds), true);
+  assert.equal('version' in restored, false);
+  assert.equal('disStep' in restored, false);
+  assert.equal(restored.dreqName, 'Ravi');
+  assert.equal(readMedRows('a', restored.meds).length, 1);
+  // Even if a non-array list ever reaches readMedRows, it returns [] instead of throwing
+  assert.deepEqual(Array.from(readMedRows('a', { sel: {}, add: [] })), []);
+
+  // Global escAttr escapes HTML/quotes safely inside inline onclick & preview iframe attrs
+  assert.equal(escAttr(`blob:http://x/"'><&`), 'blob:http://x/&quot;&#39;&gt;&lt;&amp;');
+  const errHtml = disWizErrBannerHtml([{ step: 2, id: 'dmrd', focusId: "dm'rd", msg: 'Missing MRD' }]);
+  assert.ok(errHtml.includes("disWizJumpToError(2,'dm&#39;rd','dmrd')"));
 });
 
 test('Radiological investigations category supports USG, X-Ray, CT, MRI, free-text findings without unit/ref constraints, and wraps cleanly in PDF', () => {

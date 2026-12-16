@@ -1,3 +1,12 @@
+## 2026-12-16 — Fix Step 5 Discharge Draft Restore & Confirm Button Failure (R2.0.37)
+
+### Fixed
+- **Discharge Draft Restore State Isolation (`disDraftToCensusPatch`, `disDraftApply`, `censusDraft`, `readMedRows`, `openSnapDischargeNow`, `censusView`):** Prevented `disDraftApply` from copying the discharge draft's `meds` object (`{ sel, add }`) onto `ui.census.meds` (which holds Admit Patient medication rows as an array). Previously, after resuming a discharge draft via **Review draft** or **Continue editing**, any action calling `censusDraft()` — including Step 5 **Confirm discharge** (`disWizConfirm`), **Preview PDF** (`disReviewOpen`), **Save draft**, and step navigation — threw `TypeError: (list || []).map is not a function` in `readMedRows()`.
+- **Global `escAttr` Helper & Confirmation Modal Render (`escAttr`, `disPreviewOverlay`, `disWizErrBannerHtml`, `disWizStep5Html`):** Defined `escAttr` at top-level alongside `esc` instead of only locally inside `patchFrozenSheetPick`. Previously, rendering `disPreviewOverlay()` with an inline PDF preview URL, or rendering inline wizard validation error links, threw `ReferenceError: escAttr is not defined` silently during async Step 5 **Confirm discharge** (`disWizConfirm`) and **Preview PDF** (`disReviewOpen`).
+- **Step 5 Confirmation, Preview & Tablet Layout Resilience (`disWizConfirm`, `disReviewOpen`, `disClosePreview`, `.dis-wiz-foot`, `#disContinue`):** Added re-entry locks, patient-change guards, and error feedback around async Step 5 confirmation/preview calls, forced render when closing the preview sheet, flushed the desktop sticky wizard footer against the bottom card padding, and prevented flex-shrinking of `#disContinue` in tablet layout when Recent Discharges is long.
+- **Tests:** Expanded `tests/nurse-rules.test.mjs` to cover `disDraftToCensusPatch` field isolation and non-array hardening in `readMedRows`.
+- Client version: `R2.0.37`; service-worker cache: `ward-sync-pwa-r2.0.0-87`.
+
 ## 2026-12-16 — Radiological Investigations Category & Free-Text Findings (R2.0.36)
 
 ### Added
