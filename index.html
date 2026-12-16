@@ -8309,7 +8309,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.41";
+const APP_VERSION="R2.0.42";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -8986,13 +8986,14 @@ let navDir="fwd";
 let navAnim=false;
 let navScroll={};
 let ui={sheet:null,q:"",htab:"in",mtab:"inbox",aq:"",akind:"all"};
-const PAGE_TAB={ivitals:"ivitals",ireports:"ireports",ireport:"ireports",nlog:"nlog",home:"home",patients:"patients",snap:"patients",record:"patients",dsummary:"patients",dcert:"patients",dedit:"patients",pedit:"patients",vchart:"patients",scale:"patients",srate:"patients",handover:"more",more:"more",tasks:"more",census:"more",observe:"more",ect:"more",activity:"more",setup:"more",ward:"more",users:"more",about:"more",connection:"more",broadcast:"more",myorders:"more",bdft:"more",fixedbeds:"more",profile:"more",pgts:"more",rosters:"more",reports:"more"};
+const PAGE_TAB={ivitals:"ivitals",ireports:"ireports",ireport:"ireports",nlog:"nlog",home:"home",patients:"patients",snap:"patients",record:"patients",dsummary:"patients",dcert:"patients",dedit:"patients",pedit:"patients",vchart:"patients",scale:"patients",srate:"patients",handover:"more",more:"more",tasks:"more",census:"more",observe:"more",ect:"more",activity:"more",setup:"more",ward:"more",users:"more",about:"more",connection:"more",broadcast:"more",myorders:"more",bdft:"more",fixedbeds:"more",profile:"more",pgts:"more",rosters:"more",pgrosters:"more",facultyrosters:"more",reports:"more"};
 function tabRoot(tab){return (tab==="home"||tab==="patients"||tab==="handover"||tab==="more"||tab==="ivitals"||tab==="ireports"||tab==="nlog")?tab:"home"} // R1.3.142: ivitals/ireports intern-only, nlog nurse-only
 function syncRoute(){
   if(nav.stack.length){
     const top=nav.stack[nav.stack.length-1];
     route={page:top.page,id:top.id||null};
   } else route={page:tabRoot(nav.tab),id:null};
+  if(typeof wardRosterSyncFromRoute==="function") wardRosterSyncFromRoute();
   return route;
 }
 function navHash(){
@@ -12774,9 +12775,53 @@ function wardRosterBadge(r){
  if(r.is_upcoming)return `<span class="roster-library-badge upcoming">Upcoming</span>`;
  return `<span class="roster-library-badge archived">Archived</span>`;
 }
+function wardRosterRouteForKind(kind,rosterId){
+ if(kind==="faculty_weekly")return "facultyrosters";
+ if(kind==="pgt_monthly")return "pgrosters";
+ if(rosterId&&Array.isArray(wardPublishedRosters)){
+  const hit=wardPublishedRosters.find(r=>String(r.id)===String(rosterId));
+  if(hit)return hit.roster_type==="faculty_weekly"?"facultyrosters":"pgrosters";
+ }
+ return "rosters";
+}
+function wardRosterSyncFromRoute(){
+ if(route&&["pgrosters","facultyrosters","rosters"].includes(route.page)){
+  wardRosterSelectedId=route.id?String(route.id):null;
+ }else{
+  wardRosterSelectedId=null;
+ }
+}
 let wardRosterViewMode="mine";
 function wardRosterCenterToday(){requestAnimationFrame(()=>{const row=document.querySelector(".resident-roster-my-duty-day.is-today"),scroller=document.querySelector(".main");if(!row||!scroller)return;const sr=scroller.getBoundingClientRect(),rr=row.getBoundingClientRect();const target=scroller.scrollTop+(rr.top-sr.top)-(scroller.clientHeight-row.offsetHeight)/2;scroller.scrollTo({top:Math.max(0,target),behavior:"smooth"});});}
-function wardOpenRoster(id){wardRosterSelectedId=String(id);wardRosterViewMode="mine";render();wardRosterCenterToday()}
+function wardOpenRoster(id,pageHint){
+ const sid=String(id||"");
+ if(!sid)return;
+ const match=(wardPublishedRosters||[]).find(r=>String(r.id)===sid);
+ wardRosterSelectedId=sid;
+ wardRosterViewMode=match&&match.roster_type==="faculty_weekly"?"all":"mine";
+ const targetPage=pageHint||(route&&["pgrosters","facultyrosters"].includes(route.page)?route.page:wardRosterRouteForKind(match&&match.roster_type,sid));
+ go(targetPage,sid,true);
+ wardRosterCenterToday();
+}
+function wardCloseRoster(){
+ wardCloseRosterAnnotation();
+ wardRosterViewMode="mine";
+ const top=nav.stack[nav.stack.length-1];
+ const prev=nav.stack.length>=2?nav.stack[nav.stack.length-2]:null;
+ const st=typeof history!=="undefined"?history.state:null;
+ const canPopHistory=!!(top&&top.id&&prev&&!prev.id&&(prev.page===top.page||prev.page==="more")&&st&&Array.isArray(st.stack)&&st.stack.length===nav.stack.length&&typeof history.back==="function");
+ if(canPopHistory){
+  const depthBefore=nav.stack.length;
+  try{
+   history.back();
+   setTimeout(()=>{if(route&&route.id&&nav.stack.length>=depthBefore) back();},180);
+   return;
+  }catch(e){}
+ }
+ if(nav.stack.length){back();return;}
+ const match=wardRosterSelectedId&&(wardPublishedRosters||[]).find(r=>String(r.id)===String(wardRosterSelectedId));
+ go(wardRosterRouteForKind(match&&match.roster_type),null);
+}
 function wardSetRosterView(mode){wardRosterViewMode=mode==="all"?"all":"mine";render()}
 
 const WARD_ROSTER_ANNOTATION_COLORS = ["#F2CA66", "#78C69B", "#82AFE8", "#B69BE1", "#E58F98"];
@@ -13007,27 +13052,44 @@ function wardRosterTable(r){
  ].join("") : "";
  return '<div class="resident-roster-sheet">'+dutyTable+groupTable+popup+'</div>';
 }
-function wardRostersView(){
+function wardPgtRostersView(){return wardRostersView("pgt_monthly");}
+function wardFacultyRostersView(){return wardRostersView("faculty_weekly");}
+function wardRostersView(kind){
  if(!wardRosterLoaded&&!wardRosterLoading)wardLoadPublishedRosters();
- const rows=(wardPublishedRosters||[]).slice().sort((a,b)=>String(b.period_start||"").localeCompare(String(a.period_start||""))||String(a.roster_type).localeCompare(String(b.roster_type)));
- const selected=rows.find(r=>String(r.id)===String(wardRosterSelectedId));
- const header=`<div class="page-head"><h1 class="page-title">Duty rosters</h1><p class="muted">Current schedules and the previous two months</p></div>`;
+ const allRows=(wardPublishedRosters||[]).slice().sort((a,b)=>String(b.period_start||"").localeCompare(String(a.period_start||""))||String(a.roster_type).localeCompare(String(b.roster_type)));
+ const activeKind=(kind==="pgt_monthly"||kind==="faculty_weekly")?kind:null;
+ const rows=activeKind?allRows.filter(r=>r.roster_type===activeKind):allRows;
+ const selectedId=(route&&["pgrosters","facultyrosters","rosters"].includes(route.page)&&route.id)?String(route.id):(wardRosterSelectedId?String(wardRosterSelectedId):null);
+ const selected=selectedId?allRows.find(r=>String(r.id)===selectedId):null;
+ const pageTitle=activeKind==="pgt_monthly"?"PG rosters":activeKind==="faculty_weekly"?"Faculty rosters":"Duty rosters";
+ const pageSub=activeKind==="pgt_monthly"?"Published PG monthly schedules":activeKind==="faculty_weekly"?"Published faculty weekly schedules":"Choose a roster schedule";
+ const header=`<div class="page-head"><h1 class="page-title">${pageTitle}</h1><p class="muted">${pageSub}</p></div>`;
  if(wardRosterError)return `${header}<div class="card"><p class="err">${esc(wardRosterError)}</p><button class="btn secondary" onclick="wardRosterLoaded=false;wardLoadPublishedRosters()">Retry</button></div>`;
- if(wardRosterLoading&&!wardRosterLoaded)return `${header}<div class="card muted">Loading duty rosters…</div>`;
-  if(selected){
+ if(wardRosterLoading&&!wardRosterLoaded)return `${header}<div class="card muted">Loading ${pageTitle.toLowerCase()}…</div>`;
+ if(selected){
   const isPgt=selected.roster_type==="pgt_monthly";
+  const detailPage=activeKind?wardRosterRouteForKind(activeKind):wardRosterRouteForKind(selected.roster_type);
+  const backLabel=detailPage==="facultyrosters"?"← Faculty rosters":"← PG rosters";
   const mode=isPgt?wardRosterViewMode:"all";
   const switcher=isPgt?'<div class="resident-roster-view-switch" role="group" aria-label="Roster view"><button type="button" class="'+(mode==="mine"?"active":"") + '" aria-pressed="'+(mode==="mine"?"true":"false") + '" onclick="wardSetRosterView(\'mine\')">My Duties</button><button type="button" class="'+(mode==="all"?"active":"") + '" aria-pressed="'+(mode==="all"?"true":"false") + '" onclick="wardSetRosterView(\'all\')">Entire Roster</button></div>':"";
   const body=isPgt&&mode==="mine"?wardRosterMyDuties(selected):wardRosterTable(selected);
   if(isPgt&&mode==="mine")requestAnimationFrame(()=>{const todayRow=document.querySelector(".resident-roster-my-duty-day.is-today");if(todayRow)todayRow.scrollIntoView({block:"center",behavior:"auto"});});
   return '<div class="resident-roster-detail-page"><div class="resident-roster-detail-head">'
-   + '<div class="resident-roster-detail-top"><button class="btn ghost sm" onclick="wardRosterSelectedId=null;wardRosterViewMode=\'mine\';render()">← All rosters</button>'
+   + '<div class="resident-roster-detail-top"><button type="button" class="btn ghost sm" onclick="wardCloseRoster()">'+backLabel+'</button>'
    + '<div class="resident-roster-detail-title"><span class="resident-roster-month">'+esc(wardRosterMonthLabel(selected))+'</span><h2>'+esc(wardRosterKindLabel(selected))+'</h2></div>'
    + wardRosterBadge(selected) + '</div>' + switcher + '</div>' + body + '</div>';
  }
- const card=(r)=>`<button type="button" class="resident-roster-card" onclick="wardOpenRoster('${r.id}')"><span class="resident-roster-card-top">${wardRosterBadge(r)}<span class="resident-roster-card-arrow">↗</span></span><span class="resident-roster-card-month">${esc(wardRosterMonthLabel(r))}</span><strong>${esc(wardRosterKindLabel(r))}</strong><span class="resident-roster-card-period">${oaRosterDateLabel(r.period_start)}${r.period_end?` – ${oaRosterDateLabel(r.period_end)}`:""}</span></button>`;
- const pgt=rows.filter(r=>r.roster_type==="pgt_monthly"),faculty=rows.filter(r=>r.roster_type==="faculty_weekly");
- return `${header}${rows.length?`<div class="resident-roster-library">${pgt.length?`<section class="resident-roster-library-section"><div class="resident-roster-library-heading"><h2>PGT monthly</h2><span>${pgt.length} ${pgt.length===1?"schedule":"schedules"}</span></div><div class="resident-roster-library-grid">${pgt.map(card).join("")}</div></section>`:""}${faculty.length?`<section class="resident-roster-library-section"><div class="resident-roster-library-heading"><h2>Faculty weekly</h2><span>${faculty.length} ${faculty.length===1?"schedule":"schedules"}</span></div><div class="resident-roster-library-grid">${faculty.map(card).join("")}</div></section>`:""}</div>`:`<div class="card muted">No published rosters are available for the current or previous two months.</div>`}`;
+ if(!activeKind){
+  const pgtCount=allRows.filter(r=>r.roster_type==="pgt_monthly").length;
+  const facCount=allRows.filter(r=>r.roster_type==="faculty_weekly").length;
+  return `${header}<div class="resident-roster-library"><div class="resident-roster-library-grid">
+    <button type="button" class="resident-roster-card" onclick="go('pgrosters')"><span class="resident-roster-card-top"><span class="roster-library-badge current">${pgtCount} ${pgtCount===1?"schedule":"schedules"}</span><span class="resident-roster-card-arrow">↗</span></span><span class="resident-roster-card-month">PG rosters</span><strong>PGT Monthly Duty Roster</strong><span class="resident-roster-card-period">Open PG monthly duty schedules</span></button>
+    <button type="button" class="resident-roster-card" onclick="go('facultyrosters')"><span class="resident-roster-card-top"><span class="roster-library-badge current">${facCount} ${facCount===1?"schedule":"schedules"}</span><span class="resident-roster-card-arrow">↗</span></span><span class="resident-roster-card-month">Faculty rosters</span><strong>Faculty Weekly Duty Roster</strong><span class="resident-roster-card-period">Open faculty duty schedules</span></button>
+  </div></div>`;
+ }
+ const targetRoute=wardRosterRouteForKind(activeKind);
+ const card=(r)=>`<button type="button" class="resident-roster-card" onclick="wardOpenRoster('${r.id}','${targetRoute}')"><span class="resident-roster-card-top">${wardRosterBadge(r)}<span class="resident-roster-card-arrow">↗</span></span><span class="resident-roster-card-month">${esc(wardRosterMonthLabel(r))}</span><strong>${esc(wardRosterKindLabel(r))}</strong><span class="resident-roster-card-period">${oaRosterDateLabel(r.period_start)}${r.period_end?` – ${oaRosterDateLabel(r.period_end)}`:""}</span></button>`;
+ return `${header}${rows.length?`<div class="resident-roster-library"><div class="resident-roster-library-grid">${rows.map(card).join("")}</div></div>`:`<div class="card muted">No published ${activeKind==="pgt_monthly"?"PG":"faculty"} rosters are available for the current or previous two months.</div>`}`;
 }
 function oaRosterDateLabel(v){if(!v)return "";const d=new Date(String(v).slice(0,10)+"T12:00:00");return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString("en-IN",{day:"2-digit",month:"short"})}
 
@@ -13249,7 +13311,7 @@ const WS_ICON_PACK_IDS={
   activity:"activity-log",residentDir:"resident-directory",users:"user-management",
   setup:"ward-setup",theme:"appearance",notify:"notifications",cloud:"connection",connection:"connection",
   about:"about",profile:"my-profile",logout:"log-out",
-  rosters:"report-month",reports:"export-monthly-report",
+  rosters:"report-month",pgrosters:"report-month",facultyrosters:"report-month",reports:"export-monthly-report",
   reportMonth:"report-month",exportReport:"export-monthly-report",
   chevronRight:"chevron-right",chevronDown:"chevron-down"
 };
@@ -13389,8 +13451,8 @@ function shell(inner, shellOpts){
   const snapP=route.page==="snap"?patient(route.id):null;
   const snapB=snapP?bedObj(snapP.id):null;
   const desktopNav=wardSyncIsDesktopNavWide();
-  const navPages=new Set(["handover","census","observe","ect","activity","setup","ward","more","users","about","connection","broadcast","myorders","bdft","fixedbeds","profile","pgts","rosters","reports"]);
-  const sideDirect=new Set(isConsultant()?["home","patients","handover","ect","myorders","rosters","activity"]:["home","patients","handover","ect","bdft","tasks","activity"]);
+  const navPages=new Set(["handover","census","observe","ect","activity","setup","ward","more","users","about","connection","broadcast","myorders","bdft","fixedbeds","profile","pgts","rosters","pgrosters","facultyrosters","reports"]);
+  const sideDirect=new Set(isConsultant()?["home","patients","handover","ect","myorders","rosters","pgrosters","facultyrosters","activity"]:["home","patients","handover","ect","bdft","tasks","activity"]);
   const on=p=>route.page===p||(p==="patients"&&["snap","pedit","record","dsummary","dcert","dedit","vchart","scale","srate"].includes(route.page))||(p==="more"&&navPages.has(route.page))?"on":"";
   const sideOn=p=>route.page===p||(p==="patients"&&["snap","pedit","record","dsummary","dcert","dedit","vchart","scale","srate"].includes(route.page))||(p==="more"&&navPages.has(route.page)&&!sideDirect.has(route.page))?"on":"";
   const bell=`<button type="button" class="top-bell" onclick="ui.setupTab='notify';go('setup')" aria-label="Notifications" title="Notifications">${ico("notify")}${((ui.notifyInbox||[]).filter(n=>isLocalToday(n.created_at)).length?`<span class="top-bell-n">${(ui.notifyInbox||[]).filter(n=>isLocalToday(n.created_at)).length}</span>`:"")}</button>`;
@@ -13405,7 +13467,7 @@ function shell(inner, shellOpts){
   const landscapeControls=tabletMode?'<div class="ws-landscape-greeting-actions"><button type="button" class="ws-landscape-top-icon" aria-label="Search patients" title="Search patients" onclick="go(\'patients\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5" stroke-linecap="round"/></svg></button>'+bell+'<button type="button" class="ws-landscape-top-icon" aria-label="Connection status" title="Connection status" onclick="go(\'connection\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5a14 14 0 0 1 18 0M6.5 13a8.5 8.5 0 0 1 11 0M10 16.5a3.2 3.2 0 0 1 4 0"/><path d="M12 20h.01"/></svg></button><div class="ws-landscape-shift-wrap"><div class="ws-landscape-shift"><span class="ws-shift-cal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><div><b>'+esc(shiftLabel(currentShift()))+' shift</b><small>'+esc(landscapeDate)+' · '+esc(landscapeTimes)+'</small></div></div></div>'+(canWrite()?'<button type="button" class="ws-landscape-duty" onclick="'+(landscapeDuty?"endDuty()":"signDuty()")+'">'+(landscapeDuty?"Sign out":"Sign in")+'</button>':'')+'</div>':'';
   const syncText=statusLabel()==="Live"?"Synced":statusLabel();
   const syncMini=`<span class="ws-sync-mini ${statusClass()}" title="${esc(statusLabel())}">${statusDot()}<span>${esc(syncText)}</span></span>`;
-  const labels={patients:"Patients",handover:"Handovers",more:"More",tasks:"Task board",census:"Admit patient",observe:"Observation",ect:"ECT",activity:"Activity log",setup:(ui.setupTab==="notify"?"Notifications":ui.setupTab==="theme"?"Appearance":"Settings"),ward:"Ward settings",users:"User management",about:"About",connection:"Connection",broadcast:"Broadcast",myorders:"My orders",bdft:"BDFT",fixedbeds:"Fixed bed setup",profile:"Account",pgts:"Resident directory",rosters:"Duty rosters",reports:"Reports & export",record:"Patient record",dcert:"Discharge certificate",dedit:"Discharge review",pedit:"Edit patient",vchart:"Vitals chart",scale:"Rating scales",srate:"Rating scale",ivitals:"Vitals",ireports:"Reports",ireport:"Report"};
+  const labels={patients:"Patients",handover:"Handovers",more:"More",tasks:"Task board",census:(ui.ctab==="out"?(ui.disListOnly?"Recent discharges":"Discharge"):"Admit patient"),observe:"Observation",ect:"ECT",activity:"Activity log",setup:(ui.setupTab==="notify"?"Notifications":ui.setupTab==="theme"?"Appearance":"Settings"),ward:"Ward settings",users:"User management",about:"About",connection:"Connection",broadcast:"Broadcast",myorders:"My orders",bdft:"BDFT",fixedbeds:"Fixed bed setup",profile:"Account",pgts:"Resident directory",rosters:"Duty rosters",pgrosters:"PG rosters",facultyrosters:"Faculty rosters",reports:"Reports & export",record:"Patient record",dcert:"Discharge certificate",dedit:"Discharge review",pedit:"Edit patient",vchart:"Vitals chart",scale:"Rating scales",srate:"Rating scale",ivitals:"Vitals",ireports:"Reports",ireport:"Report"};
   const contextTitle=labels[route.page]||((S.unit&&S.unit.name)||"Ward Sync");
   const showFullHomeHeader=desktopNav||isHome||(tabletMode&&isMoreWide);
   const mobileHomeLeft='<div class="ws-mobile-home-left"><button type="button" class="ws-mobile-home-avatar" onclick="go(\'profile\')" aria-label="Open profile">'+photoFace(profileInitials(u.displayName||u.username||""),"profile-photo home-photo")+'</button><div class="ws-mobile-home-meta"><b>'+esc(greet())+', '+esc(u.displayName||u.username||"User")+'</b>'+homeSyncSlot()+'</div><div class="ws-mobile-home-shift"><span class="ws-home-shift-chip">'+esc(shiftLabel(currentShift()))+' · '+esc(shiftHours(currentShift()))+'</span>'+(canWrite()?'<button type="button" class="ws-home-duty-btn '+(dutyRecord()?"is-on":"")+'" onclick="'+(dutyRecord()?"endDuty()":"signDuty()")+'">'+(dutyRecord()?"Sign out":"Sign in")+'</button>':"")+'</div></div>';
@@ -13441,7 +13503,8 @@ function shell(inner, shellOpts){
       <section class="${bodyClasses}" aria-label="Workspace content">${rightBody}</section>
     </div>`;
   }
-  return `${landscapeBar}${sideNavHtml}<header class="top${showFullHomeHeader?" resident-home":snapP?" patient-top":route.page==="rosters"?" compact-top roster-top":" compact-top"}">${left}${tools}</header>
+  const hideCompactContext=["rosters","pgrosters","facultyrosters"].includes(route.page)||(route.page==="census"&&ui.ctab==="out");
+  return `${landscapeBar}${sideNavHtml}<header class="top${showFullHomeHeader?" resident-home":snapP?" patient-top":hideCompactContext?" compact-top roster-top":" compact-top"}">${left}${tools}</header>
     <main class="main${mainClass}">${mainInner}</main>${r151Dock()}${snapP&&isConsultant()&&snapP.status!=="discharged"?`<button type="button" class="snap-advice-fab" onclick="openAdviceForm('${snapP.id}')" aria-label="Give advice to ${esc(snapP.name)}"><span class="snap-advice-fab-ico">${ico("myorders")}</span><span>Give advice</span></button>`:""}
     <nav class="nav"><div class="nav-in">
       <button class="${on("home")}" onclick="go('home')" aria-label="Home">${navIco('home')}<span class="lbl">Home</span></button>
@@ -16344,7 +16407,9 @@ function disWizBack(){
   if(cur>1){disWizGo(cur-1,{skipValidate:true});return}
   censusDraft();
   disDraftSaveNow({quiet:true});
-  ui.disForm=false;ui.disStepErrors=[];render({force:1});
+  ui.disForm=false;ui.disStepErrors=[];
+  if(nav&&Array.isArray(nav.stack)&&nav.stack.length>1){back();return;}
+  render({force:1});
 }
 function disWizNext(){
   const cur=disWizClampStep(ui.disStep||1);
@@ -19844,15 +19909,14 @@ function censusView(){
     const busyOff=(ui.busy||ui.workflowLock)?"disabled":"";
     return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
       <h2 class="page-title">Discharge</h2>${seg}
-      
       ${disDoneHtml()}
-      <div class="card">
+      ${(form||ui.disDone)?"":`<div class="card">
         <label class="field"><span>Patient</span>
           ${picker("disel",[["","Select admitted patient"]].concat(occ.map(b=>{const x=onBed(b);return x&&x.status==="admitted"?[x.id, b.no+" · "+x.name]:null}).filter(Boolean)),pid,"Patient")}
         </label>
         ${p?`<p class="tiny">${esc(p.hospitalNo||p.code)}${mrdLabel(p)?" · "+esc(mrdLabel(p)):""} · ${p.age}${p.sex} · ${esc(p.diagnosis||"")}</p>`:`<p class="tiny">Choose a patient to enable discharge.</p>`}
       </div>
-      ${form?"":`<button class="btn block ${p?"danger":"idle"}" id="disContinue" ${p?"":"disabled"} onclick="if(!ui.disId)return;r17EnterDischarge(ui.disId,function(){censusDraft();ui.disStep=1;ui.disStepHistory=[1];ui.disStepErrors=[];ui.disDraftAsked=null;ui.disDraftDismissedId=null;ui.disForm=true;render()})" style="margin-bottom:10px">Continue</button>`}
+      <button class="btn block ${p?"danger":"idle"}" id="disContinue" ${p?"":"disabled"} onclick="if(!ui.disId)return;r17EnterDischarge(ui.disId,function(){censusDraft();ui.disStep=1;ui.disStepHistory=[1];ui.disStepErrors=[];ui.disDraftAsked=null;ui.disDraftDismissedId=null;ui.disForm=true;render()})" style="margin-bottom:10px">Continue</button>`}
       ${form?`<div class="card dis-form dis-wiz">
         ${disWizIdentityBarHtml(p)}
         <div class="dis-wiz-top">
@@ -21752,7 +21816,7 @@ function wardSyncIsMoreTabletWide(){
   }
 }
 
-const WS_MORE_PAGES = ["more", "ward", "users", "setup", "about", "connection", "profile", "pgts", "rosters", "census", "observe", "ect", "myorders", "bdft", "handover", "tasks", "activity", "broadcast", "fixedbeds", "reports"];
+const WS_MORE_PAGES = ["more", "ward", "users", "setup", "about", "connection", "profile", "pgts", "rosters", "pgrosters", "facultyrosters", "census", "observe", "ect", "myorders", "bdft", "handover", "tasks", "activity", "broadcast", "fixedbeds", "reports"];
 
 function wsNavActiveKey(desktop){
   const p = route.page;
@@ -21788,6 +21852,9 @@ function wsSelectMoreItem(itemKey, extraFn){
   if(itemKey==="bdft"){ bdftOpenReadOnly(); return; }
   if(itemKey==="bdft_setup"){ bdftOpenSetup(); return; }
 
+  if(itemKey==="rosters" || itemKey==="pgrosters" || itemKey==="facultyrosters"){
+    wardRosterSelectedId = null;
+  }
   if(itemKey==="theme" || itemKey==="notify"){
     ui.setupTab = itemKey;
   }
@@ -21832,11 +21899,15 @@ function wsMoreItemHeader(itemKey){
       subtitle: "Configure ward structure, beds and ward-specific preferences",
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>`
     },
-    census: (ui.ctab==="out" && ui.disListOnly) ? {
+    census: (ui.ctab==="out") ? (ui.disListOnly ? {
       title: "Recent Discharges",
       subtitle: "Completed ward discharges and patient summaries",
       icon: ico("census")
     } : {
+      title: "Discharge",
+      subtitle: "Structured 5-step patient discharge summary and planning",
+      icon: ico("discharge")
+    }) : {
       title: "Admit Patient",
       subtitle: "Census and patient admission form",
       icon: ico("census")
@@ -21891,9 +21962,19 @@ function wsMoreItemHeader(itemKey){
       subtitle: "Resident contact directory and ward assignments",
       icon: ico("residentDir")
     },
+    pgrosters: {
+      title: "PG Rosters",
+      subtitle: "Monthly PG duty schedules and assignments",
+      icon: ico("pgrosters")
+    },
+    facultyrosters: {
+      title: "Faculty Rosters",
+      subtitle: "Weekly faculty and resident physician duty schedules",
+      icon: ico("facultyrosters")
+    },
     rosters: {
       title: "Duty Rosters",
-      subtitle: "Monthly roster schedule and resident shift assignments",
+      subtitle: "PG and faculty duty schedules",
       icon: ico("rosters")
     },
     users: {
@@ -21957,6 +22038,8 @@ function wsRenderMoreContent(itemKey){
   if(itemKey==="connection") return connectionView();
   if(itemKey==="profile") return profileView();
   if(itemKey==="pgts") return pgtsView();
+  if(itemKey==="pgrosters") return wardPgtRostersView();
+  if(itemKey==="facultyrosters") return wardFacultyRostersView();
   if(itemKey==="rosters") return wardRostersView();
   if(itemKey==="census") return censusView();
   if(itemKey==="observe") return observeView();
@@ -22009,7 +22092,8 @@ function wsMoreMenuHtml(sel, opts){
     !isIntern() ? item("bdft", "BDFT", ico("bdft"), "bdftOpenReadOnly()") : "",
     canBdftSetup ? item("bdft_setup", "BDFT Settings", ico("setup"), "bdftOpenSetup()") : "",
     !isIntern() ? item("pgts", "Resident Directory", ico("residentDir")) : "",
-    !isIntern() ? item("rosters", "Duty Rosters", ico("rosters")) : "",
+    !isIntern() ? item("pgrosters", "PG Rosters", ico("pgrosters")) : "",
+    !isIntern() ? item("facultyrosters", "Faculty Rosters", ico("facultyrosters")) : "",
     item("handover", "Handovers", ico("handover")),
     item("tasks", "Task Board", ico("tasks")),
     item("activity", "Activity Log", ico("activity")),
@@ -22103,7 +22187,8 @@ function wsMoreMobileView(){
     ${canBroadcast()?row("go('broadcast')",ico("broadcast"),"Broadcast","cyan"):""}
     ${row("go('activity')",ico("activity"),"Activity log","slate")}
     ${!isIntern()?row("go('pgts')",ico("residentDir"),"Resident directory","indigo"):""}
-    ${!isIntern()?row("go('rosters')",ico("rosters"),"Duty rosters","teal"):""}
+    ${!isIntern()?row("go('pgrosters')",ico("pgrosters"),"PG rosters","teal"):""}
+    ${!isIntern()?row("go('facultyrosters')",ico("facultyrosters"),"Faculty rosters","indigo"):""}
     </div>
     ${canAdmin()?`<p class="more-section">Administration</p>
     <div class="more-grid">
@@ -22851,9 +22936,19 @@ function notifDest(raw){
   const rosterVersion=raw.roster_version||raw.rosterVersion||metadata.roster_version||metadata.rosterVersion||null;
   let page=String(raw.destination||raw.page||(parsed&&parsed.page)||"").toLowerCase();
   let routeId=raw.routeId||(parsed&&parsed.id)||null;
-  // Legacy roster notifications used the pgts route; resolve them to Duty Rosters.
-  if(!rosterId&&(page==="pgts"||page==="rosters")&&routeId){rosterId=routeId;routeId=null;}
-  if(type==="roster_publish"||rosterId){page="rosters";routeId=null;}
+  // Legacy roster notifications used the pgts route; resolve them to PG / Faculty Rosters.
+  if(!rosterId&&["pgts","rosters","pgrosters","facultyrosters"].includes(page)&&routeId){rosterId=routeId;routeId=null;}
+  if(type==="roster_publish"||rosterId){
+    if(page!=="pgrosters"&&page!=="facultyrosters"){
+      page=rosterType==="faculty_weekly"?"facultyrosters":(rosterType==="pgt_monthly"?"pgrosters":"rosters");
+    }
+    routeId=null;
+  }
+  // Tapping a completed discharge notification opens the discharge summary page directly.
+  if(type==="discharge"&&(patientId||routeId)){
+    page="dsummary";
+    routeId=patientId||routeId;
+  }
   // BDFT push notifications are for viewing the published distribution.
   // Never route them to the generation/terminal workflow.
   if(type==="bdft"){
@@ -22878,7 +22973,7 @@ function notifRoleDest(dest){
   const ok=p=>{
     if(isIntern()) return ["home","snap","ivitals","ireports","ireport"].includes(p);
     if(isOfficeAdmin()) return p==="home";
-    if(isConsultant()) return ["home","patients","snap","record","handover","ect","tasks","setup","broadcast","myorders","pgts","rosters","more","dcert","activity","about","connection"].includes(p);
+    if(isConsultant()) return ["home","patients","snap","record","dsummary","handover","ect","tasks","setup","broadcast","myorders","pgts","rosters","pgrosters","facultyrosters","more","dcert","activity","about","connection"].includes(p);
     return !!(PAGE_TAB[p]||p==="home");
   };
   if(ok(page)) return dest;
@@ -22905,7 +23000,7 @@ function notifFlush(){
   if(!dest||!dest.page) return false;
   if(!notifReady()) return false;
   dest=notifRoleDest(dest);
-  const needsPatient=dest.page==="snap"&&dest.routeId;
+  const needsPatient=(dest.page==="snap"||dest.page==="dsummary")&&dest.routeId;
   if(needsPatient&&!patient(dest.routeId)){
     try{sessionStorage.removeItem(NOTIF_NAV_KEY)}catch(e){}
     toast("That record is no longer on the ward.","bad");
@@ -22913,14 +23008,23 @@ function notifFlush(){
     return true;
   }
   try{sessionStorage.removeItem(NOTIF_NAV_KEY)}catch(e){}
+  if(dest.page==="dsummary"&&dest.routeId){
+    const dp=patient(dest.routeId);
+    if(dp&&dp.status!=="discharged"&&cloudOn()&&sb&&sessionTok){cloudPull().then(()=>render({bg:1})).catch(()=>{});}
+  }
   if(dest.page==="bdft"){
     ui.bdftOpenId=null;
     ui.bdftEditMode=false;
     ui.bdftMode="readonly";
   }
-  if(dest.page==="rosters"&&dest.rosterId){
+  if(["rosters","pgrosters","facultyrosters"].includes(dest.page)&&dest.rosterId){
+    const rType=dest.page==="facultyrosters"?"faculty_weekly":(dest.page==="pgrosters"?"pgt_monthly":dest.rosterType);
+    const targetPage=wardRosterRouteForKind(rType,dest.rosterId);
     wardRosterSelectedId=String(dest.rosterId);
-    wardRosterViewMode=dest.rosterType==="faculty_weekly"?"all":"mine";
+    wardRosterViewMode=targetPage==="facultyrosters"?"all":"mine";
+    go(targetPage,null);
+    go(targetPage,String(dest.rosterId),true);
+    return true;
   }
   if(dest.missed) toast("That notification has no page for this sign-in.","info");
   if(dest.page==="setup") ui.setupTab="notify";
@@ -35787,7 +35891,7 @@ function render(opts){
     return;
   }
   el.classList.remove("oa-mode");OA.lastMarkup="";OA.preserveScrollTop=null;
-  const pages={home:homeView,patients:patientsView,snap:snapView,record:recordView,dsummary:dischargeSummaryView,dcert:dcertView,dedit:dedEditView,handover:handoverView,ect:ectView,tasks:tasksView,setup:setupView,activity:activityView,ward:wardView,census:censusView,observe:observeView,more:moreView,reports:reportsView,users:usersView,about:aboutView,connection:connectionView,broadcast:broadcastView,myorders:myOrdersView,pedit:peditView,bdft:bdftView,fixedbeds:fixedBedsAdminView,profile:profileView,pgts:pgtsView,rosters:wardRostersView};
+  const pages={home:homeView,patients:patientsView,snap:snapView,record:recordView,dsummary:dischargeSummaryView,dcert:dcertView,dedit:dedEditView,handover:handoverView,ect:ectView,tasks:tasksView,setup:setupView,activity:activityView,ward:wardView,census:censusView,observe:observeView,more:moreView,reports:reportsView,users:usersView,about:aboutView,connection:connectionView,broadcast:broadcastView,myorders:myOrdersView,pedit:peditView,bdft:bdftView,fixedbeds:fixedBedsAdminView,profile:profileView,pgts:pgtsView,rosters:wardRostersView,pgrosters:wardPgtRostersView,facultyrosters:wardFacultyRostersView};
   if(isIntern()){pages.home=internHomeView;pages.snap=internSnapView;Object.keys(pages).forEach(k=>{if(k!=="home"&&k!=="snap")delete pages[k]});pages.ivitals=internVitalsView;pages.ireports=internReportsView;pages.ireport=internReportPageView} // R1.3.139: interns see the patient page only · R1.3.142: + Vitals / Reports tabs
   if(isNurse()){pages.home=nurseRoundView;pages.patients=nursePatientsView;pages.snap=nurseSnapView;pages.nlog=nurseMedLogView;Object.keys(pages).forEach(k=>{if(!["home","patients","snap","nlog"].includes(k))delete pages[k]})}
   pages.vchart=vchartView; // R1.3.140: full-screen vitals chart (all roles)

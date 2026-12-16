@@ -1222,6 +1222,9 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
     profileView: () => 'PROFILE_VIEW',
     pgtsView: () => 'PGTS_VIEW',
     wardRostersView: () => 'ROSTERS_VIEW',
+    wardPgtRostersView: () => 'PG_ROSTERS_VIEW',
+    wardFacultyRostersView: () => 'FACULTY_ROSTERS_VIEW',
+    wardRosterSelectedId: null,
     censusView: () => `CENSUS_VIEW:${uiObj.ctab}:${uiObj.disListOnly}`,
     observeView: () => 'OBSERVE_VIEW',
     ectView: () => 'ECT_VIEW',
@@ -1278,9 +1281,25 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
   assert.equal(navCtx.wsRenderMoreContent('bdft'), 'BDFT_VIEW:readonly');
 
   uiObj.ctab = 'out';
+  uiObj.disListOnly = false;
+  assert.ok(navCtx.wsMoreItemHeader('census').includes('Discharge'), 'Active discharge uses Discharge header instead of Admit Patient');
+
+  uiObj.ctab = 'out';
   uiObj.disListOnly = true;
   assert.equal(navCtx.wsRenderMoreContent('census'), 'CENSUS_VIEW:out:true', 'Census render must not clobber Recent Discharges state');
   assert.ok(navCtx.wsMoreItemHeader('census').includes('Recent Discharges'));
+
+  // Split PG & Faculty rosters menu & content mapping
+  assert.ok(desktopMenu.includes("wsSelectMoreItem('pgrosters')"));
+  assert.ok(desktopMenu.includes("wsSelectMoreItem('facultyrosters')"));
+  assert.ok(!desktopMenu.includes("wsSelectMoreItem('rosters')"), 'Combined Duty Rosters menu row must be split into PG & Faculty Rosters');
+  const mobileMenu = navCtx.wsMoreMobileView();
+  assert.ok(mobileMenu.includes("go('pgrosters')") && mobileMenu.includes('PG rosters'));
+  assert.ok(mobileMenu.includes("go('facultyrosters')") && mobileMenu.includes('Faculty rosters'));
+  assert.equal(navCtx.wsRenderMoreContent('pgrosters'), 'PG_ROSTERS_VIEW');
+  assert.equal(navCtx.wsRenderMoreContent('facultyrosters'), 'FACULTY_ROSTERS_VIEW');
+  assert.ok(navCtx.wsMoreItemHeader('pgrosters').includes('PG Rosters'));
+  assert.ok(navCtx.wsMoreItemHeader('facultyrosters').includes('Faculty Rosters'));
 
   // Clicking Admit Patient explicitly resets to Admit view
   navCtx.wsSelectMoreItem('census');
@@ -1843,4 +1862,181 @@ test('Push auto-registration on new devices and launch permission check', async 
   assert.match(src, /ensurePushOnLaunch\("sw"\)/, 'service worker activation triggers push check');
   assert.match(src, /pushLaunchPromptOverlay\(\)/, 'shell renders launch notification permission modal');
   assert.match(src, /pushBlockedBannerHtml\(\)/, 'shell renders blocked notifications banner when denied');
+});
+
+test('Discharge cleanup, split PG/Faculty rosters, phone back navigation, and discharge notification summary routing', () => {
+  const escSnip = html.match(/const esc=s=>[^\n]+/)?.[0];
+  const pageTabSnip = html.match(/const PAGE_TAB=\{[^}]+\};/)?.[0];
+  const syncSliceMatch = html.match(/function tabRoot\(tab\)\{[\s\S]*?(?=function flags\(p\)\{)/);
+  const rosterViewerMatch = html.match(/let wardPublishedRosters=[\s\S]*?function wardSetRosterView\(mode\)\{[^\n]+\}/);
+  const rosterViewsMatch = html.match(/function wardPgtRostersView\(\)\{[\s\S]*?(?=function oaRosterDateLabel\()/);
+  const notifMatch = html.match(/const NOTIF_NAV_KEY="ws_notif_nav";[\s\S]*?(?=function notifCaptureLaunch\()/);
+  assert.ok(escSnip && pageTabSnip && syncSliceMatch && rosterViewerMatch && rosterViewsMatch && notifMatch, 'Router, roster viewer, and notification helpers must extract cleanly');
+
+  const pushed = [];
+  let histIdx = -1;
+  const mockHistory = {
+    state: null,
+    pushState(state, _title, url) {
+      pushed.splice(histIdx + 1);
+      pushed.push({ state, url });
+      histIdx = pushed.length - 1;
+      mockHistory.state = state;
+    },
+    back() {
+      if (histIdx > 0) {
+        histIdx -= 1;
+        const entry = pushed[histIdx];
+        mockHistory.state = entry.state;
+        ctx.applyNavState(entry.state);
+      }
+    }
+  };
+
+  let curRoute = { page: 'home', id: null };
+  let roleMode = 'resident';
+  const navCalls = [];
+  const ctx = {
+    wardPublishedRosters: [],
+    wardRostersFromCache: () => [
+      { id: 'pg-dec', roster_type: 'pgt_monthly', period_start: '2026-12-01', period_end: '2026-12-13', is_current: false, content: { columns: ['DATE', 'DAY', 'OPD'], rows: [] } },
+      { id: 'fac-dec', roster_type: 'faculty_weekly', period_start: '2026-12-14', period_end: '2026-12-20', is_current: true, content: { columns: ['Day', 'Date', 'Faculty / VP'], rows: [] } }
+    ],
+    wardLoadPublishedRosters: () => {},
+    wardRosterTable: (r) => `<div data-table="${r.id}">TABLE:${r.roster_type}</div>`,
+    wardRosterMyDuties: (r) => `<div data-mine="${r.id}">MINE:${r.id}</div>`,
+    oaRosterDateLabel: (v) => String(v || ''),
+    wardCloseRosterAnnotation: () => {},
+    history: mockHistory,
+    navigator: { onLine: true },
+    S: {
+      userId: 'res-1',
+      patients: [
+        { id: 'p-dis', name: 'Discharged Patient', status: 'discharged', dischargedAt: '2026-12-16T09:00:00Z' },
+        { id: 'p-adm', name: 'Active Patient', status: 'admitted', admittedAt: '2026-12-15T09:00:00Z' }
+      ]
+    },
+    sessionTok: 'tok-1',
+    sessionVerified: true,
+    ui: { fields: {}, bdftOpenId: null, bdftEditMode: false },
+    nav: { tab: 'home', stack: [] },
+    route: curRoute,
+    get route() { return curRoute; },
+    set route(v) { curRoute = v; },
+    isIntern: () => false,
+    isOfficeAdmin: () => false,
+    isConsultant: () => roleMode === 'consultant',
+    patient: (id) => ctx.S.patients.find((p) => p.id === id) || null,
+    toast: () => {},
+    cloudOn: () => false,
+    sb: null,
+    go: (page, id, keepTab) => {
+      navCalls.push({ page, id: id || null, keepTab: !!keepTab });
+      const tab = keepTab ? (ctx.nav.tab || 'home') : (ctx.PAGE_TAB[page] || 'home');
+      if (tab !== ctx.nav.tab) { ctx.nav.tab = tab; ctx.nav.stack = []; }
+      if (page === ctx.tabRoot(tab) && !id) ctx.nav.stack = [];
+      else {
+        const top = ctx.nav.stack[ctx.nav.stack.length - 1];
+        if (!(top && top.page === page && String(top.id || '') === String(id || ''))) {
+          ctx.nav.stack.push({ page, id: id || null });
+        }
+      }
+      ctx.syncRoute();
+      mockHistory.pushState({ tab: ctx.nav.tab, stack: ctx.nav.stack.map((x) => ({ page: x.page, id: x.id || null })) }, '', ctx.navHash());
+    },
+    back: () => {
+      if (ctx.nav.stack.length) {
+        ctx.nav.stack = ctx.nav.stack.slice(0, -1);
+        ctx.syncRoute();
+        mockHistory.pushState({ tab: ctx.nav.tab, stack: ctx.nav.stack.map((x) => ({ page: x.page, id: x.id || null })) }, '', ctx.navHash());
+      }
+    },
+    requestAnimationFrame: () => {},
+    document: { querySelector: () => null },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    render: () => {},
+    setTimeout,
+    clearTimeout,
+    URLSearchParams
+  };
+  ctx.sessionStorage = (() => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k)
+    };
+  })();
+
+  vm.createContext(ctx);
+  vm.runInContext(
+    escSnip + '\n' + pageTabSnip + '\n' + syncSliceMatch[0] + '\n' +
+    rosterViewerMatch[0] + '\nfunction wardRosterMonthLabel(r){return "December 2026"}function wardRosterKindLabel(r){return r.roster_type==="faculty_weekly"?"Faculty Duty Roster":"PGT Duty Roster"}function wardRosterBadge(){return ""}\n' +
+    rosterViewsMatch[0] + '\n' + notifMatch[0] +
+    '\nObject.assign(this, { PAGE_TAB, tabRoot, syncRoute, navHash, applyNavState, wardRosterRouteForKind, wardRosterSyncFromRoute, wardOpenRoster, wardCloseRoster, wardPgtRostersView, wardFacultyRostersView, wardRostersView, notifDest, notifRoleDest, notifQueue, notifFlush });',
+    ctx
+  );
+
+  // 1. PG Rosters and Faculty Rosters render completely separate pages
+  ctx.go('more');
+  ctx.go('pgrosters');
+  const pgListHtml = ctx.wardPgtRostersView();
+  assert.ok(pgListHtml.includes('PG rosters') && pgListHtml.includes('pg-dec'));
+  assert.ok(!pgListHtml.includes('fac-dec'), 'PG rosters page must exclude faculty rosters');
+
+  ctx.go('facultyrosters');
+  const facListHtml = ctx.wardFacultyRostersView();
+  assert.ok(facListHtml.includes('Faculty rosters') && facListHtml.includes('fac-dec'));
+  assert.ok(!facListHtml.includes('pg-dec'), 'Faculty rosters page must exclude PG rosters');
+
+  // 2. Opening a roster pushes a route onto history so phone hardware back returns to PG rosters grid, NOT More
+  ctx.nav = { tab: 'more', stack: [] };
+  pushed.length = 0; histIdx = -1;
+  ctx.go('more');
+  ctx.go('pgrosters');
+  ctx.wardOpenRoster('pg-dec', 'pgrosters');
+  assert.equal(ctx.route.page, 'pgrosters');
+  assert.equal(ctx.route.id, 'pg-dec');
+  assert.ok(ctx.wardPgtRostersView().includes('← PG rosters'));
+
+  // Simulate phone hardware/gesture Back (popstate -> back in mockHistory)
+  mockHistory.back();
+  assert.equal(ctx.route.page, 'pgrosters', 'Phone back from open PG roster must land on PG rosters grid, not More');
+  assert.equal(ctx.route.id, null);
+  const afterPhoneBackHtml = ctx.wardPgtRostersView();
+  assert.ok(afterPhoneBackHtml.includes('pg-dec') && !afterPhoneBackHtml.includes('← PG rosters'));
+
+  // Second phone back returns cleanly to More
+  mockHistory.back();
+  assert.equal(ctx.route.page, 'more');
+
+  // On-screen back (wardCloseRoster) also leaves clean history stack
+  ctx.go('pgrosters');
+  ctx.wardOpenRoster('pg-dec', 'pgrosters');
+  ctx.wardCloseRoster();
+  assert.equal(ctx.route.page, 'pgrosters');
+  assert.equal(ctx.route.id, null);
+  mockHistory.back();
+  assert.equal(ctx.route.page, 'more', 'After on-screen close, phone back goes directly to More');
+
+  // 3. Tapping a discharge notification opens dsummary for both residents and consultants
+  const disPushDest = ctx.notifDest({ type: 'discharge', patient_id: 'p-dis', url: './#/snap/p-dis' });
+  assert.equal(disPushDest.page, 'dsummary');
+  assert.equal(disPushDest.routeId, 'p-dis');
+  roleMode = 'consultant';
+  assert.equal(ctx.notifRoleDest(disPushDest).page, 'dsummary', 'Consultants must also land on dsummary');
+  navCalls.length = 0;
+  ctx.notifQueue({ event_type: 'discharge', patient_id: 'p-dis', url: './#/snap/p-dis' });
+  assert.equal(ctx.route.page, 'dsummary');
+  assert.equal(ctx.route.id, 'p-dis');
+
+  // Cold roster notification pushes list before detail so phone back lands on PG rosters list
+  navCalls.length = 0;
+  ctx.notifQueue({ type: 'roster_publish', roster_id: 'pg-dec', roster_type: 'pgt_monthly', url: './#/rosters' });
+  assert.deepEqual(navCalls.map((c) => `${c.page}:${c.id || ''}`), ['pgrosters:', 'pgrosters:pg-dec']);
+
+  // 4. Discharge page source removes redundant Patient picker during form & hides Admit patient top context
+  assert.match(html, /\$\{\(form\|\|ui\.disDone\)\?"":`<div class="card">[\s\S]*?Select admitted patient/, 'Patient picker card must be hidden during active discharge wizard & post-discharge state');
+  assert.match(html, /const hideCompactContext=\["rosters","pgrosters","facultyrosters"\]\.includes\(route\.page\)\|\|\(route\.page==="census"&&ui\.ctab==="out"\)/, 'Discharge compact header omits Admit patient text');
 });

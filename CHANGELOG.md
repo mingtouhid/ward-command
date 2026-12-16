@@ -1,3 +1,13 @@
+## 2026-12-16 — Discharge Cleanup, Split PG & Faculty Rosters, Seamless Back Navigation & Discharge Notification Routing (R2.0.42)
+
+### Fixed & Changed
+- **Discharge Page Cleanup (`censusView`, `disWizBack`, `shell`, `wsMoreItemHeader`):** Removed the redundant **Admit patient** compact header title (`labels.census` context awareness + `roster-top` header class when `ui.ctab === "out"`) and hid the duplicate `Patient` picker card (`disel`) / `Continue` button whenever the discharge wizard (`ui.disForm`) or completion banner (`ui.disDone`) is active; Step 1 `Cancel` (`disWizBack`) returns smoothly to the patient page when opened from a snapshot.
+- **Separate PG Rosters & Faculty Rosters Pages (`wardPgtRostersView`, `wardFacultyRostersView`, `wardRostersView`, `wsMoreMenuHtml`, `wsMoreMobileView`):** Split the combined Duty Rosters page into two dedicated routes—**PG Rosters** (`pgrosters`, `pgt_monthly` schedules only) and **Faculty Rosters** (`facultyrosters`, `faculty_weekly` schedules only)—across Mobile More, Persistent Wide/Tablet Sidebar, and legacy `#/rosters` links.
+- **Seamless Phone Hardware & On-Screen Back Navigation (`wardOpenRoster`, `wardCloseRoster`, `wardRosterSyncFromRoute`, `syncRoute`, `notifFlush`):** Opening any roster now pushes `{ page, id }` onto `nav.stack` and browser history (`go(targetPage, id, true)`), while `syncRoute()` binds `wardRosterSelectedId` to `route.id` and `wardCloseRoster()` aligns with `history.back()`. Pressing phone hardware/gesture Back (or on-screen `← PG rosters` / `← Faculty rosters`) returns to the rosters grid instead of jumping back to More.
+- **Discharge Notification -> Discharge Summary (`notifDest`, `notifRoleDest`, `notifFlush`):** Tapping a discharge push notification or inbox notification (`event_type === "discharge"`) now routes directly to the patient's **Discharge Summary** (`dsummary`) across clinical roles including Consultants.
+- **Tests:** Updated navigation checks and added end-to-end tests in `tests/nurse-rules.test.mjs` covering discharge header/picker removal, separate PG & Faculty roster views, phone `popstate` back navigation from open rosters, and discharge/roster notification routing.
+- Client version: `R2.0.42`; service-worker cache: `ward-sync-pwa-r2.0.0-92`.
+
 ## 2026-12-16 — Default Minimal Visual Theme (R2.0.41)
 
 ### Changed
