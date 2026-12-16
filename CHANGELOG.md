@@ -1,3 +1,9 @@
+## 2026-12-16 — Center Login Screen on Wide Viewports (R2.0.43)
+
+### Fixed
+- **Login Screen Wide-Screen Alignment (`render`, `#app.app:has(> .login)` / `.ws-login-screen`):** Reset the legacy `220px` landscape sidebar left margin on `#app.app` whenever displaying the sign-in or session-loader screen so the login card centers symmetrically across wide desktop and tablet screens, and cleared lingering `.oa-mode` state on sign-out.
+- Client version: `R2.0.43`; service-worker cache: `ward-sync-pwa-r2.0.0-93`.
+
 ## 2026-12-16 — Discharge Cleanup, Split PG & Faculty Rosters, Seamless Back Navigation & Discharge Notification Routing (R2.0.42)
 
 ### Fixed & Changed

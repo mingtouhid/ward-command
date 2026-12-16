@@ -2039,4 +2039,8 @@ test('Discharge cleanup, split PG/Faculty rosters, phone back navigation, and di
   // 4. Discharge page source removes redundant Patient picker during form & hides Admit patient top context
   assert.match(html, /\$\{\(form\|\|ui\.disDone\)\?"":`<div class="card">[\s\S]*?Select admitted patient/, 'Patient picker card must be hidden during active discharge wizard & post-discharge state');
   assert.match(html, /const hideCompactContext=\["rosters","pgrosters","facultyrosters"\]\.includes\(route\.page\)\|\|\(route\.page==="census"&&ui\.ctab==="out"\)/, 'Discharge compact header omits Admit patient text');
+
+  // 5. Login screen resets wide-screen 220px sidebar offset so sign-in card centers across the viewport
+  assert.match(html, /#app\.app:has\(> \.login\),[\s\S]*?#app\.app\.ws-login-screen\{[^}]*width:100%!important;margin:0!important/, 'Login screen resets .app left rail margin on wide screens');
+  assert.match(html, /el\.classList\.add\("ws-login-screen"\)/, 'render marks #app with ws-login-screen while signed out');
 });

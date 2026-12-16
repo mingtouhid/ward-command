@@ -8309,7 +8309,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.42";
+const APP_VERSION="R2.0.43";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -35862,9 +35862,9 @@ function render(opts){
   if(moreMenuY!=null) ui._moreMenuScrollTop=moreMenuY;
   const chipXs=Array.from(document.querySelectorAll(".ptag-row")).map(r=>r.scrollLeft);
   const el=document.getElementById("app");
-  if(!S.userId||!sessionTok){wsRestoreSessionLoaderTheme();try{document.documentElement.classList.remove("sheet-open")}catch(e){}el.innerHTML=loginView();restoreTyping(opts.fromInput?keep:null);return}
-  if(S.userId&&sessionTok&&!sessionVerified&&navigator.onLine){const sessionThemeMeta=document.querySelector('meta[name="theme-color"]');if(sessionThemeMeta){if(!document.documentElement.hasAttribute("data-ws-loader-theme-color"))document.documentElement.setAttribute("data-ws-loader-theme-color",sessionThemeMeta.getAttribute("content")||"#001c65");sessionThemeMeta.setAttribute("content","#001c65");}document.documentElement.classList.add("ws-session-loading");el.innerHTML=`<div class="login ws-session-loader"><div class="session-check-card" role="status" aria-live="polite"><img class="session-loader-art" src="./ward-sync-session-loader.svg" width="240" height="240" alt="Animated Ward Sync heart ECG loading emblem"/><h1>Ward Sync</h1><p>Establishing secure connection</p></div></div>`;return}
-  wsRestoreSessionLoaderTheme();if(isOfficeAdmin()){
+  if(!S.userId||!sessionTok){wsRestoreSessionLoaderTheme();el.classList.remove("oa-mode");el.classList.add("ws-login-screen");try{document.documentElement.classList.remove("sheet-open")}catch(e){}el.innerHTML=loginView();restoreTyping(opts.fromInput?keep:null);return}
+  if(S.userId&&sessionTok&&!sessionVerified&&navigator.onLine){el.classList.remove("oa-mode");el.classList.add("ws-login-screen");const sessionThemeMeta=document.querySelector('meta[name="theme-color"]');if(sessionThemeMeta){if(!document.documentElement.hasAttribute("data-ws-loader-theme-color"))document.documentElement.setAttribute("data-ws-loader-theme-color",sessionThemeMeta.getAttribute("content")||"#001c65");sessionThemeMeta.setAttribute("content","#001c65");}document.documentElement.classList.add("ws-session-loading");el.innerHTML=`<div class="login ws-session-loader"><div class="session-check-card" role="status" aria-live="polite"><img class="session-loader-art" src="./ward-sync-session-loader.svg" width="240" height="240" alt="Animated Ward Sync heart ECG loading emblem"/><h1>Ward Sync</h1><p>Establishing secure connection</p></div></div>`;return}
+  el.classList.remove("ws-login-screen");wsRestoreSessionLoaderTheme();if(isOfficeAdmin()){
     el.classList.add("oa-mode");
     const currentMain=el.querySelector(".oa-main");
     const nextMarkup=officeAdminView();
@@ -36650,7 +36650,10 @@ body:has(#app.oa-mode) {
 #app.app.oa-mode .oa-loading-state b{font-size:13px!important}
 #app.app.oa-mode .oa-loading-state small{font-size:11px!important;color:#8b8494!important}
 @keyframes oaSpin{to{transform:rotate(360deg)}}
-/* The secure-session screen must be centered independently of the underlying app shell. */
+/* The login and secure-session screens must center cleanly across full viewport width without left sidebar offset. */
+#app.app:has(> .login),
+#app.app.ws-login-screen{position:relative!important;max-width:none!important;width:100%!important;margin:0!important;padding:0!important;min-height:100dvh;box-sizing:border-box!important}
+#app.app > .login{width:100%!important;min-height:100dvh;margin:0!important;padding:28px 20px;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important}
 #app .login:has(.session-check-card){position:fixed!important;inset:0!important;z-index:99999!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-width:none!important;margin:0!important;padding:24px!important;box-sizing:border-box!important;overflow:hidden!important;transform:none!important}
 #app .login:has(.session-check-card) .session-check-card{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;float:none!important;margin:0 auto!important;align-self:center!important;justify-self:center!important;flex:0 1 380px!important}
 @media(min-width:1600px){#app.app.oa-mode .oa-main{padding-left:42px!important;padding-right:42px!important}#app.app.oa-mode .oa-workspace{grid-template-columns:250px minmax(0,1fr)!important}#app.app.oa-mode .oa-sidebar{width:250px!important}}
