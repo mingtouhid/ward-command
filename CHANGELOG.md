@@ -1,3 +1,13 @@
+## 2026-12-16 — Radiological Investigations Category & Free-Text Findings (R2.0.36)
+
+### Added
+- **Radiological Investigations Category (`LAB_RAD_MODALITIES`, `labPanelChipsHtml`, `labToggleRad`, `labRadRowHtml`, `labGroupsHtml`):** Added a dedicated **Radiological investigations** category to the investigation report entry sheet (used by Interns via Patient view / Reports tab and by Residents/Admins) featuring quick-pick modalities (**USG**, **X-Ray**, **CT**, **MRI**, **Doppler**) plus **`+ Other radiology`** / **`+ Add another radiology study`** for custom or multiple scans.
+- **Unconstrained Free-Text Findings Input (`labEval`, `labBuild`, `labToRow`, `labResultFromRow`):** Radiology rows provide an optional study/region label and a multi-line free-text findings `<textarea>` (`maxlength="1800"`) with zero unit fields, zero reference range constraints, and no abnormal/critical numeric flag restrictions.
+- **Snapshot, Timeline, Record & Certificate PDF Integration (`labsCardHtml`, `labTableHtml`, `labRecordItems`, `exportPatientRecord`, `buildRecordPdf`, `certP2Labs`, `buildCertPdf`):** Added full-width wrapped findings display across All Reports, Clinical History, Patient Snapshot's `Latest Investigations`, Clinical History PDF exports, and Discharge Certificate Page 2 (`Radiology / Imaging`).
+- **Database Migration (`migrations/r2_0_30_radiology_investigations.sql`):** Extended `public.lab_reports.department` CHECK constraint to permit `'radiology'`, raised `public.lab_results.value_text` CHECK constraint from 200 to 2000 characters, updated `ward_save_lab_report` (preserving 2 KB payload cap, OCR audit, and `ward_intern_save_lab_report` delegation), and added rollback + transaction-wrapped SQL verification scripts.
+- **Tests:** Added unit & PDF tests in `tests/nurse-rules.test.mjs` covering radiology modalities, unique Postgres-safe `rad_*` codes, unconstrained free-text evaluation, length bounds, and multi-line PDF rendering.
+- Client version: `R2.0.36`; service-worker cache: `ward-sync-pwa-r2.0.0-85`.
+
 ## 2026-12-15 — Five-Step Guided Discharge Workflow (R2.0.35)
 
 ### Changed

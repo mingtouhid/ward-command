@@ -159,6 +159,8 @@ A 45 s timer reconnects realtime. A 15 s timer retries due outbox ops. `wardFetc
 | `r18_bdft.sql` | `residents.bdft_batch`, `bdft_short`, `bdft_order`; `bdft_bed_owners`, `bdft_distributions`, `bdft_rows`. Header says prepared, not applied to production |
 | `r18_1_bdft_resident_self_edit.sql` | Replaces `ward_bdft_save_setup` and adds `ward_bdft_save_distribution` |
 | `r2_0_28_fixed_bed_distribution_setup.sql` | Adds `private.bdft_replace_fixed_bed_owners`, `office_admin_read_fixed_beds`, `office_admin_save_fixed_beds`, and `ward_admin_save_fixed_beds` for shared `bdft_bed_owners` setup |
+| `r2_0_29_office_admin_discharge_certificates.sql` | Adds `private.office_admin_discharge_certificates`, patient sync guard trigger, `ward_office_cert_*`, and `office_admin_*_discharge_certificate*` RPCs |
+| `r2_0_30_radiology_investigations.sql` | Adds `'radiology'` to `lab_reports.department`, expands `lab_results.value_text` to `<= 2000` chars, and updates `ward_save_lab_report` for free-text radiological findings |
 
 RLS on the new clinical and BDFT tables in these files is enabled and forced, with no policies, and `anon` / `authenticated` have table privileges revoked. Access is `SECURITY DEFINER` RPCs. Grants to `anon` and `authenticated` are `EXECUTE` on the session-token RPCs the browser calls. Helpers such as `bdft_compute`, `bdft_actor`, `ward_bdft_service_claim`, and `ward_archive_state` are revoked from `anon` and `authenticated`.
 
@@ -334,6 +336,11 @@ Assigned beds and Make BDFT sit inside the Bed Distribution card. Opinion stays 
 - Do not put Vault secret values, service-role keys, VAPID private keys, or FCM credentials in the repo, in logs, or in cron command text. The BDFT cron command is documented as reading the secret inside Postgres and sending it only as a header.
 - The page embeds a VAPID public key and a default publishable key. Those are client identifiers. They are still credentials and stay out of docs and screenshots.
 - `seed()` contains a demo ward. It is local fallback data, not a production roster.
+
+## Radiological Investigations (R2.0.36)
+
+- **Category & free-text entry (`LAB_RAD_MODALITIES`, `labPanelChipsHtml`, `labToggleRad`, `labRadRowHtml`):** Adds a Radiological investigations section inside the investigation report entry sheet (used by Interns via Patient view / Reports tab and by Residents/Admins) supporting **USG**, **X-Ray**, **CT**, **MRI**, **Doppler**, and custom/additional studies (`+ Other radiology` / `+ Add another radiology study`). Each study accepts an optional region/study label and multi-line free-text findings (`<= 1800` chars) with no unit or reference constraints (`labEval`, `labBuild`).
+- **Persistence & downstream rendering (`labToRow`, `labFromRow`, `labTableHtml`, `labsCardHtml`, `labRecordItems`, `exportPatientRecord`, `buildRecordPdf`, `certP2Labs`, `buildCertPdf`):** Persists pure radiology reports with `department = 'radiology'` via `ward_intern_save_lab_report` / `ward_save_lab_report` (`migrations/r2_0_30_radiology_investigations.sql`, `lab_results.value_text <= 2000`, `value_printed = null` for non-numeric entries) and renders full-width wrapped prose findings across patient snapshot cards, All Reports, Clinical History, Clinical History PDF exports, and Discharge Certificate Page 2 (`Radiology / Imaging`).
 
 ## Guided 5-Step Discharge Workflow (R2.0.35)
 

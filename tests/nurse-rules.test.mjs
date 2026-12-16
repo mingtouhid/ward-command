@@ -47,13 +47,16 @@ const helperSnips = [
   html.match(/function recAdmissionSheetHtml\(it\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/const PDF_HELV_W=[\s\S]*?function buildRecordPdf\(meta,items\)\{[\s\S]*?\n\}/)?.[0],
   html.match(/\/\* OA_CERT_RULES_START \*\/([\s\S]*?)\/\* OA_CERT_RULES_END \*\//)?.[1],
-  html.match(/\/\* DIS_WIZ_RULES_START \*\/([\s\S]*?)\/\* DIS_WIZ_RULES_END \*\//)?.[1]
+  html.match(/\/\* DIS_WIZ_RULES_START \*\/([\s\S]*?)\/\* DIS_WIZ_RULES_END \*\//)?.[1],
+  html.match(/\/\* LAB_RAD_RULES_START \*\/([\s\S]*?)\/\* LAB_RAD_RULES_END \*\//)?.[1],
+  `function labDef(){return null}`,
+  html.match(/function labEval\(code,raw,sex,row\)\{[\s\S]*?\n\}/)?.[0]
 ];
 assert.ok(helperSnips.every(Boolean), 'All role and custom-frequency helpers must be extractable from index.html');
 
-const ctx = { Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Uint8Array, Error, btoa, atob };
+const ctx = { Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Uint8Array, Error, TextEncoder, btoa, atob };
 vm.createContext(ctx);
-vm.runInContext(m[1] + '\n' + helperSnips.join('\n'), ctx);
+vm.runInContext(m[1] + '\n' + helperSnips.join('\n') + '\nObject.assign(this, { LAB_RAD_MAX_LEN, LAB_RAD_MODALITIES });', ctx);
 
 const {
   nurseIstDay,
@@ -101,7 +104,16 @@ const {
   disDraftBuildKeep,
   disDraftMergeChoice,
   disWizCollectErrors,
-  disBuildPreviewPatient
+  disBuildPreviewPatient,
+  LAB_RAD_MAX_LEN,
+  LAB_RAD_MODALITIES,
+  labRadModality,
+  labIsRadCode,
+  labIsRadRow,
+  labRadBuildCode,
+  labRadDisplayName,
+  labRadSplitName,
+  labEval
 } = ctx;
 
 test('IST date and default slot boundaries', () => {
@@ -825,4 +837,101 @@ test('5-step discharge wizard validates per-step rules, conditional modes, draft
   assert.equal(mergeRemoteWins.source, 'remote');
   assert.equal(mergeRemoteWins.needsCloudPush, false);
   assert.equal(mergeRemoteWins.chosen.disStep, 5);
+});
+
+test('Radiological investigations category supports USG, X-Ray, CT, MRI, free-text findings without unit/ref constraints, and wraps cleanly in PDF', () => {
+  // Core modalities present
+  assert.deepEqual(
+    Array.from(LAB_RAD_MODALITIES, m => m.code),
+    ['rad_usg', 'rad_xray', 'rad_ct', 'rad_mri', 'rad_doppler']
+  );
+  assert.equal(labIsRadCode('rad_usg'), true);
+  assert.equal(labIsRadCode('rad_mri'), true);
+  assert.equal(labIsRadCode('hb'), false);
+
+  // Study titles & unique Postgres-safe test_code generation
+  const used = new Set();
+  const c1 = labRadBuildCode('rad_usg', 'Whole abdomen', false, used);
+  used.add(c1);
+  assert.equal(c1, 'rad_usg');
+  assert.equal(labRadDisplayName({ code: 'rad_usg', custom: false, study: 'Whole abdomen' }), 'USG — Whole abdomen');
+
+  // Second USG or custom imaging study gets a disambiguated rad_* test_code
+  const c2 = labRadBuildCode('rad_usg', 'Pelvis', false, used);
+  used.add(c2);
+  assert.equal(c2, 'rad_usg_pelvis');
+  assert.match(c2, /^[a-z0-9_]{1,40}$/);
+
+  const c3 = labRadBuildCode('rad_other', 'HRCT Thorax', true, used);
+  used.add(c3);
+  assert.equal(c3, 'rad_hrct_thorax');
+
+  // Splitting printed names round-trips preset & custom studies cleanly
+  const sp1 = labRadSplitName('rad_ct', 'CT — NCCT Brain');
+  assert.equal(sp1.custom, false);
+  assert.equal(sp1.modCode, 'rad_ct');
+  assert.equal(sp1.study, 'NCCT Brain');
+  const sp2 = labRadSplitName('rad_hrct_thorax', 'HRCT Thorax');
+  assert.equal(sp2.custom, true);
+  assert.equal(sp2.name, 'HRCT Thorax');
+
+  // Radiology evaluation accepts multi-line prose findings with ZERO unit or reference constraints
+  const longProse = 'Mild diffuse hepatic steatosis (Grade I). Portal vein 10 mm.\nNo focal lesion, biliary dilatation, or free fluid. Normal bilateral kidneys & spleen.';
+  const rUsg = labEval('rad_usg', longProse, 'M', { rad: true, panel: 'Radiology', code: 'rad_usg' });
+  assert.equal(rUsg.ok, true);
+  assert.equal(rUsg.rad, true);
+  assert.equal(rUsg.num, null);
+  assert.equal(rUsg.text, longProse);
+  assert.equal(rUsg.flag, null);
+  assert.equal(rUsg.state, 'green');
+  assert.equal(rUsg.crit, null);
+
+  // >1800 chars is blocked gracefully before hitting server 2048-byte limit
+  const tooLong = 'A'.repeat(LAB_RAD_MAX_LEN + 5);
+  const rOver = labEval('rad_mri', tooLong, 'F', { rad: true, panel: 'Radiology', code: 'rad_mri' });
+  assert.equal(rOver.ok, false);
+  assert.equal(rOver.state, 'red');
+
+  // Non-radiology custom row still requires unit / numeric formatting
+  const rNonRad = labEval('x_ferritin', 'Not clear text', 'M', { custom: true, name: 'Ferritin', unit: '' });
+  assert.equal(rNonRad.ok, false);
+
+  // Record PDF renders wrapped multi-line radiology findings without fixed-column truncation
+  const pdf = buildRecordPdf(
+    {
+      name: 'Rad Patient',
+      ageSex: '40F',
+      bedLabel: 'Bed F-01',
+      version: 'R2.0.36',
+      dept: 'Department of Psychiatry - AMCH',
+      entryCount: 1,
+      gen: '16 Dec 2026, 09:00',
+      genShort: '16 Dec 2026, 09:00'
+    },
+    [
+      {
+        kind: 'lab',
+        kindLabel: 'Labs',
+        date: '16 Dec 2026',
+        time: '',
+        actor: 'Intern A',
+        title: 'Radiology (MRI — MRI Brain, CT — NCCT Head)',
+        radRows: [
+          {
+            n: 'MRI — MRI Brain',
+            v: 'No acute infarct, intracranial haemorrhage, or space-occupying lesion.\nMild age-related cerebral cortical atrophy; ventricles and basal cisterns normal.'
+          },
+          {
+            n: 'X-Ray — Chest PA',
+            v: 'Clear bilateral lung fields, costophrenic angles sharp, normal cardiothoracic ratio.'
+          }
+        ]
+      }
+    ]
+  );
+  const pdfStr = Buffer.from(pdf).toString('latin1');
+  assert.equal(pdfStr.slice(0, 5), '%PDF-');
+  assert.ok(pdfStr.includes('MRI Brain'));
+  assert.ok(pdfStr.includes('intracranial haemorrhage'));
+  assert.ok(pdfStr.includes('costophrenic angles sharp'));
 });

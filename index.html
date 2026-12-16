@@ -2403,6 +2403,32 @@ html.kb-open .mse-dots{display:none}
 .lab-ci{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
 .lab-cust2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
 .lab-ci.sm{font-size:16px;padding:5px 6px;min-width:0}
+.lab-pwrap{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.lab-pwrap .lab-panels{margin:0}
+.lab-psec{display:flex;flex-direction:column;gap:5px}
+.lab-pcat{margin:0;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.lab-pcat span{font-weight:500;text-transform:none;letter-spacing:0}
+.chip.lab-pc.rad:not(.on){border-color:color-mix(in srgb,var(--teal) 38%,var(--line))}
+.lab-rad-row{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}
+.lab-gh+.lab-rad-row{border-top:0}
+.lab-rad-head{display:flex;align-items:center;gap:6px;min-width:0}
+.lab-rad-mod{flex:0 0 auto;font-size:12px;font-weight:800;letter-spacing:.03em;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--teal) 14%,var(--panel));color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 35%,var(--line))}
+.lab-rad-head .lab-ci{flex:1 1 auto;min-width:0;min-height:36px}
+.lab-rad-head .lab-rx{flex:0 0 auto}
+.lab-rad-ta{width:100%;box-sizing:border-box;font:inherit;font-size:16px;font-weight:400;line-height:1.4;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);text-align:left;min-height:80px;resize:vertical}
+.lab-rad-row.st-red{background:color-mix(in srgb,var(--danger) 6%,transparent);border-radius:8px;padding:8px}
+.lab-rad-row.st-red .lab-rad-ta{border-style:dashed;border-color:var(--danger)}
+.lab-rad-count{font-size:11px;color:var(--muted);margin-left:auto}
+.lab-rad-tr td.lab-rad-td{padding:6px 4px}
+.lab-rad-res-h{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.lab-rad-res-h b{font-size:13.5px;font-weight:700;color:var(--ink)}
+.lab-rad-res-v{font-size:13px;line-height:1.42;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.lab-rad-snap{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:5px}
+.lab-rad-srow{display:flex;flex-direction:column;gap:1px;font-size:12.5px;line-height:1.35}
+.lab-rad-stop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.lab-rad-stop b{font-weight:700;color:var(--ink)}
+.lab-rad-stop small{font-size:11px;color:var(--muted);white-space:nowrap}
+.lab-rad-sval{color:var(--muted);overflow-wrap:anywhere}
 .lab-crit{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--danger-bg);border:1.5px solid var(--danger);color:var(--ink)}
 .lab-crit p{margin:0 0 4px}
 .lab-crit-h{color:var(--danger);font-size:14px;line-height:1.4}
@@ -8233,7 +8259,7 @@ function bdftIstTomorrow(v){
 }
 /* BDFT_RULES_END */
 
-const APP_VERSION="R2.0.35";
+const APP_VERSION="R2.0.36";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -22342,6 +22368,61 @@ const LAB_T={
 };
 const LAB_DIP_O=["Negative","Trace","+","++","+++","++++"];
 const LAB_ABS_O=["Absent","Present"];
+/* LAB_RAD_RULES_START */
+const LAB_RAD_MAX_LEN=1800;
+const LAB_RAD_MODALITIES=[
+  {code:"rad_usg",lb:"USG",ph:"Part / study (optional, e.g. Whole abdomen, Neck)",fph:"USG findings & impression (free text — no unit or reference limit)"},
+  {code:"rad_xray",lb:"X-Ray",ph:"View / region (optional, e.g. Chest PA, LS spine)",fph:"X-Ray findings & impression (free text — no unit or reference limit)"},
+  {code:"rad_ct",lb:"CT",ph:"Study / region (optional, e.g. NCCT Brain, CECT Abdomen)",fph:"CT findings & impression (free text — no unit or reference limit)"},
+  {code:"rad_mri",lb:"MRI",ph:"Study / region (optional, e.g. MRI Brain, MRI Spine)",fph:"MRI findings & impression (free text — no unit or reference limit)"},
+  {code:"rad_doppler",lb:"Doppler",ph:"Vessel / region (optional, e.g. Carotid, Venous)",fph:"Doppler findings & impression (free text — no unit or reference limit)"}
+];
+function labRadModality(code){return LAB_RAD_MODALITIES.find(x=>x.code===code)||null}
+function labIsRadCode(code){return /^rad_/i.test(String(code||"").trim())}
+function labIsRadRow(r){return !!(r&&(r.rad||r.panel==="Radiology"||labIsRadCode(r.code)))}
+function labRadUTF8Len(s){try{if(typeof TextEncoder!=="undefined")return new TextEncoder().encode(String(s||"")).length}catch(e){}return String(s||"").length*3}
+function labRadBuildCode(baseCode,studyName,isCustom,usedCodes){
+  const mod=isCustom?null:labRadModality(baseCode);
+  const slug=String(studyName||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+  let code;
+  if(mod){
+    code=(slug&&usedCodes&&usedCodes.has(mod.code))?((mod.code+"_"+slug).slice(0,40).replace(/_+$/,"")):mod.code;
+  }else{
+    const base=slug?("rad_"+slug):"rad_other";
+    code=base.slice(0,40).replace(/_+$/,"")||"rad_other";
+  }
+  if(usedCodes&&usedCodes.has(code)){
+    let n=2;
+    while(n<99){
+      const cand=(code.slice(0,36)+"_"+n).replace(/_+$/,"");
+      if(!usedCodes.has(cand))return cand;
+      n++;
+    }
+  }
+  return code;
+}
+function labRadDisplayName(r){
+  if(!r)return "Radiology";
+  const mod=!r.custom?labRadModality(r.code):null;
+  if(mod){
+    const study=String(r.study||r.name||"").trim();
+    if(study&&study.toLowerCase()!==mod.lb.toLowerCase())return (mod.lb+" — "+study).slice(0,120);
+    return mod.lb;
+  }
+  return String(r.name||r.study||"Radiological study").trim().slice(0,120)||"Radiological study";
+}
+function labRadSplitName(code,printedName){
+  const mod=labRadModality(code);
+  const full=String(printedName||"").trim();
+  if(mod){
+    const escRe=mod.lb.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    const m=new RegExp("^"+escRe+"\\s*(?:[-–—:]\\s*)?(.*)$","i").exec(full);
+    const tail=m&&m[1]?m[1].trim():(full.toLowerCase()===mod.lb.toLowerCase()?"":full);
+    return {custom:false,modCode:mod.code,name:mod.lb,study:tail};
+  }
+  return {custom:true,modCode:"rad_other",name:full,study:""};
+}
+/* LAB_RAD_RULES_END */
 const LAB_PANELS=[
   {k:"CBC",dept:"pathology",c:["hb","wbc","neut","lymph","mono","eos","baso","rbc","hct","mcv","mch","mchc","rdw","plt"]},
   {k:"LFT",dept:"biochemistry",c:["tbil","dbil","ubil","tp","alb","glob","ag","ast","alt","alp"]},
@@ -22362,7 +22443,7 @@ const LAB_KEY=["hb","wbc","plt","na","k","ca","mg","urea","creat","rbs","alt","a
 const LAB_CRIT_TXT={k:"K <2.5 or ≥6.0",na:"Na <120 or ≥160",hb:"Hb <7",rbs:"glucose <50 or >400",plt:"platelets <20 (urgent <10) ×10³/µL",li:"lithium ≥1.5",vpa:"valproate >150",ca:"calcium ≤6.5 or ≥13.0 mg/dL",mg:"magnesium ≤1.0 or ≥4.5 mg/dL"};
 const LAB_POS=["hiv","hbsag","anti_hcv","typhoid","scrub","lepto","malaria","dengue"]; // R1.3.141: shown on the snapshot card only when the latest result is Positive
 function labDef(code){return LAB_T[code]||null}
-function labPanelOf(code){const p=LAB_PANELS.find(x=>x.c.includes(code)||(x.opt&&x.opt.includes(code)));return p?p.k:"Other"}
+function labPanelOf(code){if(labIsRadCode(code))return "Radiology";const p=LAB_PANELS.find(x=>x.c.includes(code)||(x.opt&&x.opt.includes(code)));return p?p.k:"Other"}
 /* server mirror: ward_lab_critical(code, canonical value) */
 function labCrit(code,v){
   if(v==null||!isFinite(v))return null;
@@ -22399,6 +22480,10 @@ function labParseCount(s){const m=String(s||"").trim().match(/^(\d+(?:\.\d+)?)\s
 function labEval(code,raw,sex,row){
   const s=String(raw==null?"":raw).trim();const t=labDef(code);
   if(!s)return {empty:true,state:"",flag:null};
+  if((t&&t.rad)||(row&&labIsRadRow(row))||labIsRadCode(code)){
+    if(s.length>LAB_RAD_MAX_LEN||labRadUTF8Len(s)>2000)return {ok:false,rad:true,num:null,text:s,canon:null,flag:null,tier:null,state:"red",msg:`Keep findings under ${LAB_RAD_MAX_LEN} characters`,crit:null};
+    return {ok:true,rad:true,num:null,text:s,canon:null,flag:null,tier:null,state:"green",msg:"",crit:null};
+  }
   if(t&&t.txt){
     let flag=null,lowV=null,highV=null;const low=s.toLowerCase();
     if(t.dip){if(!/^(negative|neg|nil|absent|not detected|normal)$/i.test(s))flag="A"}
@@ -22444,12 +22529,17 @@ function labFromRow(r){
       flag:x.flag||null,tier:x.tier_label||null,state:x.field_state||null,edited:!!x.edited}))};
 }
 function labResultFromRow(rp){ // a stored result -> the value as printed
+  if(rp.text&&(!rp.printed||rp.text.length>rp.printed.length))return rp.text;
   if(rp.printed)return rp.printed;if(rp.text)return rp.text;const t=labDef(rp.code);if(rp.num==null)return "";const v=t&&t.x?rp.num/t.x:rp.num;return String(Math.round(v*1000)/1000);
 }
-function labResDisp(rp){const v=labResultFromRow(rp);const u=rp.unitPrinted||(labDef(rp.code)?labDef(rp.code).u:rp.unit)||"";return {v,u}}
-function labName(rp){return rp.name||(labDef(rp.code)||{}).n||rp.code}
-function labPanelsLabel(r){return (r.panels&&r.panels.length?r.panels:["Report"]).join(" + ")}
-function labDeptLabel(d){return d==="pathology"?"Pathology":d==="biochemistry"?"Biochemistry":"Lab"}
+function labResDisp(rp){const v=labResultFromRow(rp);const u=labIsRadCode(rp&&rp.code)?"":(rp.unitPrinted||(labDef(rp.code)?labDef(rp.code).u:rp.unit)||"");return {v,u}}
+function labName(rp){return rp.name||(labDef(rp.code)||{}).n||(labRadModality(rp.code)||{}).lb||rp.code}
+function labPanelsLabel(r){
+  const ps=(r.panels&&r.panels.length?r.panels:["Report"]);
+  const rads=(r.results||[]).filter(x=>labIsRadCode(x.code)).map(x=>labName(x));
+  return ps.map(p=>p==="Radiology"&&rads.length?`Radiology (${rads.join(", ")})`:p).join(" + ");
+}
+function labDeptLabel(d){return d==="pathology"?"Pathology":d==="biochemistry"?"Biochemistry":d==="radiology"?"Radiology":"Lab"}
 // R1.3.130: department is no longer asked for; show it only on older reports that still carry one
 function labDeptTag(d){return d==="pathology"||d==="biochemistry"?labDeptLabel(d):""}
 function labCritList(r){return (r.results||[]).filter(x=>labIsCrit(x.flag))}
@@ -22573,7 +22663,13 @@ function labOpen(pid,editId){
   else if(editId){
     const r=(S.labs||[]).find(x=>x.id===editId&&x.pid===pid&&!x.deleted);if(!r){toast("Report not found","bad");return}
     f={rep:labRepDay(r.reportedAt),critOk:false,postAlert:false,dupOk:true,
-      rows:r.results.map(x=>labNewRow(LAB_T[x.code]?x.code:x.code,labPanelOf(x.code),Object.assign({raw:labResultFromRow(x),chk:x.state==="red"},LAB_T[x.code]?{}:{custom:true,name:x.name,unit:x.unitPrinted||x.unit||"",lo:x.lo==null?"":String(x.lo),hi:x.hi==null?"":String(x.hi),panel:"Other"})))};
+      rows:r.results.map(x=>{
+        if(labIsRadCode(x.code)){
+          const sp=labRadSplitName(x.code,x.name);
+          return labNewRow(sp.custom?x.code:sp.modCode,"Radiology",sp.custom?{rad:true,custom:true,name:sp.name,study:"",raw:labResultFromRow(x),chk:false}:{rad:true,custom:false,study:sp.study,raw:labResultFromRow(x),chk:false});
+        }
+        return labNewRow(LAB_T[x.code]?x.code:x.code,labPanelOf(x.code),Object.assign({raw:labResultFromRow(x),chk:x.state==="red"},LAB_T[x.code]?{}:{custom:true,name:x.name,unit:x.unitPrinted||x.unit||"",lo:x.lo==null?"":String(x.lo),hi:x.hi==null?"":String(x.hi),panel:"Other"}));
+      })};
   }else f={rep:"",rows:[],critOk:false,postAlert:false,dupOk:false};
   LABU={mode:"edit",pid,editId:editId||null,f};
   labMount();
@@ -22611,7 +22707,10 @@ function labSaveDraft(){
 }
 function labSex(){const p=LABU&&patient(LABU.pid);return p?p.sex:""}
 /* ---- edit form html ---- */
-function labRowEval(r){return labEval(r.custom?("x_"+(String(r.name||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,30)||"other")):r.code,r.raw,labSex(),r.custom?r:null)}
+function labRowEval(r){
+  if(labIsRadRow(r))return labEval(labRadBuildCode(r.code,r.custom?r.name:r.study,!!r.custom),r.raw,labSex(),r);
+  return labEval(r.custom?("x_"+(String(r.name||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,30)||"other")):r.code,r.raw,labSex(),r.custom?r:null);
+}
 /* R1.3.141: Positive / Negative tests (viral markers, fever profile). Empty = not done; tap the chosen button again to clear. */
 function labPnSplit(raw){const s=String(raw||"");const m=/^\s*(pos|neg)[a-z]*\s*(?:·\s?(.*))?$/i.exec(s);if(!m)return {res:"",note:s.trim()};return {res:/^pos/i.test(m[1])?"Positive":"Negative",note:m[2]||""}}
 function labPnJoin(res,note){return res?res+(String(note||"").trim()?" · "+String(note).replace(/^\s+/,""):""):""}
@@ -22626,7 +22725,24 @@ function labPnRowHtml(r,t,e){
     <p class="lab-msg" data-msg="${r.k}"></p>
   </div>`;
 }
+function labRadRowHtml(r){
+  const mod=!r.custom?labRadModality(r.code):null;
+  const e=labRowEval(r);
+  const st=e.empty?"":e.state;
+  const len=String(r.raw||"").trim().length;
+  const headField=mod
+    ?`<span class="lab-rad-mod">${esc(mod.lb)}</span><input class="lab-ci" data-f="study" data-k="${r.k}" maxlength="90" placeholder="${esc(mod.ph)}" value="${esc(r.study||"")}" autocomplete="off" aria-label="${esc(mod.lb)} study or body part (optional)">`
+    :`<span class="lab-rad-mod">Radiology</span><input class="lab-ci" data-f="name" data-k="${r.k}" maxlength="120" placeholder="Modality / study name (e.g. HRCT Thorax, EEG, MRI Spine)" value="${esc(r.name||"")}" autocomplete="off" aria-label="Radiology modality or study name">`;
+  const fph=mod?mod.fph:"Radiology findings & impression (free text — no unit or reference limit)";
+  const msgHtml=e.msg?`<span class="lab-warn">${esc(e.msg)}</span>`:(len>1200?`<span class="lab-rad-count">${len}/${LAB_RAD_MAX_LEN}</span>`:"");
+  return `<div class="lab-rad-row${st?" st-"+st:""}" data-row="${r.k}">
+    <div class="lab-rad-head">${headField}<button type="button" class="lab-rx" data-rm="${r.k}" aria-label="Remove ${esc(labRadDisplayName(r))}">×</button></div>
+    <textarea class="lab-v lab-rad-ta" data-k="${r.k}" rows="3" maxlength="${LAB_RAD_MAX_LEN}" autocapitalize="sentences" spellcheck="true" enterkeyhint="enter" placeholder="${esc(fph)}" aria-label="${esc(labRadDisplayName(r))} findings">${esc(r.raw||"")}</textarea>
+    <p class="lab-msg" data-msg="${r.k}">${msgHtml}</p>
+  </div>`;
+}
 function labRowHtml(r){
+  if(labIsRadRow(r))return labRadRowHtml(r);
   const t=r.custom?null:labDef(r.code);const e=labRowEval(r);
   if(t&&t.pn)return labPnRowHtml(r,t,e);
   const st=e.empty?"":e.state;const fl=e.flag;
@@ -22657,11 +22773,12 @@ function labMsgHtml(r,e){
 function labGroupsHtml(){
   const f=LABU.f;const groups=[];
   f.rows.forEach(r=>{let g=groups.find(x=>x.k===r.panel);if(!g){g={k:r.panel,rows:[]};groups.push(g)}g.rows.push(r)});
-  if(!groups.length)return `<p class="lab-empty">Tap a panel above to add its tests, then type the values exactly as printed. Empty rows are left out.</p>`;
-  return groups.map(g=>{const pd=LAB_PANELS.find(x=>x.k===g.k);const filled=g.rows.filter(r=>String(r.raw||"").trim()).length;
+  if(!groups.length)return `<p class="lab-empty">Tap a lab panel or radiology modality above to add it, then enter values or free-text findings. Empty rows are left out.</p>`;
+  return groups.map(g=>{const pd=LAB_PANELS.find(x=>x.k===g.k)||(g.k==="Radiology"?{k:"Radiology",lb:"Radiological investigations"}:null);const filled=g.rows.filter(r=>String(r.raw||"").trim()).length;
     return `<section class="lab-grp" data-grp="${esc(g.k)}"><div class="lab-gh"><b>${esc(pd?(pd.lb||pd.k).replace(/^\+ /,""):g.k)}</b><span class="tiny muted" data-gcount="${esc(g.k)}">${filled}/${g.rows.length}</span>
       ${g.k==="Urine R/E"?`<button type="button" class="btn sm ghost" data-unorm="1">Normal findings</button>`:""}<button type="button" class="lab-gx" data-rmgrp="${esc(g.k)}">Remove</button></div>
       ${g.rows.map(r=>{const t=!r.custom&&labDef(r.code);return (t&&t.sec?`<p class="lab-sub">${esc(t.sec)}</p>`:"")+labRowHtml(r)}).join("")}
+      ${g.k==="Radiology"?`<button type="button" class="lab-optadd" data-radother="1">+ Add another radiology study (custom / repeat modality)</button>`:""}
       ${pd&&pd.opt&&pd.opt.some(c=>!g.rows.some(r=>r.code===c))?`<button type="button" class="lab-optadd" data-uopt="${esc(g.k)}">+ ${esc(pd.opt.filter(c=>!g.rows.some(r=>r.code===c)).map(c=>(LAB_T[c].n)).join(", "))}</button>`:""}</section>`}).join("");
 }
 function labCritRows(){return LABU.f.rows.map(r=>({r,e:labRowEval(r)})).filter(x=>!x.e.empty&&x.e.crit)}
@@ -22675,7 +22792,11 @@ function labBannerHtml(){
 }
 function labPanelChipsHtml(){
   const f=LABU.f;const on=new Set(f.rows.map(r=>r.panel));
-  return `<div class="lab-panels">${LAB_PANELS.map(p=>`<button type="button" class="chip lab-pc${on.has(p.k)?" on":""}${p.quick?" q":""}" data-panel="${esc(p.k)}" aria-pressed="${on.has(p.k)}">${esc(p.lb||p.k)}</button>`).join("")}<button type="button" class="chip lab-pc q" data-other="1">+ Other test</button></div>`;
+  const radOn=new Set(f.rows.filter(r=>labIsRadRow(r)&&!r.custom).map(r=>r.code));
+  return `<div class="lab-pwrap">
+    <div class="lab-psec"><p class="lab-pcat">Lab panels</p><div class="lab-panels">${LAB_PANELS.map(p=>`<button type="button" class="chip lab-pc${on.has(p.k)?" on":""}${p.quick?" q":""}" data-panel="${esc(p.k)}" aria-pressed="${on.has(p.k)}">${esc(p.lb||p.k)}</button>`).join("")}<button type="button" class="chip lab-pc q" data-other="1">+ Other test</button></div></div>
+    <div class="lab-psec"><p class="lab-pcat">Radiological investigations <span>Free-text findings · no unit or reference constraints</span></p><div class="lab-panels">${LAB_RAD_MODALITIES.map(m=>`<button type="button" class="chip lab-pc rad${radOn.has(m.code)?" on":""}" data-rad="${esc(m.code)}" aria-pressed="${radOn.has(m.code)}">${esc(m.lb)}</button>`).join("")}<button type="button" class="chip lab-pc rad q" data-radother="1">+ Other radiology</button></div></div>
+  </div>`;
 }
 function labEditHtml(){
   const p=patient(LABU.pid)||{};const f=LABU.f;const bed=p.id?bedOf(p.id):"";
@@ -22705,6 +22826,13 @@ function labEditHtml(){
 function labRefreshRow(k){
   const el=labLayerEl();if(!el||!LABU)return;const r=LABU.f.rows.find(x=>x.k===k);if(!r)return;
   const row=el.querySelector(`[data-row="${k}"]`);if(!row)return;const e=labRowEval(r);
+  if(labIsRadRow(r)){
+    row.className="lab-rad-row"+(e.empty?"":(e.state?" st-"+e.state:""));
+    const ms=row.querySelector(".lab-msg");
+    if(ms){const len=String(r.raw||"").trim().length;ms.innerHTML=e.msg?`<span class="lab-warn">${esc(e.msg)}</span>`:(len>1200?`<span class="lab-rad-count">${len}/${LAB_RAD_MAX_LEN}</span>`:"");}
+    const gc=el.querySelector(`[data-gcount="${CSS.escape(r.panel)}"]`);if(gc){const g=LABU.f.rows.filter(x=>x.panel===r.panel);gc.textContent=g.filter(x=>String(x.raw||"").trim()).length+"/"+g.length}
+    return;
+  }
   const pdef=labDef(r.code);
   if(pdef&&pdef.pn){const pv=labPnSplit(r.raw);row.className="lab-row lab-pnr"+(e.empty||!e.flag?"":" fl-"+e.flag)+(pv.res?" pn-"+pv.res.toLowerCase():"")}else{
   row.className="lab-row"+(pdef&&pdef.ch?" lab-chr":"")+(e.empty?"":(e.state?" st-"+e.state:""))+(e.flag?" fl-"+e.flag:"")+labOcrCls(r);
@@ -22714,7 +22842,24 @@ function labRefreshRow(k){
   const b=el.querySelector("#labBanner");if(b){const was=b.innerHTML;const nb=labBannerHtml();if(was!==nb)b.innerHTML=nb}
   const gc=el.querySelector(`[data-gcount="${CSS.escape(r.panel)}"]`);if(gc){const g=LABU.f.rows.filter(x=>x.panel===r.panel);gc.textContent=g.filter(x=>String(x.raw||"").trim()).length+"/"+g.length}
 }
-function labRefreshGroups(){const el=labLayerEl();if(!el||!LABU)return;const g=el.querySelector("#labGroups");if(g)g.innerHTML=labGroupsHtml();const c=el.querySelector(".lab-panels");if(c)c.outerHTML=labPanelChipsHtml();const b=el.querySelector("#labBanner");if(b)b.innerHTML=labBannerHtml()}
+function labRefreshGroups(){const el=labLayerEl();if(!el||!LABU)return;const g=el.querySelector("#labGroups");if(g)g.innerHTML=labGroupsHtml();const c=el.querySelector(".lab-pwrap")||el.querySelector(".lab-panels");if(c)c.outerHTML=labPanelChipsHtml();const b=el.querySelector("#labBanner");if(b)b.innerHTML=labBannerHtml()}
+function labToggleRad(code){
+  const f=LABU.f;const mod=labRadModality(code);if(!mod)return;
+  const hit=f.rows.find(r=>labIsRadRow(r)&&!r.custom&&r.code===mod.code);
+  if(hit){
+    if(String(hit.raw||"").trim()||String(hit.study||"").trim()){
+      toast(`${mod.lb} already added — tap "+ Other radiology" or "+ Add another" for an extra ${mod.lb} study.`,"info");
+      return;
+    }
+    f.rows=f.rows.filter(r=>r.k!==hit.k);
+    labRefreshGroups();labSaveDraft();
+    return;
+  }
+  const nr=labNewRow(mod.code,"Radiology",{rad:true,custom:false,study:""});
+  f.rows.push(nr);
+  labRefreshGroups();labSaveDraft();
+  const el=labLayerEl();const ta=el&&el.querySelector(`[data-row="${nr.k}"] .lab-v`);if(ta){ta.scrollIntoView({block:"nearest"});try{ta.focus()}catch(e){}}
+}
 function labTogglePanel(k){
   const f=LABU.f;const pd=LAB_PANELS.find(x=>x.k===k);if(!pd)return;
   const has=f.rows.filter(r=>r.panel===k);
@@ -22743,6 +22888,16 @@ function labBuild(){
     if(first){labShowErr((pd.amber+pd.red)+" scanned value"+(pd.amber+pd.red>1?"s":"")+" to check — tap “Matches paper” or correct "+(pd.amber+pd.red>1?"them":"it")+".",first.k);return null}}
   for(const r of f.rows){
     const raw=String(r.raw||"").trim();if(!raw)continue;
+    if(labIsRadRow(r)){
+      const name=labRadDisplayName(r);
+      if(r.custom&&!String(r.name||"").trim()){labShowErr("Add the radiology modality / study name.",r.k);return null}
+      const code=labRadBuildCode(r.code,r.custom?r.name:r.study,!!r.custom,codes);
+      codes.add(code);
+      const e=labEval(code,raw,sex,r);
+      if(!e.ok){labShowErr(name+": "+(e.msg||"check the findings"),r.k);return null}
+      results.push({code,name,num:null,text:e.text,unit:"",printed:"",unitPrinted:"",lo:null,hi:null,refText:"",tiers:null,lowV:null,highV:null,flag:null,tier:null,state:"green",edited:false,panel:"Radiology",ocr:null});
+      continue;
+    }
     let code=r.code,name,unit;
     if(r.custom){
       name=String(r.name||"").trim();if(!name){labShowErr("Add the test name for the other test.",r.k);return null}
@@ -22760,17 +22915,18 @@ function labBuild(){
       flag:e.flag,tier:e.tier||null,state:e.state||"green",edited:false,panel:r.custom?"Other":r.panel,
       ocr:r.ocr?{v:String(r.ocr.v||"").slice(0,40),c:r.ocr.c,s:r.ocr.s,ed:String(r.ocr.v)!==raw,ok:!!r.ocr.ok}:null});
   }
-  if(!results.length){labShowErr("Type at least one value.");return null}
+  if(!results.length){labShowErr("Type at least one value or radiology finding.");return null}
   if(crit&&!f.critOk){labShowErr("Confirm the critical value against the paper (tick in the red box).");const b=labLayerEl().querySelector(".lab-crit");if(b)b.scrollIntoView({block:"center"});return null}
   const panels=[];results.forEach(x=>{if(!panels.includes(x.panel))panels.push(x.panel)});
-  return {pid:LABU.pid,rep,repDay,results,panels,hasCritical:crit>0,ocr:f.ocr||null};
+  const dept=results.every(x=>labIsRadCode(x.code))?"radiology":null;
+  return {pid:LABU.pid,rep,repDay,results,panels,dept,hasCritical:crit>0,ocr:f.ocr||null};
 }
 function labToRow(rep,opId){
   const row={id:rep.id,op_id:opId,action:"save",patient_id:rep.pid,lab:"AMCH",reported_at:rep.reportedAt,
     panels:rep.panels,confirmed:true,created_at:rep.at};
   // R1.3.130: the form no longer asks for department / sample no / collected time. A new report sends none of them
   // (server defaults: department 'other', the rest null); editing an older report passes its stored values back unchanged.
-  if(rep.dept==="pathology"||rep.dept==="biochemistry")row.department=rep.dept;
+  if(rep.dept==="pathology"||rep.dept==="biochemistry"||rep.dept==="radiology")row.department=rep.dept;
   if(rep.sampleNo)row.sample_no=rep.sampleNo;
   if(rep.collectedAt)row.collected_at=rep.collectedAt;
   if(rep.entry==="ocr"&&rep.ocr){const o=rep.ocr;const sc=rep.results.filter(x=>x.ocr);
@@ -22781,18 +22937,26 @@ function labToRow(rep,opId){
         scans:o.scans||1,rotated:o.rot||"",sampleDiff:!!o.sampleDiff},
       page_count:o.pages||null,pages_present:o.pp&&o.pp.length?o.pp.slice(0,20):(o.page?[o.page]:null),match_status:rep.matchStatus||"card"});}
   return Object.assign(row,{
-    results:rep.results.map((x,i)=>({test_code:x.code,test_name_printed:x.name,value_num:x.num,value_text:x.text,unit:x.unit||null,value_printed:x.printed||null,unit_printed:x.unitPrinted||null,
+    results:rep.results.map((x,i)=>({test_code:x.code,test_name_printed:x.name,value_num:x.num,value_text:x.text,unit:x.unit||null,value_printed:x.num!=null?(x.printed||null):null,unit_printed:x.unitPrinted||null,
       ref_low:x.lo,ref_high:x.hi,ref_text:x.refText||null,ref_tiers:x.tiers?x.tiers.map(z=>({lt:z.lt==null?null:z.lt,label:z.l,flag:z.f||null})):null,value_low:x.lowV,value_high:x.highV,
       flag:x.flag,tier_label:x.tier,field_state:x.ocr?(x.ocr.ed?"green":x.ocr.s):x.state,confirmed:true,edited:!!x.edited||!!(x.ocr&&x.ocr.ed),sort_order:i+1,
       ocr_value:x.ocr?x.ocr.v:null,ocr_conf:x.ocr?x.ocr.c:null}))});
 }
 function labDupOf(b){ // R1.3.130: same report date (IST) + overlapping panels; a warning with "Save anyway", never a hard block
   const day=b.repDay||labRepDay(b.rep);
-  return labReports(b.pid).find(r=>r.id!==LABU.editId&&(labRepDay(r.reportedAt)===day&&r.panels.some(x=>b.panels.includes(x))))||null;
+  const newRads=new Set((b.results||[]).filter(x=>labIsRadCode(x.code)).map(x=>labName(x).toLowerCase()));
+  return labReports(b.pid).find(r=>{
+    if(r.id===LABU.editId||labRepDay(r.reportedAt)!==day)return false;
+    return r.panels.some(x=>{
+      if(x!=="Radiology")return b.panels.includes(x);
+      if(!b.panels.includes("Radiology"))return false;
+      return (r.results||[]).some(rx=>labIsRadCode(rx.code)&&(newRads.has(labName(rx).toLowerCase())||(b.results||[]).some(bx=>bx.code===rx.code)));
+    });
+  })||null;
 }
 function labDiffText(o,n){
   const parts=[];const om=new Map(o.results.map(x=>[x.code,x])),nm=new Map(n.results.map(x=>[x.code,x]));
-  n.results.forEach(x=>{const a=om.get(x.code);const d=labResDisp(x);if(!a)parts.push("+ "+labName(x)+" "+d.v+(d.u?" "+d.u:""));else{const ad=labResDisp(a);if(ad.v!==d.v)parts.push(labName(x)+" "+ad.v+" → "+d.v+(d.u?" "+d.u:""))}});
+  n.results.forEach(x=>{const a=om.get(x.code);const d=labResDisp(x);if(!a)parts.push("+ "+labName(x)+" "+d.v+(d.u?" "+d.u:""));else{const ad=labResDisp(a);if(labName(a)!==labName(x))parts.push(labName(a)+" → "+labName(x));if(ad.v!==d.v)parts.push(labName(x)+" "+ad.v+" → "+d.v+(d.u?" "+d.u:""))}});
   o.results.forEach(x=>{if(!nm.has(x.code))parts.push("removed "+labName(x))});
   if((o.sampleNo||"")!==(n.sampleNo||""))parts.push("sample no "+(o.sampleNo||"—")+" → "+(n.sampleNo||"—"));
   if(labRepDay(o.reportedAt)!==labRepDay(n.reportedAt))parts.push("report date "+labRepText(o.reportedAt)+" → "+labRepText(n.reportedAt));
@@ -22815,7 +22979,8 @@ function labCommit(force){
   try{
     const opId=uid("lop").replace(/_/g,"-")+Date.now().toString(36);
     const u=user();const byName=(u&&(u.displayName||u.username))||rname(S.userId)||"";
-    const rep={id:old?old.id:("lab-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),pid:b.pid,lab:"AMCH",dept:old?(old.dept||"other"):"other",sampleNo:old?(old.sampleNo||""):"",collectedAt:old?(old.collectedAt||null):null,reportedAt:(old&&labRepDay(old.reportedAt)===b.repDay)?old.reportedAt:b.rep,
+    const dept=b.dept==="radiology"?"radiology":(old&&old.dept&&old.dept!=="radiology"?old.dept:"other");
+    const rep={id:old?old.id:("lab-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),pid:b.pid,lab:"AMCH",dept,sampleNo:old?(old.sampleNo||""):"",collectedAt:old?(old.collectedAt||null):null,reportedAt:(old&&labRepDay(old.reportedAt)===b.repDay)?old.reportedAt:b.rep,
       panels:b.panels,hasCritical:b.hasCritical,by:old?old.by:S.userId,byName:old?old.byName:byName,at:old?old.at:now(),updatedAt:now(),updatedByName:byName,editCount:old?(old.editCount||0)+1:0,
       results:b.results,alertPending:false};
     if(!old&&b.ocr){rep.entry="ocr";rep.ocr=b.ocr;if(b.ocr.sample)rep.sampleNo=b.ocr.sample; // sample no is stored silently (not shown in the form)
@@ -22830,6 +22995,10 @@ function labCommit(force){
     const nc=b.results.filter(x=>labIsCrit(x.flag)).length;
     const title=old?"Investigations edited · "+labPanelsLabel(rep):"Investigations added"+(rep.entry==="ocr"?" (scanned)":"")+" · "+labPanelsLabel(rep)+(nc?" · "+nc+" critical":"");
     let flagged=b.results.filter(x=>x.flag).map(x=>labValLine(x)+(labIsPn(x.code)?"":" "+labFlagLabelC(x.code,x.flag))).join("; ");
+    if(!flagged){
+      const radSum=b.results.filter(x=>labIsRadCode(x.code)).map(x=>labName(x)+": "+String(x.text||"").replace(/\s+/g," ").trim().slice(0,140)).join("; ");
+      if(radSum)flagged=radSum;
+    }
     const e=ev(rep.pid,title,true,"lab",old?rep.lastDiff:flagged,{local:true});if(e)e.id=(old?"labe-":"lab-")+opId;
     save();
     labLsSet(labDraftKey(LABU.pid,LABU.editId),null);
@@ -22862,7 +23031,10 @@ function labRemove(id,reason){
 function labTableHtml(r,compact){
   const multi=(r.panels||[]).length>1;let lastP=null,lastSec=""; // R1.3.141: sub-headings (e.g. "KFT + electrolytes") when one report holds several panels
   return `<table class="lab-tb">${compact?'<colgroup><col style="width:50%"><col style="width:36%"><col style="width:14%"></colgroup>':'<colgroup><col style="width:38%"><col style="width:28%"><col style="width:22%"><col style="width:12%"></colgroup>'}<tbody>${r.results.map(x=>{const d=labResDisp(x);const cr=labIsCrit(x.flag);
-    const pk=labPanelOf(x.code);let gh="";if(multi&&pk!==lastP){lastP=pk;const pd=LAB_PANELS.find(z=>z.k===pk);gh=`<tr class="lab-tg"><td colspan="${compact?3:4}">${esc(pd?(pd.lb||pd.k).replace(/^\+ /,""):"Other")}</td></tr>`}
+    const pk=labPanelOf(x.code);let gh="";if(multi&&pk!==lastP){lastP=pk;const pd=LAB_PANELS.find(z=>z.k===pk)||(pk==="Radiology"?{k:"Radiology",lb:"Radiological investigations"}:null);gh=`<tr class="lab-tg"><td colspan="${compact?3:4}">${esc(pd?(pd.lb||pd.k).replace(/^\+ /,""):"Other")}</td></tr>`}
+    if(labIsRadCode(x.code)){
+      return gh+`<tr class="lab-rad-tr"><td class="lab-rad-td" colspan="${compact?3:4}"><div class="lab-rad-res-h"><b>${esc(labName(x))}</b><span class="lab-chip">Radiology</span></div><div class="lab-rad-res-v">${esc(d.v).replace(/\n/g,"<br>")}</div></td></tr>`;
+    }
     {const td=labDef(x.code);const sec=td&&td.sec?td.sec:(pk==="Urine R/E"&&!lastSec?"Physical":"");if(pk==="Urine R/E"&&sec&&sec!==lastSec){lastSec=sec;gh+=`<tr class="lab-tg sub"><td colspan="${compact?3:4}">${esc(sec)}</td></tr>`}} // R1.3.141
     return gh+`<tr class="${x.flag?(cr?"crit":"ab"):""}"><td class="lab-tn">${esc(labName(x))}</td><td class="lab-tv"><b>${esc(d.v)}</b>${d.u&&labUnitOk(d.v)?` <span>${esc(d.u)}</span>`:""}</td>${compact?"":`<td class="lab-tr">${esc(x.tier||x.refText||"")}</td>`}<td class="lab-tf">${x.flag&&!labIsPn(x.code)?`<span class="lab-fp ${cr?"crit":""}">${esc(labFlagLabelC(x.code,x.flag))}</span>`:""}</td></tr>`}).join("")}</tbody></table>`;
 }
@@ -23240,6 +23412,8 @@ function labWire(el){
       const f=LABU.f;
       if(labOcrClick(t))return;
       if(t.dataset.panel){labTogglePanel(t.dataset.panel);return}
+      if(t.dataset.rad){labToggleRad(t.dataset.rad);return}
+      if(t.dataset.radother){const r=labNewRow("rad_other","Radiology",{rad:true,custom:true,name:"",study:""});f.rows.push(r);labRefreshGroups();labSaveDraft();const i=el.querySelector(`[data-row="${r.k}"] .lab-ci`)||el.querySelector(`[data-row="${r.k}"] .lab-v`);if(i){i.scrollIntoView({block:"center"});try{i.focus()}catch(x){}}return}
       if(t.dataset.other){const r=labNewRow("other","Other",{custom:true,name:"",unit:"",lo:"",hi:""});f.rows.push(r);labRefreshGroups();labSaveDraft();const i=el.querySelector(`[data-row="${r.k}"] .lab-ci`);if(i){i.scrollIntoView({block:"center"});try{i.focus()}catch(x){}}return}
       if(t.dataset.rm){f.rows=f.rows.filter(r=>r.k!==t.dataset.rm);labRefreshGroups();labSaveDraft();return}
       if(t.dataset.rmgrp){const k=t.dataset.rmgrp;const has=f.rows.some(r=>r.panel===k&&String(r.raw||"").trim());
@@ -23313,14 +23487,20 @@ function labsCardHtml(p){
   const rows=[];
   LAB_POS.forEach(code=>{const s=labSeries(p.id,code);if(s.length&&s[0].x.flag)rows.push({code,s})}); // R1.3.141: a positive viral / fever marker leads the card
   LAB_KEY.forEach(code=>{const s=labSeries(p.id,code);if(!s.length)return;rows.push({code,s})});
+  const radRows=[];const radSeen=new Set();
+  reps.forEach(r=>(r.results||[]).forEach(x=>{if(!labIsRadCode(x.code))return;const key=(x.code+"|"+labName(x)).toLowerCase();if(radSeen.has(key))return;radSeen.add(key);const d=labResDisp(x);if(!String(d.v||"").trim())return;radRows.push({r,x,v:String(d.v).replace(/\s+/g," ").trim()})}));
   const crit=reps.filter(r=>r.hasCritical);const anyPend=reps.some(r=>labPendingId(r.id));const alertP=reps.some(r=>r.alertPending);
   const latest=reps[0];
-  const body=rows.length?`<div class="lab-latest">${rows.slice(0,10).map(({code,s})=>{
+  const numHtml=rows.length?`<div class="lab-latest">${rows.slice(0,10).map(({code,s})=>{
       const cur=s[0].x,d=labResDisp(cur);const nums=s.filter(z=>z.x.num!=null).slice(0,5).map(z=>z.x.num);
       const prev=s[1]?labResDisp(s[1].x).v:"";let arrow="";
       if(s[1]&&cur.num!=null&&s[1].x.num!=null){arrow=cur.num>s[1].x.num?"↑":cur.num<s[1].x.num?"↓":"→"}
       const cr=labIsCrit(cur.flag);
-      return `<div class="lab-li${cur.flag?(cr?" crit":" ab"):""}"><span class="lab-ln">${esc(LAB_SHORT[code]||labName(cur))}</span><span class="lab-lv"><b>${esc(d.v)}</b> <small>${esc(d.u)}</small>${cur.flag&&!labIsPn(code)?` <span class="lab-fp${cr?" crit":""}">${esc(labFlagLabelC(code,cur.flag))}</span>`:""}</span><span class="lab-lt">${labSpark(nums)}${prev?`<small>${arrow} prev ${esc(prev)}</small>`:""}<small class="lab-ld">${esc(stamp(s[0].r.reportedAt).replace(/ \d{4},?/,"").replace(/,/,""))}</small></span></div>`}).join("")}</div>${rows.length>10?`<p class="tiny muted">+${rows.length-10} more in All reports</p>`:""}`
+      return `<div class="lab-li${cur.flag?(cr?" crit":" ab"):""}"><span class="lab-ln">${esc(LAB_SHORT[code]||labName(cur))}</span><span class="lab-lv"><b>${esc(d.v)}</b> <small>${esc(d.u)}</small>${cur.flag&&!labIsPn(code)?` <span class="lab-fp${cr?" crit":""}">${esc(labFlagLabelC(code,cur.flag))}</span>`:""}</span><span class="lab-lt">${labSpark(nums)}${prev?`<small>${arrow} prev ${esc(prev)}</small>`:""}<small class="lab-ld">${esc(stamp(s[0].r.reportedAt).replace(/ \d{4},?/,"").replace(/,/,""))}</small></span></div>`}).join("")}</div>${rows.length>10?`<p class="tiny muted">+${rows.length-10} more in All reports</p>`:""}`:"";
+  const radHtml=radRows.length?`<div class="lab-rad-snap">${radRows.slice(0,4).map(({r,x,v})=>{
+      const cut=v.length>140?v.slice(0,139).trim()+"…":v;
+      return `<div class="lab-rad-srow"><div class="lab-rad-stop"><b>${esc(labName(x))}</b><small>${esc(stamp(r.reportedAt).replace(/ \d{4},?/,"").replace(/,/,""))}</small></div><span class="lab-rad-sval">${esc(cut)}</span></div>`}).join("")}${radRows.length>4?`<p class="tiny muted">+${radRows.length-4} more imaging stud${radRows.length-4===1?"y":"ies"} in All reports</p>`:""}</div>`:"";
+  const body=(numHtml||radHtml)?(numHtml+radHtml)
     :(latest?`<p class="snap-mse-meta">${esc(labPanelsLabel(latest))} · ${esc(labRepText(latest.reportedAt))}</p>`:`<p class="snap-mse-meta muted">No investigations recorded.</p>`);
   return `<div class="card snap-labs${crit.length?" crit":""}">
    <div class="snap-mse-h"><p class="tiny">LATEST INVESTIGATIONS</p><span class="lab-hchips">${crit.length?'<span class="mse-risk-pill sm">Critical</span>':""}${anyPend?(reps.some(r=>(opFor("lab_reports",r.id)||{}).status==="failed")?'<span class="lab-chip fail">Not synced</span>':'<span class="lab-chip pend">Pending sync</span>'):""}</span></div>
@@ -23339,10 +23519,16 @@ function labTlAt(r){
 function labIstMins(t){const x=certIst(new Date(t));return x?x.hh*60+x.mm:-1}
 function labRecordItems(pid){
   return labReports(pid).map(r=>{
-    const ab=r.results.filter(x=>x.flag);
+    const rads=r.results.filter(x=>labIsRadCode(x.code));
+    const nonRad=r.results.filter(x=>!labIsRadCode(x.code));
+    const ab=nonRad.filter(x=>x.flag);
+    const radSum=rads.map(x=>{const t=String(labResDisp(x).v||"").replace(/\s+/g," ").trim();return labName(x)+": "+(t.length>140?t.slice(0,139).trim()+"…":t)}).join("; ");
+    const labSum=nonRad.length?(ab.length?"Abnormal: "+ab.map(x=>labValLine(x)+(labIsPn(x.code)?"":" ("+labFlagLabelC(x.code,x.flag)+")")).join("; "):"All values within the printed ranges"):"";
+    const body=[labSum,radSum].filter(Boolean).join(" · ")+(labDeptTag(r.dept)?" · "+labDeptTag(r.dept):"")+(r.sampleNo?" · sample "+r.sampleNo:"");
+    const sumLbl=!nonRad.length?`All ${r.results.length} imaging finding${r.results.length===1?"":"s"}`:`All ${r.results.length} result${r.results.length===1?"":"s"}`;
     return {kind:"lab",labReport:r.id,title:"Investigations · "+labPanelsLabel(r),at:labTlAt(r),atLabel:labRepText(r.reportedAt),by:r.by,byName:r.byName,pill:r.hasCritical?"Critical":"",
-      body:(ab.length?"Abnormal: "+ab.map(x=>labValLine(x)+(labIsPn(x.code)?"":" ("+labFlagLabelC(x.code,x.flag)+")")).join("; "):"All values within the printed ranges")+(labDeptTag(r.dept)?" · "+labDeptTag(r.dept):"")+(r.sampleNo?" · sample "+r.sampleNo:""),
-      labHtml:`<details class="lab-rec-d"><summary>All ${r.results.length} result${r.results.length===1?"":"s"}</summary>${labTableHtml(r)}</details>`,report:r};
+      body,
+      labHtml:`<details class="lab-rec-d"><summary>${sumLbl}</summary>${labTableHtml(r)}</details>`,report:r};
   });
 }
 /* ---- discharge certificate line ---- */
@@ -23364,6 +23550,7 @@ const LAB_P2_GROUPS=[
   {k:"Viral",lb:"Viral markers",c:["hiv","hbsag","anti_hcv"]},
   {k:"Fever",lb:"Fever profile",c:["typhoid","scrub","lepto","malaria","dengue"]},
   {k:"Urine",lb:"Urine RE",cp:1,c:(p=>p.c.concat(p.opt||[],["u_bacteria"]))(LAB_PANELS.find(x=>x.k==="Urine R/E")||{c:[]})}, // R1.3.141 cp: compact (abnormal rows + one summary line)
+  {k:"Radiology",lb:"Radiology / Imaging",rad:1,c:[]},
   {k:"Other",lb:"Others",c:[]}
 ];
 const LAB_P2_N={hb:"Hb",wbc:"WBC",neut:"Neutrophils",lymph:"Lymphocytes",mono:"Monocytes",eos:"Eosinophils",baso:"Basophils",rbc:"RBC",hct:"PCV",mcv:"MCV",mch:"MCH",mchc:"MCHC",rdw:"RDW",plt:"Platelets",
@@ -23378,14 +23565,15 @@ function certP2Labs(p){
   const by=new Map(); // newest report first, so the first value seen per test is the latest
   reps.forEach(r=>{const day=labRepDay(r.reportedAt);(r.results||[]).forEach(x=>{const dv=labResDisp(x);if(String(dv.v==null?"":dv.v).trim()==="")return;
     const key=x.code||labName(x);const e=by.get(key);const it={x,dv,day};if(!e)by.set(key,{last:it,hist:[]});else e.hist.push(it)})});
-  const G=LAB_P2_GROUPS.map(g=>({k:g.k,lb:g.lb,cp:!!g.cp,rows:[],day:"",dm:""}));
-  by.forEach((e,key)=>{const {x,dv,day}=e.last;let gi=LAB_P2_GROUPS.findIndex(g=>g.c.includes(x.code));if(gi<0)gi=G.length-1;
-    const crit=labIsCrit(x.flag);let v=String(dv.v);if(labIsPn(x.code)&&v.length>30)v=v.slice(0,29).trim()+"…"; // R1.3.141: Positive + short note
-    const row={code:x.code||key,nm:LAB_P2_N[x.code]||labName(x),v,u:dv.u&&labUnitOk(v)?dv.u:"",fl:labP2Flag(x.flag),ab:!!x.flag,crit,day,dm:labDM(day),old:false,prev:null};
-    if(!crit){const pv=e.hist.find(h=>labIsCrit(h.x.flag))||e.hist.find(h=>h.x.flag&&h.x.flag!==x.flag);
+  const G=LAB_P2_GROUPS.map(g=>({k:g.k,lb:g.lb,cp:!!g.cp,rad:!!g.rad,rows:[],day:"",dm:""}));
+  by.forEach((e,key)=>{const {x,dv,day}=e.last;const isRad=labIsRadCode(x.code);
+    let gi=isRad?LAB_P2_GROUPS.findIndex(g=>g.rad):LAB_P2_GROUPS.findIndex(g=>g.c.includes(x.code));if(gi<0)gi=G.length-1;
+    const crit=!isRad&&labIsCrit(x.flag);let v=String(dv.v);if(!isRad&&labIsPn(x.code)&&v.length>30)v=v.slice(0,29).trim()+"…"; // R1.3.141: Positive + short note
+    const row={code:x.code||key,nm:LAB_P2_N[x.code]||labName(x),v,u:(!isRad&&dv.u&&labUnitOk(v))?dv.u:"",fl:isRad?"":labP2Flag(x.flag),ab:isRad?false:!!x.flag,crit,rad:isRad,day,dm:labDM(day),old:false,prev:null};
+    if(!isRad&&!crit){const pv=e.hist.find(h=>labIsCrit(h.x.flag))||e.hist.find(h=>h.x.flag&&h.x.flag!==x.flag);
       if(pv)row.prev={v:String(pv.dv.v),fl:labIsCrit(pv.x.flag)?"crit":labP2Flag(pv.x.flag),dm:labDM(pv.day)}}
     G[gi].rows.push(row)});
-  G.forEach((g,i)=>{const ord=LAB_P2_GROUPS[i].c;g.rows.sort((a,b)=>(ord.indexOf(a.code)+1||999)-(ord.indexOf(b.code)+1||999));
+  G.forEach((g,i)=>{const ord=LAB_P2_GROUPS[i].c;if(!g.rad)g.rows.sort((a,b)=>(ord.indexOf(a.code)+1||999)-(ord.indexOf(b.code)+1||999));
     g.day=g.rows.reduce((a,r)=>r.day>a?r.day:a,"");g.dm=labDM(g.day);g.rows.forEach(r=>{r.old=r.day!==g.day})});
   out.groups=G.filter(g=>g.rows.length);out.n=out.groups.reduce((a,g)=>a+g.rows.length,0);
   out.key=out.groups.map(g=>g.k+":"+g.rows.map(r=>r.code+"="+r.v+r.fl+"@"+r.day+(r.prev?"<"+r.prev.v+r.prev.fl+"@"+r.prev.dm:"")).join(",")).join("|");
@@ -24005,6 +24193,17 @@ function buildRecordPdf(meta,items){
       rows.push(mk(["Test","Result","Unit","Reference","Flag"],true,[[71,85,105],[71,85,105],[71,85,105],[71,85,105],[71,85,105]],true));
       it.labRows.forEach(r=>{const c=r.crit?[185,28,28]:r.ab?[180,83,9]:[30,41,59];rows.push(mk([r.n,r.v,r.u,r.ref,r.f],false,[[30,41,59],c,[71,85,105],[100,116,139],c],false))});
     }
+    if(it.radRows&&it.radRows.length){
+      rows.push({gap:it.labRows&&it.labRows.length?5:4});
+      if(it.labRows&&it.labRows.length)rows.push({t:pdfWinAnsi("Radiological investigations"),b:true,s:8.5,lh:12,c:[71,85,105]});
+      it.radRows.forEach((r,idx)=>{
+        if(idx)rows.push({gap:3});
+        pdfWrap(pdfWinAnsi(r.n),true,9.0,SW).forEach(l=>rows.push({t:l,b:true,s:9.0,lh:12.2,c:[15,23,42]}));
+        String(r.v||"").split(/\r?\n/).map(p=>p.trim()).filter(Boolean).forEach(para=>{
+          pdfWrap(pdfWinAnsi(para),false,8.8,SW-8).forEach(l=>rows.push({t:l,b:false,s:8.8,lh:12,c:[30,41,59],x:8}));
+        });
+      });
+    }
     if(it.tail){rows.push({gap:3});pdfWrap(pdfWinAnsi(it.tail),false,9.5,SW).forEach(l=>rows.push({t:l,b:false,s:9.5,lh:13,c:[30,41,59]}))}
     if(it.labMeta){rows.push({gap:2});pdfWrap(pdfWinAnsi(it.labMeta),false,8.2,SW).forEach(l=>rows.push({t:l,b:false,s:8.2,lh:11,c:[100,116,139]}))}
     return rows;
@@ -24154,6 +24353,8 @@ function exportPatientRecord(pid){
         const rawRep=r.reportedAt;
         const repTs=rawRep&&!isDateOnly(rawRep)?Date.parse(rawRep):NaN;
         const tm=(Number.isFinite(repTs)&&typeof labIstMins==="function"&&labIstMins(repTs)>0)?stampTime(rawRep):"";
+        const nonRad=r.results.filter(x=>!(x&&/^rad_/i.test(String(x.code||""))));
+        const radOnly=r.results.filter(x=>x&&/^rad_/i.test(String(x.code||"")));
         items.push({
           kind:"lab",
           kindLabel:recKindLabel("lab"),
@@ -24163,7 +24364,8 @@ function exportPatientRecord(pid){
           urgent:!!r.hasCritical,
           title:labPanelsLabel(r)+(labDeptTag(r.dept)?" · "+labDeptTag(r.dept):""),
           pill:r.hasCritical?"Critical":"",
-          labRows:r.results.map(x=>{const d=labResDisp(x);return {n:labName(x),v:d.v,u:d.u,ref:x.tier||x.refText||"",f:x.flag?(labIsCrit(x.flag)?({CRIT_H:"CRITICAL H",CRIT_L:"CRITICAL L",URGENT:"URGENT"})[x.flag]:x.flag==="A"?"Abnormal":x.flag):"",crit:labIsCrit(x.flag),ab:!!x.flag}}),
+          labRows:nonRad.map(x=>{const d=labResDisp(x);return {n:labName(x),v:d.v,u:d.u,ref:x.tier||x.refText||"",f:x.flag?(labIsCrit(x.flag)?({CRIT_H:"CRITICAL H",CRIT_L:"CRITICAL L",URGENT:"URGENT"})[x.flag]:x.flag==="A"?"Abnormal":x.flag):"",crit:labIsCrit(x.flag),ab:!!x.flag}}),
+          radRows:radOnly.map(x=>({n:labName(x),v:labResDisp(x).v})),
           labMeta:[r.collectedAt?`Collected ${stamp(r.collectedAt)}`:"",r.sampleNo?`Sample ${r.sampleNo}`:"",r.editCount?`Edited ×${r.editCount}`:""].filter(Boolean).join(" · ")
         });
       });
@@ -25553,6 +25755,7 @@ function buildCertPdf(m,o){
   const P2Y=y;
   const LX=m.p2labs||{n:0,reports:0,groups:[]};
   const labMode=LX.n?"labs":(m.mode==="death"||m.mode==="abscond")?"none":"empty";
+  const hasNumLabs=LX.groups.some(g=>!g.rad&&g.rows&&g.rows.length);
   const segRuns=(v,lcFirst)=>v.map((s,i)=>{if(typeof s==="string")return {t:s,f:"T"};let t=s.t;if(i===0&&lcFirst)t=mseLc(t);return {t,f:s.hi||s.ab?"TB":s.q?"TI":"T",u:!!(s.ab||s.hi)&&!s.hi,hi:!!s.hi}});
   const end=r=>{while(r.length>1&&!String(r[r.length-1].t).trim())r.pop();const l=r[r.length-1];if(l&&!/[.!?”"]\s*$/.test(l.t))r.push({t:".",f:"T"});return r};
   const nb=s=>String(s).replace(/ /g,"\u00a0");
@@ -25618,8 +25821,10 @@ function buildCertPdf(m,o){
       head("INVESTIGATIONS",labMode==="labs"?"Latest value per test, this admission · "+LX.reports+" report"+(LX.reports===1?"":"s"):"");
       if(labMode==="empty"){para2([{t:"No investigations recorded in Ward Sync this admission.",f:"TI"}],M+14,CW-14,s,lh);y+=C.gap;return}
       const cols=C.lcols,gp=10,cw=(CW-gp*(cols-1))/cols,ls=C.ls,ll=C.llh;
+      const colGroups=LX.groups.filter(g=>!g.rad);
+      const radGroups=LX.groups.filter(g=>g.rad&&g.rows.length);
       const items=[];let dropped=0;
-      LX.groups.forEach(g=>{
+      colGroups.forEach(g=>{
         const gi=[];const add=r=>{gi.push({t:"row",r,g,h:ll});if(C.prev&&r.prev)gi.push({t:"prev",r,g,h:ll})};
         if(g.cp&&C.norm!=="count"&&C.norm!=="none"){ // R1.3.141 urine RE: abnormal rows + one packed line ("Absent: protein, glucose, …")
           g.rows.filter(r=>r.ab).forEach(add);const nm=g.rows.filter(r=>!r.ab);const qa=nm.filter(r=>/^(absent|nil|negative|not seen|none)$/i.test(r.v)),ot=nm.filter(r=>!qa.includes(r));const runs=[];
@@ -25635,34 +25840,54 @@ function buildCertPdf(m,o){
         if(gi.length)items.push({t:"hdr",g,h:ll+2},...gi);
       });
       if(dropped)items.push({t:"note",s:"+"+dropped+" more normal result"+(dropped>1?"s":"")+" not shown",g:null,h:ll});
-      const fill=tg=>{const o=[[]];let h=0;
-        items.forEach((it,i)=>{let need=it.h;const nx=items[i+1];if((it.t==="hdr"||it.t==="row")&&nx&&(it.t==="hdr"||nx.t==="prev"))need+=nx.h;
-          if(it.t==="hdr"){let gh=0;for(let j=i;j<items.length&&(j===i||items[j].t!=="hdr");j++)gh+=items[j].h;if(gh<=tg+0.01)need=gh} // a group that fits a column is never split
-          if(it.t!=="prev"&&h+need>tg+0.01&&o[o.length-1].length){o.push([]);h=0;if(it.t!=="hdr"&&it.g){const c={t:"hdr",g:it.g,contd:1,h:ll+2};o[o.length-1].push(c);h+=c.h}}
-          o[o.length-1].push(it);h+=it.h});return o};
-      const tot=items.reduce((a,b)=>a+b.h,0);let gmax=0,gh=0;items.forEach(it=>{if(it.t==="hdr")gh=0;gh+=it.h;gmax=Math.max(gmax,gh)});
-      let tg=Math.max(tot/cols,ll*2+2,Math.min(gmax,ll*8+2)),CA=fill(tg);
-      for(let k=0;k<600&&CA.length>cols;k++){tg+=ll/3;CA=fill(tg)}
-      const bH=Math.max(...CA.map(c=>c.reduce((a,b)=>a+b.h,0)));
-      brk(bH);const y0=y;
       const fs=Math.max(8,ls-0.4);
-      CA.forEach((c,ci)=>{const x=M+ci*(cw+gp);let yy=y0;c.forEach(it=>{const base=yy+ls;
-        if(it.t==="hdr"){const t=enc(it.g.lb+(it.contd?" (contd.)":""));txt(x,base,t,"HB",fs);const dt=enc(it.g.dm||"");if(dt)txt(x+cw-certW(dt,"H",fs),base,dt,"H",fs,[60,60,60]);line(x,yy+ll+0.6,x+cw,yy+ll+0.6,0.4,[140,140,140])}
-        else if(it.t==="note")txt(x+2,base,enc(it.s),"TI",ls,[60,60,60]);
-        else if(it.t==="pack")drawLine(it.l,x+2,base,ls);
-        else if(it.t==="prev"){const pv=it.r.prev,t=enc("earlier "+pv.v+(pv.fl?" "+pv.fl:"")+" · "+pv.dm);txt(x+cw-3-certW(t,"TI",ls),base,t,"TI",ls,[60,60,60])}
-        else{const r=it.r,vf=r.ab?"TB":"T",fl=enc(r.fl||""),xr=x+cw-3,fw=certW("H","TB",ls)+4,flx=xr-certW("H","TB",ls);
-          const nmF=enc(r.nm),ot=r.old?enc(" ("+r.dm+")"):"",ow=ot?certW(ot,"TI",ls):0;
-          let vs=enc(r.v+(r.u?" "+r.u:"")),vw=certW(vs,vf,ls);
-          if(r.u&&xr-fw-vw<x+Math.min(certW(nmF,"T",ls),26)+ow+4){vs=enc(r.v);vw=certW(vs,vf,ls)}
-          const vx=xr-fw-vw,avail=vx-x-4;let b=nmF;
-          if(certW(b,"T",ls)+ow>avail){while(b.length>2&&certW(b+"…","T",ls)+ow>avail)b=b.slice(0,-1);b=b.replace(/[\s.]+$/,"")+"…"}
-          txt(x,base,b,"T",ls);if(ot)txt(x+certW(b,"T",ls),base,ot,"TI",ls,[70,70,70]);
-          txt(vx,base,vs,vf,ls);if(fl)txt(flx,base,fl,"TB",ls);
-          if(r.crit)rect(vx-1.6,base-ls*0.8,xr-vx+2.6,ls*1.1,0.7);
-          else if(r.ab)line(vx,base+1.5,fl?flx+certW(fl,"TB",ls):vx+vw,base+1.5,0.5)}
-        yy+=it.h})});
-      y=y0+bH+C.gap;
+      if(items.length){
+        const fill=tg=>{const o=[[]];let h=0;
+          items.forEach((it,i)=>{let need=it.h;const nx=items[i+1];if((it.t==="hdr"||it.t==="row")&&nx&&(it.t==="hdr"||nx.t==="prev"))need+=nx.h;
+            if(it.t==="hdr"){let gh=0;for(let j=i;j<items.length&&(j===i||items[j].t!=="hdr");j++)gh+=items[j].h;if(gh<=tg+0.01)need=gh} // a group that fits a column is never split
+            if(it.t!=="prev"&&h+need>tg+0.01&&o[o.length-1].length){o.push([]);h=0;if(it.t!=="hdr"&&it.g){const c={t:"hdr",g:it.g,contd:1,h:ll+2};o[o.length-1].push(c);h+=c.h}}
+            o[o.length-1].push(it);h+=it.h});return o};
+        const tot=items.reduce((a,b)=>a+b.h,0);let gmax=0,gh=0;items.forEach(it=>{if(it.t==="hdr")gh=0;gh+=it.h;gmax=Math.max(gmax,gh)});
+        let tg=Math.max(tot/cols,ll*2+2,Math.min(gmax,ll*8+2)),CA=fill(tg);
+        for(let k=0;k<600&&CA.length>cols;k++){tg+=ll/3;CA=fill(tg)}
+        const bH=Math.max(...CA.map(c=>c.reduce((a,b)=>a+b.h,0)));
+        brk(bH);const y0=y;
+        CA.forEach((c,ci)=>{const x=M+ci*(cw+gp);let yy=y0;c.forEach(it=>{const base=yy+ls;
+          if(it.t==="hdr"){const t=enc(it.g.lb+(it.contd?" (contd.)":""));txt(x,base,t,"HB",fs);const dt=enc(it.g.dm||"");if(dt)txt(x+cw-certW(dt,"H",fs),base,dt,"H",fs,[60,60,60]);line(x,yy+ll+0.6,x+cw,yy+ll+0.6,0.4,[140,140,140])}
+          else if(it.t==="note")txt(x+2,base,enc(it.s),"TI",ls,[60,60,60]);
+          else if(it.t==="pack")drawLine(it.l,x+2,base,ls);
+          else if(it.t==="prev"){const pv=it.r.prev,t=enc("earlier "+pv.v+(pv.fl?" "+pv.fl:"")+" · "+pv.dm);txt(x+cw-3-certW(t,"TI",ls),base,t,"TI",ls,[60,60,60])}
+          else{const r=it.r,vf=r.ab?"TB":"T",fl=enc(r.fl||""),xr=x+cw-3,fw=certW("H","TB",ls)+4,flx=xr-certW("H","TB",ls);
+            const nmF=enc(r.nm),ot=r.old?enc(" ("+r.dm+")"):"",ow=ot?certW(ot,"TI",ls):0;
+            let vs=enc(r.v+(r.u?" "+r.u:"")),vw=certW(vs,vf,ls);
+            if(r.u&&xr-fw-vw<x+Math.min(certW(nmF,"T",ls),26)+ow+4){vs=enc(r.v);vw=certW(vs,vf,ls)}
+            const vx=xr-fw-vw,avail=vx-x-4;let b=nmF;
+            if(certW(b,"T",ls)+ow>avail){while(b.length>2&&certW(b+"…","T",ls)+ow>avail)b=b.slice(0,-1);b=b.replace(/[\s.]+$/,"")+"…"}
+            txt(x,base,b,"T",ls);if(ot)txt(x+certW(b,"T",ls),base,ot,"TI",ls,[70,70,70]);
+            txt(vx,base,vs,vf,ls);if(fl)txt(flx,base,fl,"TB",ls);
+            if(r.crit)rect(vx-1.6,base-ls*0.8,xr-vx+2.6,ls*1.1,0.7);
+            else if(r.ab)line(vx,base+1.5,fl?flx+certW(fl,"TB",ls):vx+vw,base+1.5,0.5)}
+          yy+=it.h})});
+        y=y0+bH+(radGroups.length?4:C.gap);
+      }
+      if(radGroups.length){
+        const rLim=C.lv>=9?140:C.lv>=7?260:0;
+        radGroups.forEach(rg=>{
+          brk(ll+2+ll);
+          const base=y+ls;
+          txt(M,base,enc(rg.lb),"HB",fs);
+          if(rg.dm){const dt=enc(rg.dm);txt(R-certW(dt,"H",fs),base,dt,"H",fs,[60,60,60])}
+          line(M,y+ll+0.6,R,y+ll+0.6,0.4,[140,140,140]);
+          y+=ll+3;
+          rg.rows.forEach(r=>{
+            let bodyTxt=String(r.v||"").replace(/\s+/g," ").trim();
+            if(rLim&&bodyTxt.length>rLim)bodyTxt=bodyTxt.slice(0,rLim).replace(/\s+\S*$/,"")+"… (full text in Ward Sync)";
+            const runs=[{t:r.nm+(r.dm?" ("+r.dm+")":"")+": ",f:"TB"},{t:bodyTxt,f:"T"}];
+            wrap(runs,ls,CW-4,CW-4).forEach(ln=>{brk(ll);drawLine(ln,M+2,y+ls,ls);y+=ll});
+          });
+        });
+        y+=C.gap;
+      }
     };
     // R1.3.143: rating scales, admission -> discharge (printed only when ratings exist; never item answers)
     const SX=m.p2scales||{n:0,lines:[]};
@@ -25670,7 +25895,7 @@ function buildCertPdf(m,o){
       if(C.lv>=4){const runs=[];SX.lines.forEach((l,i)=>{if(i)runs.push({t:" · ",f:"T"});runs.push({t:l.lb+": ",f:"TB"},{t:l.txt,f:"T"})});runs.push({t:".",f:"T"});para2(runs,M,CW,s,lh)}
       else SX.lines.forEach(l=>para2([{t:l.lb+": ",f:"TB"},{t:l.txt+".",f:"T"}],M+14,CW-14,s,lh));
       y+=C.gap};
-    const labKey=()=>{if(labMode!=="labs")return;y+=3;para2([{t:"Key: ",f:"TB"},{t:"underlined bold",f:"TB",u:true},{t:" = outside the printed range (H / L / A = high / low / abnormal) ·  ",f:"T"},{t:"boxed",f:"TB",hi:true},{t:"  = critical value. Latest value per test this admission; earlier dates in brackets.",f:"T"}],M,CW,C.ks,C.kl)};
+    const labKey=()=>{if(labMode!=="labs"||!hasNumLabs)return;y+=3;para2([{t:"Key: ",f:"TB"},{t:"underlined bold",f:"TB",u:true},{t:" = outside the printed range (H / L / A = high / low / abnormal) ·  ",f:"T"},{t:"boxed",f:"TB",hi:true},{t:"  = critical value. Latest value per test this admission; earlier dates in brackets.",f:"T"}],M,CW,C.ks,C.kl)};
     if(!me){
       y+=C.lv?3:6;
       P0([{t:m.mode==="death"?"Not applicable (patient expired).":m.mode==="abscond"?"Mental status examination not applicable (patient absconded).":"Mental status examination at discharge not recorded in Ward Sync; record it by hand below",f:"T"}]);
@@ -25692,8 +25917,8 @@ function buildCertPdf(m,o){
       rect(M,y,CW,bh,0.7,[90,90,90]);let yy=y+pad/2;SL.forEach(l=>{drawLine(l,M+12,yy+s,s);yy+=lh});y+=bh+(C.lv?6:10);
       scl();labs();
       line(M,y,R,y,0.6,[90,90,90],"1 1.6");y+=5;
-      const kr=[{t:"Key: ",f:"TB"},{t:"underlined bold",f:"TB",u:true},{t:" = abnormal finding"+(labMode==="labs"?" / result outside the printed range (H / L / A)":"")+" ·  ",f:"T"},{t:"boxed",f:"TB",hi:true},{t:"  = high-risk finding"+(RS.some(r=>r.hi)?"":" (none at this examination)")+(labMode==="labs"?" / critical value":"")+".",f:"T"}];
-      if(labMode==="labs")kr.push({t:" Investigations: latest value per test this admission; earlier dates in brackets.",f:"T"});
+      const kr=[{t:"Key: ",f:"TB"},{t:"underlined bold",f:"TB",u:true},{t:" = abnormal finding"+(hasNumLabs?" / result outside the printed range (H / L / A)":"")+" ·  ",f:"T"},{t:"boxed",f:"TB",hi:true},{t:"  = high-risk finding"+(RS.some(r=>r.hi)?"":" (none at this examination)")+(hasNumLabs?" / critical value":"")+".",f:"T"}];
+      if(labMode==="labs")kr.push({t:hasNumLabs?" Investigations: latest value per test this admission; earlier dates in brackets.":" Investigations: latest entry per study this admission.",f:"T"});
       if(C.wnl)kr.push({t:" Sections within normal limits are listed together.",f:"T"});else if(C.lv<4)kr.push({t:" Normal sections are printed in full so the record is complete.",f:"T"});
       para2(kr,M,CW,C.ks,C.kl);
     }
@@ -27555,7 +27780,7 @@ function internSnapView(){
       <p class="tiny">INVESTIGATIONS</p>
       ${internLabsHtml(p.id)}
       <div class="btns" style="margin-top:8px"><button class="btn vit-open" type="button" onclick="labOpen('${p.id}')">${hasDr?"Resume report":"Add report"}</button></div>
-      <p class="tiny muted" style="margin-top:8px">Type or scan a lab report. Critical values: tell the resident on duty at once.</p>
+      <p class="tiny muted" style="margin-top:8px">Add lab or radiology (USG, X-Ray, CT, MRI) findings, or scan a lab report. Critical values: tell the resident on duty at once.</p>
     </div>
     </div>`;
 }
@@ -27965,7 +28190,7 @@ function internReportsView(){
   const q=String(ui.iq||"").trim().toLowerCase();
   const list=internSortedList(q);
   return `<div class="intern-home intern-reports">${syncIssuesHtml()}<div class="row" style="margin:0 0 8px"><h2 class="page-title" style="margin:0">Reports</h2><span class="tiny">${list.length}</span></div>
-    <p class="tiny muted" style="margin:0 0 8px">Tap a patient to add or scan an investigation report.</p>
+    <p class="tiny muted" style="margin:0 0 8px">Tap a patient to add lab or radiological investigation findings.</p>
     <input id="iq" type="search" placeholder="Search bed, name, hospital no" value="${esc(ui.iq||"")}" oninput="ui.iq=this.value;render({fromInput:1})" enterkeyhint="search" autocomplete="off" style="margin-bottom:10px">
     ${list.length?list.map(p=>internCardHtml(p,"reports")).join(""):`<div class="card"><p class="sm">${q?"No patients match.":"No patients on the ward."}</p></div>`}</div>`;
 }
@@ -27981,7 +28206,7 @@ function internReportPageView(){
       <p class="tiny">${esc(String(p.age||""))}${esc(p.sex||"")} · ${esc(p.hospitalNo||p.code||"")} · Reports</p></div></div>
     <div class="card intern-acts r16-ir-add"><p class="tiny">ADD A REPORT</p>
       <button class="btn block vit-open" type="button" style="margin-top:8px" onclick="labOpen('${p.id}')">${hasDr?"Resume report":"Add report"}</button>
-      <p class="tiny muted" style="margin-top:8px">Type or scan a lab report. <b>Critical values: tell the resident on duty at once.</b></p></div>
+      <p class="tiny muted" style="margin-top:8px">Add lab or radiology (USG, X-Ray, CT, MRI) findings, or scan a lab report. <b>Critical values: tell the resident on duty at once.</b></p></div>
     <div class="card r16-ir-mine"><p class="tiny">REPORTS YOU ADDED</p>${mine||`<p class="tiny muted" style="margin-top:6px">None yet.</p>`}</div>`;
 }
 function internSortedList(q){
