@@ -960,3 +960,887 @@ test('Radiological investigations category supports USG, X-Ray, CT, MRI, free-te
   assert.ok(pdfStr.includes('intracranial haemorrhage'));
   assert.ok(pdfStr.includes('costophrenic angles sharp'));
 });
+
+test('Minimal visual theme early head init, independent persistence, Appearance UI, and CSS isolation', () => {
+  const headMatch = html.match(/<meta name="color-scheme"[^>]*\/>\s*<script>([\s\S]*?)\/\* V85\.5_CRITICAL_STATUS_RETENTION \*\//);
+  assert.ok(headMatch, 'Early theme init script must exist in <head>');
+  const earlyInitSrc = headMatch[1].trim();
+
+  function makeMockEnv(initialStorage = {}, opts = {}) {
+    const store = new Map(Object.entries(initialStorage));
+    const attrs = new Map();
+    const classSet = new Set(opts.classes || []);
+    let themeColor = '#001c65';
+    const metaEl = {
+      getAttribute(k) { return k === 'content' ? themeColor : null; },
+      setAttribute(k, v) { if (k === 'content') themeColor = String(v); }
+    };
+    const documentElement = {
+      style: {},
+      setAttribute(k, v) { attrs.set(String(k), String(v)); },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      removeAttribute(k) { attrs.delete(String(k)); },
+      classList: {
+        contains(c) { return classSet.has(c); },
+        add(c) { classSet.add(c); },
+        remove(c) { classSet.delete(c); }
+      }
+    };
+    return {
+      store,
+      attrs,
+      classSet,
+      getThemeColor: () => themeColor,
+      localStorage: {
+        getItem(k) { return store.has(k) ? store.get(k) : null; },
+        setItem(k, v) { store.set(String(k), String(v)); },
+        removeItem(k) { store.delete(String(k)); }
+      },
+      document: {
+        documentElement,
+        querySelector(sel) { return sel === 'meta[name="theme-color"]' ? metaEl : null; }
+      }
+    };
+  }
+
+  // 1. Early init defaults to minimal/light/comfortable/violet when storage is empty
+  const envDefault = makeMockEnv();
+  vm.runInContext(earlyInitSrc, vm.createContext({
+    localStorage: envDefault.localStorage,
+    document: envDefault.document
+  }));
+  assert.equal(envDefault.attrs.get('data-style'), 'minimal');
+  assert.equal(envDefault.attrs.get('data-theme'), 'light');
+  assert.equal(envDefault.attrs.get('data-density'), 'comfortable');
+  assert.equal(envDefault.attrs.get('data-palette'), 'violet');
+  assert.equal(envDefault.document.documentElement.style.colorScheme, 'light');
+  assert.equal(envDefault.getThemeColor(), '#ffffff');
+
+  // Explicit 'classic' storage preference is still honoured without Minimal override
+  const envClassic = makeMockEnv({
+    'ward-command-style-v1': 'classic',
+    'ward-command-theme': 'light'
+  });
+  vm.runInContext(earlyInitSrc, vm.createContext({
+    localStorage: envClassic.localStorage,
+    document: envClassic.document
+  }));
+  assert.equal(envClassic.attrs.get('data-style'), 'classic');
+  assert.equal(envClassic.getThemeColor(), '#f6f4f9');
+
+  // 2. Early init applies Minimal Light and Minimal Dark without Classic flash
+  const envMinLight = makeMockEnv({
+    'ward-command-style-v1': 'minimal',
+    'ward-command-theme': 'light',
+    'ward-command-density-v1': 'compact',
+    'ward-command-palette-v1': 'blue'
+  });
+  vm.runInContext(earlyInitSrc, vm.createContext({
+    localStorage: envMinLight.localStorage,
+    document: envMinLight.document
+  }));
+  assert.equal(envMinLight.attrs.get('data-style'), 'minimal');
+  assert.equal(envMinLight.attrs.get('data-theme'), 'light');
+  assert.equal(envMinLight.attrs.get('data-density'), 'compact');
+  assert.equal(envMinLight.attrs.get('data-palette'), 'blue');
+  assert.equal(envMinLight.document.documentElement.style.colorScheme, 'light');
+  assert.equal(envMinLight.getThemeColor(), '#ffffff');
+
+  const envMinDark = makeMockEnv({
+    'ward-command-style-v1': 'minimal',
+    'ward-command-theme': 'ot'
+  });
+  vm.runInContext(earlyInitSrc, vm.createContext({
+    localStorage: envMinDark.localStorage,
+    document: envMinDark.document
+  }));
+  assert.equal(envMinDark.attrs.get('data-style'), 'minimal');
+  assert.equal(envMinDark.attrs.get('data-theme'), 'ot');
+  assert.equal(envMinDark.document.documentElement.style.colorScheme, 'dark');
+  assert.equal(envMinDark.getThemeColor(), '#000000');
+
+  // 3. Extract theme/style/palette/density JS and setupView()
+  const escSnip = html.match(/const esc=s=>[^\n]+/)?.[0];
+  assert.ok(escSnip, 'esc helper must exist in index.html');
+  const themeJsMatch = html.match(/const THEME_KEY="ward-command-theme";[\s\S]*?function setDensity\(d\)\{[\s\S]*?\n\}/);
+  assert.ok(themeJsMatch, 'Theme, style, palette, and density functions must exist in index.html');
+  const setupFnMatch = html.match(/function setupView\(\)\{[\s\S]*?\n\}/);
+  assert.ok(setupFnMatch, 'setupView must exist in index.html');
+
+  const env = makeMockEnv({ 'ward-command-palette-v1': 'green' });
+  let renderCount = 0;
+  const themeCtx = vm.createContext({
+    Object,
+    Array,
+    String,
+    Boolean,
+    localStorage: env.localStorage,
+    document: env.document,
+    ui: { setupTab: 'theme' },
+    canCfg: () => false,
+    user: () => ({ role: 'resident' }),
+    Feedback: { prefs: () => ({ haptic: true, sound: false }) },
+    connectionView: () => '',
+    render: () => { renderCount += 1; }
+  });
+  vm.runInContext(
+    escSnip + '\n' + themeJsMatch[0] + '\n' + setupFnMatch[0] +
+    '\nObject.assign(this, { THEME_KEY, STYLE_KEY, PALETTE_KEY, DENSITY_KEY, PALETTES, currentStyle, applyStyle, setStyle, currentTheme, applyTheme, setTheme, currentPalette, applyPalette, setPalette, currentDensity, applyDensity, setDensity, syncThemeChrome, themeSwatches, setupView });',
+    themeCtx
+  );
+
+  // Initial defaults: Minimal is active by default while preserving saved green palette
+  assert.equal(themeCtx.currentStyle(), 'minimal');
+  themeCtx.applyStyle(themeCtx.currentStyle());
+  themeCtx.applyTheme(themeCtx.currentTheme());
+  themeCtx.applyPalette();
+  assert.equal(env.attrs.get('data-style'), 'minimal');
+  assert.equal(env.attrs.get('data-theme'), 'light');
+  assert.equal(env.attrs.get('data-palette'), 'green');
+  assert.equal(env.getThemeColor(), '#ffffff');
+
+  // Switch to Classic -> updates theme-color to #f6f4f9 while preserving green palette, then switch back to Minimal
+  themeCtx.setStyle('classic');
+  assert.equal(env.store.get('ward-command-style-v1'), 'classic');
+  assert.equal(env.attrs.get('data-style'), 'classic');
+  assert.equal(env.getThemeColor(), '#f6f4f9');
+  themeCtx.setStyle('minimal');
+  assert.equal(env.store.get('ward-command-style-v1'), 'minimal');
+  assert.equal(env.attrs.get('data-style'), 'minimal');
+  assert.equal(env.store.get('ward-command-palette-v1'), 'green');
+  assert.equal(env.attrs.get('data-palette'), 'green');
+  assert.equal(env.getThemeColor(), '#ffffff');
+
+  // Switch to Night while Minimal is active -> dark chrome, stays Minimal
+  themeCtx.setTheme('ot');
+  assert.equal(env.store.get('ward-command-theme'), 'ot');
+  assert.equal(env.attrs.get('data-theme'), 'ot');
+  assert.equal(env.attrs.get('data-style'), 'minimal');
+  assert.equal(env.getThemeColor(), '#000000');
+
+  // Switch Density independently
+  themeCtx.setDensity('compact');
+  assert.equal(env.store.get('ward-command-density-v1'), 'compact');
+  assert.equal(env.attrs.get('data-density'), 'compact');
+
+  // ws-session-loading protects loader #001c65 theme-color
+  env.classSet.add('ws-session-loading');
+  env.document.querySelector('meta[name="theme-color"]').setAttribute('content', '#001c65');
+  themeCtx.syncThemeChrome();
+  assert.equal(env.getThemeColor(), '#001c65');
+  env.classSet.delete('ws-session-loading');
+  themeCtx.syncThemeChrome();
+  assert.equal(env.getThemeColor(), '#000000');
+
+  // Settings -> Appearance HTML under Minimal Dark locks Colour Theme while preserving saved Green label
+  const minimalHtml = themeCtx.setupView();
+  assert.ok(minimalHtml.indexOf('VISUAL STYLE') < minimalHtml.indexOf('APPEARANCE'), 'Visual Style card must appear above Appearance');
+  assert.ok(minimalHtml.includes('class="card palette-card is-style-locked"'));
+  assert.ok(minimalHtml.includes('Your saved colour theme (Green) is preserved for Classic.'));
+  assert.ok(minimalHtml.includes('disabled aria-disabled="true"'));
+  assert.ok(minimalHtml.includes(`onclick="setStyle('classic')"`));
+  assert.ok(minimalHtml.includes(`onclick="setStyle('minimal')"`));
+
+  // Switch back to Classic & Day -> Monochrome palette remains distinct & selectable
+  themeCtx.setStyle('classic');
+  themeCtx.setTheme('light');
+  assert.equal(env.getThemeColor(), '#f6f4f9');
+  assert.equal(env.store.get('ward-command-palette-v1'), 'green');
+  const classicHtml = themeCtx.setupView();
+  assert.ok(!classicHtml.includes('is-style-locked'));
+  assert.ok(classicHtml.includes(`onclick="setPalette('mono')"`));
+  themeCtx.setPalette('mono');
+  assert.equal(env.store.get('ward-command-palette-v1'), 'mono');
+  assert.ok(renderCount >= 5);
+
+  // 4. Verify Minimal stylesheet placement, dark/legacy selectors, and nurse/oa-mode isolation
+  const minStyleMatch = html.match(/<style id="ward-sync-minimal-theme-v1">([\s\S]*?)<\/style>\s*<\/body>/);
+  assert.ok(minStyleMatch, '#ward-sync-minimal-theme-v1 must appear right before </body>');
+  const minCss = minStyleMatch[1];
+  assert.ok(minCss.includes('html[data-style="minimal"]'));
+  assert.ok(minCss.includes('[data-theme="dark"]'));
+  assert.ok(minCss.includes('[data-theme="night"]'));
+  assert.ok(minCss.includes('[data-theme="ot"]'));
+  assert.ok(minCss.includes(':not(.ws-nurse)'));
+  assert.ok(minCss.includes(':not(.oa-mode)'));
+  assert.ok(minCss.includes('.mse-layer .chip.lab-pc.on'));
+
+  // Minimal inherits Classic corner-radius geometry across ALL elements in the app
+  assert.ok(!/border-radius|--radius|--ws-radius|--ws-nav-[a-z-]*radius/.test(minCss), 'Minimal CSS must inherit Classic corner radii across all elements');
+});
+
+test('Wide-screen persistent primary navigation panel and navigation mapping fixes', () => {
+  const pageTabMatch = html.match(/const PAGE_TAB=\{[^}]+\};/);
+  assert.ok(pageTabMatch, 'PAGE_TAB must exist in index.html');
+  const navBlockMatch = html.match(/function wardSyncIsDesktopNavWide\(\)\{[\s\S]*?function wsMoreMobileView\(\)\{[\s\S]*?\n\}/);
+  assert.ok(navBlockMatch, 'Wide-screen nav helpers must exist in index.html');
+  const iconPackMatch = html.match(/const WS_ICON_PATHS=\{[\s\S]*?function navIco\(name\)\{[^\n]+\}/);
+  assert.ok(iconPackMatch, 'Icon helpers must exist in index.html');
+
+  const routeObj = { page: 'home', id: null };
+  const uiObj = { ctab: 'in', disListOnly: false, setupTab: 'theme', bdftMode: 'readonly' };
+  const SObj = { userId: 'u1', unit: { name: 'Psychiatry Ward' } };
+  let wideDesktop = true;
+
+  const navCtx = vm.createContext({
+    Object,
+    Array,
+    Set,
+    String,
+    Boolean,
+    Date,
+    encodeURIComponent,
+    document: { querySelector: () => null },
+    window: {
+      matchMedia(q) {
+        return { matches: wideDesktop ? true : q.includes('768px') };
+      }
+    },
+    history: { pushState() {}, replaceState() {} },
+    S: SObj,
+    ui: uiObj,
+    route: routeObj,
+    nav: { tab: 'home', stack: [] },
+    esc: s => String(s == null ? '' : s),
+    hasResidentPermission: () => true,
+    isConsultant: () => false,
+    isIntern: () => false,
+    canAdmin: () => true,
+    canWrite: () => true,
+    canBroadcast: () => true,
+    isEveningDuty: () => true,
+    go: (page, id) => { routeObj.page = page; routeObj.id = id || null; },
+    render: () => {},
+    bdftOpenReadOnly: () => { uiObj.bdftMode = 'readonly'; routeObj.page = 'bdft'; },
+    bdftOpenSetup: () => { uiObj.bdftMode = 'setup'; routeObj.page = 'bdft'; },
+    wardView: () => 'WARD_VIEW',
+    usersView: () => 'USERS_VIEW',
+    fixedBedsAdminView: () => 'FIXEDBEDS_VIEW',
+    setupView: () => 'SETUP_VIEW:' + uiObj.setupTab,
+    aboutView: () => 'ABOUT_VIEW',
+    connectionView: () => 'CONNECTION_VIEW',
+    profileView: () => 'PROFILE_VIEW',
+    pgtsView: () => 'PGTS_VIEW',
+    wardRostersView: () => 'ROSTERS_VIEW',
+    censusView: () => `CENSUS_VIEW:${uiObj.ctab}:${uiObj.disListOnly}`,
+    observeView: () => 'OBSERVE_VIEW',
+    ectView: () => 'ECT_VIEW',
+    myOrdersView: () => 'MYORDERS_VIEW',
+    bdftView: () => `BDFT_VIEW:${uiObj.bdftMode}`,
+    handoverView: () => 'HANDOVER_VIEW',
+    tasksView: () => 'TASKS_VIEW',
+    activityView: () => 'ACTIVITY_VIEW',
+    broadcastView: () => 'BROADCAST_VIEW'
+  });
+
+  vm.runInContext(
+    pageTabMatch[0] + '\n' + iconPackMatch[0] + '\n' + navBlockMatch[0] +
+    '\nObject.assign(this, { PAGE_TAB, WS_ICON_PACK_IDS, WS_MORE_PAGES, wardSyncIsDesktopNavWide, wardSyncIsPatientSplitWide, wardSyncIsMoreTabletWide, wsNavActiveKey, reportsView, wsSelectMoreItem, wsMoreItemHeader, wsRenderMoreContent, wsMoreMenuHtml, wsMoreMasterDetailView, wsMoreMobileView, ico });',
+    navCtx
+  );
+
+  // 1. Audit fixes on PAGE_TAB & WS_MORE_PAGES
+  assert.equal(navCtx.PAGE_TAB.pedit, 'patients');
+  assert.equal(navCtx.PAGE_TAB.handover, 'more');
+  assert.equal(navCtx.PAGE_TAB.reports, 'more');
+  assert.ok(navCtx.WS_MORE_PAGES.includes('bdft'));
+  assert.ok(navCtx.WS_MORE_PAGES.includes('reports'));
+
+  // 2. Icons exist for rosters, reports, and connection (fixed previously blank connection icon)
+  assert.ok(navCtx.ico('connection').includes('#icon-connection'));
+  assert.ok(navCtx.ico('rosters').includes('#icon-report-month'));
+  assert.ok(navCtx.ico('reports').includes('#icon-export-monthly-report'));
+
+  // 3. Persistent desktop menu includes Home -> Log out without Ward Setup duplicate
+  const desktopMenu = navCtx.wsMoreMenuHtml('home', { desktop: true });
+  assert.ok(desktopMenu.includes("wsSelectMoreItem('home')"));
+  assert.ok(desktopMenu.includes("wsSelectMoreItem('patients')"));
+  assert.ok(desktopMenu.includes('Ward Settings'));
+  assert.ok(!desktopMenu.includes('Ward Setup'), 'Duplicate Ward Setup item must be removed');
+  assert.ok(desktopMenu.includes('bdftOpenReadOnly()'));
+  assert.ok(desktopMenu.includes('bdftOpenSetup()'));
+  assert.ok(desktopMenu.includes('askLogout()'));
+  assert.equal((desktopMenu.match(/class="ws-more-item-btn is-selected"/g) || []).length, 1);
+
+  // Portrait More panel does not duplicate Home/Patients since portrait rail handles them
+  wideDesktop = false;
+  const portraitMenu = navCtx.wsMoreMenuHtml('ward', { desktop: false });
+  assert.ok(!portraitMenu.includes("wsSelectMoreItem('home')"));
+  assert.ok(!portraitMenu.includes("wsSelectMoreItem('patients')"));
+  assert.ok(portraitMenu.includes('Ward Settings'));
+  assert.ok(portraitMenu.includes('askLogout()'));
+  wideDesktop = true;
+
+  // 4. BDFT and Recent Discharges content mapping fixes
+  uiObj.bdftMode = 'setup';
+  assert.equal(navCtx.wsRenderMoreContent('bdft_setup'), 'BDFT_VIEW:setup');
+  uiObj.bdftMode = 'readonly';
+  assert.equal(navCtx.wsRenderMoreContent('bdft'), 'BDFT_VIEW:readonly');
+
+  uiObj.ctab = 'out';
+  uiObj.disListOnly = true;
+  assert.equal(navCtx.wsRenderMoreContent('census'), 'CENSUS_VIEW:out:true', 'Census render must not clobber Recent Discharges state');
+  assert.ok(navCtx.wsMoreItemHeader('census').includes('Recent Discharges'));
+
+  // Clicking Admit Patient explicitly resets to Admit view
+  navCtx.wsSelectMoreItem('census');
+  assert.equal(uiObj.ctab, 'in');
+  assert.equal(uiObj.disListOnly, false);
+
+  // 5. Active key resolution across routes (single deterministic selection)
+  const routeExpectations = [
+    [{ page: 'home', id: null }, 'home'],
+    [{ page: 'patients', id: null }, 'patients'],
+    [{ page: 'snap', id: 'p1' }, 'patients'],
+    [{ page: 'record', id: 'p1' }, 'patients'],
+    [{ page: 'dsummary', id: 'p1' }, 'patients'],
+    [{ page: 'pedit', id: 'p1' }, 'patients'],
+    [{ page: 'ward', id: 'beds' }, 'ward'],
+    [{ page: 'reports', id: null }, 'reports']
+  ];
+  for (const [r, expected] of routeExpectations) {
+    routeObj.page = r.page;
+    routeObj.id = r.id;
+    assert.equal(navCtx.wsNavActiveKey(true), expected);
+  }
+  routeObj.page = 'bdft';
+  uiObj.bdftMode = 'readonly';
+  assert.equal(navCtx.wsNavActiveKey(true), 'bdft');
+  uiObj.bdftMode = 'setup';
+  assert.equal(navCtx.wsNavActiveKey(true), 'bdft_setup');
+
+  // 6. Vertical & landscape tablet shell omits legacy .side-nav and renders persistent .ws-desktop-nav-pane
+  assert.equal(navCtx.wardSyncIsDesktopNavWide(), true);
+  assert.equal(navCtx.wardSyncIsPatientSplitWide(), true);
+  wideDesktop = false; // 768px vertical / portrait tablet still enables persistent desktop nav, without 3-pane patient split
+  assert.equal(navCtx.wardSyncIsDesktopNavWide(), true);
+  assert.equal(navCtx.wardSyncIsPatientSplitWide(), false);
+  wideDesktop = true;
+
+  const deskStyleMatch = html.match(/<style id="ward-sync-desktop-persistent-nav">([\s\S]*?)<\/style>/);
+  assert.ok(deskStyleMatch, '#ward-sync-desktop-persistent-nav must exist');
+  assert.ok(deskStyleMatch[1].includes('@media (min-width:768px)'));
+  assert.ok(deskStyleMatch[1].includes('html.ws-resident-tablet.ws-desktop-nav #app.app > .side-nav'));
+  assert.ok(deskStyleMatch[1].includes('display:none!important'));
+  assert.ok(deskStyleMatch[1].includes('.ws-desktop-nav-pane'));
+  assert.ok(deskStyleMatch[1].includes('.ws-snap-back-bar'));
+  assert.ok(html.includes('const sideNavHtml=desktopNav?"":`<aside class="side-nav"'));
+});
+
+test('Office Admin roster management redesign: landing page, 5-step wizard, PGT Excel grid, Faculty table, Word export, and resident viewer compatibility', async () => {
+  const oaConstMatch = html.match(/const OA=\{[\s\S]*?\};/);
+  const oaTemplateSliceMatch = html.match(/function oaStatus\([\s\S]*?function oaDate\([\s\S]*?\n\}/);
+  const oaHelpersSliceMatch = html.match(/function oaTemplateContent\(type\)\{[\s\S]*?(?=(?:async )?function oaSaveGroupSet\()/);
+  const oaDateSliceMatch = html.match(/function oaFormatDMY\(value\)\{[\s\S]*?(?=function oaRosterForm\(\)\{)/);
+  const oaPersistSliceMatch = html.match(/function oaGenerateDates\([\s\S]*?(?=(?:async )?function oaDispatchRosterNotification\()/);
+  const oaDocxSliceMatch = html.match(/function oaXml\([\s\S]*?(?=function oaQueueFilter\()/);
+  const wardViewerSliceMatch = html.match(/function wardRosterNormalName\([\s\S]*?(?=function wardRostersView\()/);
+
+  assert.ok(oaConstMatch && oaTemplateSliceMatch && oaHelpersSliceMatch && oaDateSliceMatch && oaPersistSliceMatch && oaDocxSliceMatch && wardViewerSliceMatch, 'All Office Admin roster blocks must be extractable');
+
+  const toasts = [];
+  let confirmResponse = true;
+  let lastRenderCount = 0;
+  const elements = new Map();
+  const oaCtx = {
+    Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON, Error, Intl, Promise, URL, Blob, TextEncoder,
+    clearTimeout, setTimeout,
+    CAL_ICON: '<svg/>',
+    S: { userId: 'res-1', residents: [] },
+    configuration: null,
+    abbreviations: null,
+    user: () => null,
+    bdftNormDoctorName: v => String(v || '').replace(/^dr[\.\s]+/i, '').trim().toLowerCase(),
+    esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    oaEsc: v => oaCtx.esc(v),
+    toast: (msg, kind) => toasts.push({ msg, kind }),
+    confirm: () => confirmResponse,
+    render: () => { lastRenderCount++; },
+    requestAnimationFrame: fn => fn && fn(),
+    navigator: { onLine: true, clipboard: null },
+    document: {
+      activeElement: null,
+      body: {},
+      getElementById: id => elements.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    window: { innerHeight: 900, innerWidth: 1400 },
+    wardRosterAnnotationReadAll: () => ({}),
+    wardRosterAnnotationValue: () => ({ note: '', color: '' })
+  };
+  const savedDb = new Map();
+  let mockIdSeq = 1;
+  oaCtx.oaRpc = async (name, args) => {
+    if (name === 'office_admin_save_roster_draft') {
+      const id = args.p_roster_id || ('draft-' + (mockIdSeq++));
+      const storedContent = JSON.parse(JSON.stringify(args.p_content || {}));
+      if (args.p_roster_type === 'pgt_monthly') {
+        storedContent.groups = (storedContent.groups || []).map(g => ({
+          ...g,
+          members: (g.members || []).map(m => {
+            const u = users.find(x => x.id === m.residentId) || {};
+            return { ...m, name: u.display_name || m.name || '', abbr: u.bdft_short || m.abbr || '' };
+          })
+        }));
+      }
+      savedDb.set(id, {
+        id,
+        roster_type: args.p_roster_type,
+        status: 'draft',
+        version: savedDb.get(id)?.version || 1,
+        period_start: args.p_period_start,
+        period_end: args.p_period_end,
+        title: args.p_title,
+        reference_number: args.p_reference_number ? args.p_reference_number.trim() : null,
+        issue_date: args.p_issue_date,
+        content: storedContent
+      });
+      return id;
+    }
+    if (name === 'office_admin_get_roster') {
+      return { ok: true, roster: savedDb.get(args.p_roster_id) || null };
+    }
+    throw new Error('Unexpected RPC ' + name);
+  };
+  oaCtx.requestAnimationFrame = fn => fn && fn();
+  vm.createContext(oaCtx);
+  const oaScript = [
+    oaConstMatch[0],
+    oaTemplateSliceMatch[0],
+    oaHelpersSliceMatch[0],
+    oaDateSliceMatch[0],
+    oaPersistSliceMatch[0],
+    'function oaDispatchRosterNotification(){}',
+    oaDocxSliceMatch[0],
+    wardViewerSliceMatch[0],
+    'Object.assign(this, { OA, oaRosterLifecycleMeta, oaFilterRosters, oaRosterLineage, oaRosterList, oaResetSheetState, oaGenerateDatesForContent, oaSheetAddRowAt, oaSheetRemoveRowsAt, oaSheetAddColumnAt, oaSheetRenameColumnAt, oaSheetRemoveColumnAt, oaSheetCopyRange, oaSheetPasteTsv, oaSheetFillDownRange, oaSheetPushUndo, oaSheetUndoState, oaSheetRedoState, oaSheetBuildAcItems, oaValidateRoster, oaRosterWizardView, oaWizardGoStep, oaSwitchDraftRosterType, oaWizardApplyMonth, oaWizardSetFacultyWeek, oaSyncRosterMeta, oaReadRosterForm, oaPersistCurrentDraft, oaRosterPreviewContent, oaBuildDocxDocumentXml, wardRosterTable, wardRosterMyDuties, wardRosterPersonalIdentity, oaTemplateContent, oaEnsureRosterContent, oaIsAutoRosterTitle, oaAutoSyncDatesIfEmpty, oaDateInput });'
+  ].join('\n');
+  vm.runInContext(oaScript, oaCtx);
+
+  const users = [
+    { id: 'res-1', username: 'drdas', display_name: 'Dr. R. Das', role: 'resident', active: true, bdft_short: 'RD', bdft_batch: '2nd Year' },
+    { id: 'res-2', username: 'drsen', display_name: 'Dr. S. Sen', role: 'resident', active: true, bdft_short: 'SS', bdft_batch: '1st Year' },
+    { id: 'con-1', username: 'profroy', display_name: 'Dr. Roy', full_name: 'Prof. A. Roy', role: 'consultant', active: true, designation: 'Professor & HOD', phone: '9876543210' },
+    { id: 'con-2', username: 'drpaul', display_name: 'Dr. Paul', full_name: 'Dr. B. Paul', role: 'consultant', active: true, designation: 'Assistant Professor', phone: '' }
+  ];
+  oaCtx.OA.users = users;
+  oaCtx.OA.groupSets = [
+    { id: 'gs-1', name: 'Standard PGT Groups', groups: [{ name: 'Group A', members: [{ residentId: 'res-1' }] }, { name: 'Group B', members: [{ residentId: 'res-2' }] }] }
+  ];
+
+  // 1. Landing page lifecycle, search, period/status filtering, lineage & zero revoke actions
+  const today = '2026-12-16';
+  const sampleRosters = [
+    { id: 'r-pgt-act', roster_type: 'pgt_monthly', title: 'PGT Duty Roster – December 2026', reference_number: 'AMCH/12', period_start: '2026-12-01', period_end: '2026-12-31', status: 'published', is_current: true, version: 2, revision_of: 'r-pgt-v1', updated_at: '2026-12-01T09:00:00Z' },
+    { id: 'r-pgt-v1', roster_type: 'pgt_monthly', title: 'PGT Duty Roster – December 2026', reference_number: 'AMCH/11', period_start: '2026-12-01', period_end: '2026-12-31', status: 'published', is_current: false, version: 1, updated_at: '2026-11-30T10:00:00Z' },
+    { id: 'r-pgt-draft', roster_type: 'pgt_monthly', title: 'PGT Duty Roster – January 2027 Draft', reference_number: 'AMCH/01', period_start: '2027-01-01', period_end: '2027-01-31', status: 'draft', is_current: false, version: 3, revision_of: 'r-pgt-act', updated_at: '2026-12-16T11:00:00Z' },
+    { id: 'r-fac-sch', roster_type: 'faculty_weekly', title: 'Faculty Roster – Next Week', reference_number: 'FAC/52', period_start: '2026-12-21', period_end: '2026-12-27', status: 'published', is_current: false, version: 1, updated_at: '2026-12-15T12:00:00Z' }
+  ];
+  oaCtx.OA.allRosters = sampleRosters;
+  assert.equal(oaCtx.oaRosterLifecycleMeta(sampleRosters[0], today).key, 'active');
+  assert.equal(oaCtx.oaRosterLifecycleMeta(sampleRosters[1], today).key, 'archived');
+  assert.equal(oaCtx.oaRosterLifecycleMeta(sampleRosters[2], today).key, 'draft');
+  assert.equal(oaCtx.oaRosterLifecycleMeta(sampleRosters[3], today).key, 'scheduled');
+
+  const draftOnly = oaCtx.oaFilterRosters(sampleRosters, { status: 'draft' }, today);
+  assert.deepEqual(draftOnly.map(r => r.id), ['r-pgt-draft']);
+  const decFilter = oaCtx.oaFilterRosters(sampleRosters, { period: '2026-12', search: 'AMCH/12' }, today);
+  assert.deepEqual(decFilter.map(r => r.id), ['r-pgt-act']);
+  const lineage = oaCtx.oaRosterLineage(sampleRosters, 'r-pgt-act');
+  assert.deepEqual(lineage.map(r => r.version), [2, 1], 'Revision history stays scoped to same roster period and never mixes adjacent months');
+
+  const landingHtml = oaCtx.oaRosterList();
+  assert.ok(landingHtml.includes('PGT Duty Rosters'));
+  assert.ok(landingHtml.includes('Faculty Duty Rosters'));
+  assert.ok(landingHtml.includes('Last Modified'));
+  assert.ok(landingHtml.includes('Continue editing'));
+  assert.ok(landingHtml.includes('Edit revision'));
+  assert.ok(landingHtml.includes('History'));
+  assert.ok(landingHtml.includes('Rollback'));
+  assert.ok(!/oaRevoke|Revoke roster/i.test(landingHtml), 'Landing page must never introduce a revoke action');
+
+  // 2. 5-stage guided workflow, type switching & full-month date generation preserving assignments
+  const pgtContent = oaCtx.oaTemplateContent('pgt_monthly');
+  pgtContent.groups = [{ name: 'Group A', members: [{ residentId: 'res-1', name: 'Dr. R. Das', abbr: 'RD' }] }, { name: 'Group B', members: [{ residentId: 'res-2', name: 'Dr. S. Sen', abbr: 'SS' }] }];
+  oaCtx.OA.editing = { id: null, roster_type: 'pgt_monthly', status: 'draft', version: 1, period_start: '', period_end: '', title: 'PGT Duty Roster', reference_number: 'AMCH/DEC', issue_date: '2026-12-01', content: pgtContent };
+  oaCtx.OA.wizardStep = 1;
+  oaCtx.oaResetSheetState(pgtContent);
+
+  // Switch new unsaved roster to faculty_weekly and back to pgt_monthly
+  oaCtx.oaSwitchDraftRosterType('faculty_weekly');
+  assert.equal(oaCtx.OA.editing.roster_type, 'faculty_weekly');
+  assert.ok(oaCtx.OA.editing.content.columns.includes('Faculty / VP'));
+  oaCtx.oaSwitchDraftRosterType('pgt_monthly');
+  assert.equal(oaCtx.OA.editing.roster_type, 'pgt_monthly');
+  assert.deepEqual(Array.from(oaCtx.OA.editing.content.columns), ['DATE', 'DAY', 'OPD', 'DTC 10-12', 'ECT', 'SUICIDE 8-2', 'SUICIDE 2-8', '2-10 PM', '10 PM to 8 AM']);
+
+  // Apply December 2026 (31 days) & edit cells
+  oaCtx.oaWizardApplyMonth('2026-12');
+  assert.equal(oaCtx.OA.editing.period_start, '2026-12-01');
+  assert.equal(oaCtx.OA.editing.period_end, '2026-12-31');
+  assert.equal(oaCtx.OA.editing.content.rows.length, 31);
+  assert.equal(oaCtx.OA.editing.content.rows[0][0], '01-12-26');
+  assert.equal(oaCtx.OA.editing.content.rows[30][0], '31-12-26');
+
+  oaCtx.OA.editing.content.rows[0][2] = 'RD';
+  oaCtx.OA.editing.content.rows[0][3] = 'Group A';
+  // Re-syncing dates preserves existing duty assignments on matching dates
+  oaCtx.oaGenerateDatesForContent(oaCtx.OA.editing.content, '2026-12-01', '2026-12-31', { preserveExisting: true });
+  assert.equal(oaCtx.OA.editing.content.rows[0][2], 'RD');
+  assert.equal(oaCtx.OA.editing.content.rows[0][3], 'Group A');
+
+  // Step navigation preserves data cleanly across all 5 steps & serializes for backend
+  for (const step of [1, 2, 3, 4, 5]) {
+    oaCtx.oaWizardGoStep(step);
+    const view = oaCtx.oaRosterWizardView();
+    assert.ok(view.includes(`Step ${step} of 5`));
+  }
+  oaCtx.OA.editing.content.notes = ['Mutual duty exchange requires prior permission.'];
+  oaCtx.OA.editing.content.adminRemarks = 'Approved by office supervisor';
+  const payload = oaCtx.oaReadRosterForm(true);
+  assert.equal(payload.p_roster_type, 'pgt_monthly');
+  assert.equal(payload.p_period_start, '2026-12-01');
+  assert.equal(payload.p_content.rows[0][2], 'RD');
+  assert.equal(payload.p_content.adminRemarks, 'Approved by office supervisor');
+
+  // 3. PGT spreadsheet operations: Add/Remove/Rename columns & rows, TSV Copy/Paste, Fill-down, Undo/Redo, Autocomplete & Validation
+  const c = oaCtx.OA.editing.content;
+  const sh = oaCtx.OA._sheet;
+  oaCtx.oaSheetPushUndo(sh, c);
+  const customColIdx = oaCtx.oaSheetAddColumnAt(c, 'Emergency Call', 9);
+  assert.equal(customColIdx, 9);
+  assert.equal(c.columns[9], 'Emergency Call');
+  assert.equal(c.rows[0].length, 10);
+
+  // Mandatory columns 0 (DATE) and 1 (DAY) must reject rename & removal
+  assert.throws(() => oaCtx.oaSheetRenameColumnAt(c, 0, 'Date2'), /cannot be renamed/i);
+  assert.throws(() => oaCtx.oaSheetRemoveColumnAt(c, 1), /cannot be removed/i);
+
+  oaCtx.oaSheetRenameColumnAt(c, customColIdx, 'Emergency / ICU');
+  assert.equal(c.columns[customColIdx], 'Emergency / ICU');
+
+  // Copy & Multi-cell TSV paste + Fill down + Undo/Redo
+  oaCtx.oaSheetPushUndo(sh, c);
+  const tsv = 'RD\tSS\nA\tB';
+  const pasteRes = oaCtx.oaSheetPasteTsv(c, 1, 2, tsv, null);
+  assert.equal(pasteRes.changedCells, 4);
+  assert.equal(c.rows[1][2], 'RD');
+  assert.equal(c.rows[2][3], 'B');
+
+  oaCtx.oaSheetPushUndo(sh, c);
+  const fillCount = oaCtx.oaSheetFillDownRange(c, { minR: 1, maxR: 3, minC: 2, maxC: 2 }, false);
+  assert.equal(fillCount, 2); // row 2 col 2 ('A' -> 'RD') and row 3 col 2 ('' -> 'RD')
+  assert.equal(c.rows[3][2], 'RD');
+
+  assert.equal(oaCtx.oaSheetUndoState(sh, c), true);
+  assert.equal(c.rows[2][2], 'A');
+  assert.equal(c.rows[3][2], '');
+  assert.equal(oaCtx.oaSheetRedoState(sh, c), true);
+  assert.equal(c.rows[3][2], 'RD');
+
+  oaCtx.oaSheetRemoveColumnAt(c, customColIdx);
+  assert.equal(c.columns.length, 9);
+
+  const appendedIdx = oaCtx.oaSheetAddRowAt(c, c.rows.length - 1, true);
+  assert.equal(appendedIdx, 31);
+  assert.equal(c.rows[31][0], '01-01-27'); // auto-prefilled next day!
+  oaCtx.oaSheetRemoveRowsAt(c, [31]);
+  assert.equal(c.rows.length, 31);
+
+  // Autocomplete resolves multi-token prefixes & codes
+  const ac = oaCtx.oaSheetBuildAcItems(c, 'RD + S');
+  assert.equal(ac.prefix, 'RD + ');
+  assert.ok(ac.items.some(it => it.value === 'SS'));
+
+  // Validation flags duplicate assignment on same date + unknown code (non-blocking)
+  c.rows[4][2] = 'RD';
+  c.rows[4][4] = 'RD';
+  c.rows[5][2] = 'UNKNOWN_XYZ';
+  const val = oaCtx.oaValidateRoster(oaCtx.OA.editing, users, today);
+  assert.equal(val.errorCount, 0);
+  assert.ok(val.issues.some(i => i.row === 4 && i.col === 4 && /also assigned/i.test(i.message)));
+  assert.ok(val.issues.some(i => i.row === 5 && i.col === 2 && /does not match/i.test(i.message)));
+
+  // 4. Faculty roster combined Day/Date & Phone under Name in A4 Preview, OOXML Word XML & Resident viewer
+  const facContent = oaCtx.oaTemplateContent('faculty_weekly');
+  facContent.rows = [['Monday', '21-12-26', 'Prof. A. Roy', 'Dr. B. Paul', 'On call']];
+  facContent.facultyAssignments = [
+    { row: 0, column: 2, consultantId: 'con-1' },
+    { row: 0, column: 3, consultantId: 'con-2' }
+  ];
+  facContent.facultyContacts = { 'con-1': { fullName: 'Prof. A. Roy', phone: '9876543210', designation: 'Professor & HOD' } };
+  facContent.notes = ['Emergency referrals covered 24x7.'];
+  const facRoster = { id: 'r-fac-1', roster_type: 'faculty_weekly', status: 'published', is_current: true, period_start: '2026-12-21', period_end: '2026-12-27', title: 'Faculty Roster – Dec W3', reference_number: 'AMCH/FAC/51', issue_date: '2026-12-18', content: facContent };
+  oaCtx.OA.editing = facRoster;
+
+  const facPreview = oaCtx.oaRosterPreviewContent(facContent, facRoster);
+  assert.ok(facPreview.includes('Day / Date'));
+  assert.ok(facPreview.includes('Prof. A. Roy'));
+  assert.ok(facPreview.includes('9876543210'));
+  assert.ok(facPreview.includes('<b>Notes</b>'), 'Faculty preview uses Notes heading');
+
+  const facDocXml = oaCtx.oaBuildDocxDocumentXml(facRoster, facContent);
+  assert.ok(facDocXml.includes('Day / Date'));
+  assert.ok(facDocXml.includes('Prof. A. Roy'));
+  assert.ok(facDocXml.includes('Ph. 9876543210'));
+  assert.ok(facDocXml.includes('w:w="11906" w:h="16838"'), 'Word export uses A4 portrait dimensions');
+
+  const pgtDocXml = oaCtx.oaBuildDocxDocumentXml(oaCtx.OA.editing = { roster_type: 'pgt_monthly', period_start: '2026-12-01', period_end: '2026-12-31', title: 'PGT Dec', reference_number: 'R1', issue_date: '2026-12-01' }, c);
+  assert.ok(pgtDocXml.includes('w:trHeight w:val="232"'), '31-day PGT Word export compacts row height to stay on single A4 page');
+  c.rows[0][2] = 'Group D';
+  const wideOpdXml = oaCtx.oaBuildDocxDocumentXml(oaCtx.OA.editing, c);
+  assert.ok(wideOpdXml.includes('w:gridCol w:w="1100"'), 'OPD column expands dynamically so Group A-D fits on one single line without wrapping');
+  c.rows[6][5] = 'CP';
+  assert.ok(!oaCtx.oaValidateRoster(oaCtx.OA.editing, users, today).issues.some(i => i.row === 6 && i.col === 5), 'Institutional token CP is accepted cleanly');
+  assert.ok(pgtDocXml.includes('Group A') && pgtDocXml.includes('Dr. R. Das (RD)'));
+
+  // Resident & consultant wardRosterTable / wardRosterMyDuties compatibility preserved
+  const residentFacHtml = oaCtx.wardRosterTable(facRoster);
+  assert.ok(residentFacHtml.includes('Day / Date'));
+  assert.ok(residentFacHtml.includes('Prof. A. Roy'));
+  assert.ok(residentFacHtml.includes('Phone: 9876543210'));
+
+  const publishedPgt = {
+    roster_type: 'pgt_monthly',
+    content: {
+      ...c,
+      groups: [
+        { name: 'Group A', members: [{ residentId: 'res-1', name: 'Dr. R. Das', abbr: 'RD' }] },
+        { name: 'Group B', members: [{ residentId: 'res-2', name: 'Dr. S. Sen', abbr: 'SS' }] }
+      ]
+    }
+  };
+  const residentPgtHtml = oaCtx.wardRosterMyDuties(publishedPgt);
+  assert.ok(residentPgtHtml.includes('01 Dec') && residentPgtHtml.includes('OPD') && residentPgtHtml.includes('DTC'));
+
+  // 5. Audit regression checks: date/month auto-generation, leap Feb, custom title preservation, legacy Faculty preservation & save round-trip verification
+  assert.equal(oaCtx.oaIsAutoRosterTitle('PGT Duty Roster – December 2026'), true);
+  assert.equal(oaCtx.oaIsAutoRosterTitle('PGT Duty Roster- NOVEMBER.26'), false);
+  assert.equal(oaCtx.oaIsAutoRosterTitle('PGT Duty Roster – Dec First Half'), false);
+
+  // Manual start + end dates trigger automatic row generation on Step 1 -> Step 2
+  oaCtx.OA.editing = { id: null, roster_type: 'pgt_monthly', status: 'draft', version: 1, period_start: '2028-02-01', period_end: '2028-02-29', title: 'PGT Duty Roster – Custom Exam Schedule', reference_number: 'AMCH/FEB28', issue_date: '2028-01-25', content: oaCtx.oaTemplateContent('pgt_monthly') };
+  oaCtx.OA.editing.content.groups = [{ name: 'Group A', members: [{ residentId: 'res-1' }] }];
+  oaCtx.OA.wizardStep = 1;
+  oaCtx.oaWizardGoStep(2);
+  assert.equal(oaCtx.OA.editing.content.rows.length, 29, 'Leap-year February auto-generates 29 rows on step transition');
+  assert.equal(oaCtx.OA.editing.title, 'PGT Duty Roster – Custom Exam Schedule', 'Custom title must not be overwritten during sync');
+
+  // Legacy Faculty roster with missing facultyContacts retains legacy c.faculty phones across oaEnsureRosterContent & preview
+  const legacyFac = {
+    id: 'legacy-fac', roster_type: 'faculty_weekly', status: 'published', is_current: false,
+    period_start: '2026-10-05', period_end: '2026-10-11', title: 'Faculty Roster – Oct W1', reference_number: null, issue_date: '2026-10-03',
+    content: {
+      institution: 'ASSAM MEDICAL COLLEGE & HOSPITAL, DIBRUGARH', department: 'DEPARTMENT OF PSYCHIATRY', subtitle: 'Faculty Roster',
+      columns: ['Day', 'Date', 'Faculty / VP', 'Resident Physician / GDMO'],
+      rows: [['Monday', '05-10-26', 'Dr. Retired Consultant', 'Dr. X. Y']],
+      faculty: [{ consultantId: 'old-con', fullName: 'Dr. Retired Consultant', phone: '9999900000' }],
+      facultyAssignments: [], facultyContacts: {}, notes: ['Legacy note'], groups: []
+    }
+  };
+  oaCtx.OA.editing = legacyFac;
+  const legacyNorm = oaCtx.oaEnsureRosterContent();
+  assert.equal(legacyNorm.faculty.length, 1, 'Legacy faculty records must not be wiped before rendering/exporting');
+  const legacyPrev = oaCtx.oaRosterPreviewContent(legacyNorm, legacyFac);
+  assert.ok(legacyPrev.includes('9999900000') && legacyPrev.includes('Day / Date'));
+
+  // Assigned Faculty preview hides duplicate bottom Faculty block
+  const modernPrev = oaCtx.oaRosterPreviewContent(facContent, facRoster);
+  assert.ok(!modernPrev.includes('oa-faculty-preview'), 'Modern Faculty table with inline phones does not duplicate Faculty list underneath');
+
+  // End-to-end save persistence verification round-trips metadata, server-snapshotted groups, rows, notes & adminRemarks
+  const draftToSave = {
+    id: null, roster_type: 'pgt_monthly', status: 'draft', version: 1,
+    period_start: '2026-12-01', period_end: '2026-12-31',
+    title: 'PGT Duty Roster – December 2026 (Audit)', reference_number: 'AMCH/PSY/AUD', issue_date: '2026-11-30',
+    content: {
+      columns: Array.from(oaCtx.oaTemplateContent('pgt_monthly').columns),
+      rows: [['01-12-26', 'Tuesday', 'RD', 'SS', '', '', '', '', '']],
+      groups: [{ name: 'Group A', members: [{ residentId: 'res-1' }] }],
+      notes: ['Verify evening call log.'],
+      adminRemarks: 'Internal audit check'
+    }
+  };
+  oaCtx.OA.editing = draftToSave;
+  oaCtx.OA.wizardStep = 3;
+  const savedId = await oaCtx.oaPersistCurrentDraft(true);
+  assert.ok(savedId);
+  assert.equal(oaCtx.OA.editing.id, savedId);
+  assert.equal(oaCtx.OA.rosterDirty, false);
+  assert.equal(oaCtx.OA.editing.content.groups[0].members[0].abbr, 'RD', 'Server-snapshotted group abbr populates on saved editing state');
+  assert.equal(oaCtx.OA.editing.content.adminRemarks, 'Internal audit check');
+  assert.equal(oaCtx.OA.editing.content.rows[0][2], 'RD');
+});
+
+test('Push auto-registration on new devices and launch permission check', async () => {
+  const src = fs.readFileSync(htmlPath, 'utf8');
+  const m = src.match(/\/\* PUSH_AUTO_REG_START \*\/([\s\S]*?)\/\* PUSH_AUTO_REG_END \*\//);
+  assert.ok(m, 'PUSH_AUTO_REG block must exist in index.html');
+
+  // Extract both pure helpers and runtime push orchestration helpers directly from index.html.
+  const runtimeMatch = src.match(/\/\* PUSH_AUTO_REG_END \*\/\n([\s\S]*?)\nfunction notifySettingsHtml\(\)/);
+  assert.ok(runtimeMatch, 'Runtime launch push functions must exist in index.html');
+
+  const store = new Map();
+  const sessStore = new Map();
+  const calls = { requestPermission: 0, subscribe: 0, register: [], prefsSync: 0, toasts: [], renders: 0 };
+  let simPerm = 'granted';
+  let liveSub = null;
+
+  const mockWindow = {
+    Notification: {
+      get permission() { return simPerm; },
+      async requestPermission() {
+        calls.requestPermission++;
+        return simPerm;
+      }
+    },
+    PushManager: function PushManager() {}
+  };
+
+  const ctx = {
+    window: mockWindow,
+    Notification: mockWindow.Notification,
+    location: { protocol: 'https:' },
+    navigator: {
+      onLine: true,
+      serviceWorker: {
+        ready: Promise.resolve({
+          pushManager: {
+            async getSubscription() { return liveSub; }
+          }
+        })
+      }
+    },
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    sessionStorage: {
+      getItem(k) { return sessStore.has(k) ? sessStore.get(k) : null; },
+      setItem(k, v) { sessStore.set(k, String(v)); },
+      removeItem(k) { sessStore.delete(k); }
+    },
+    S: { userId: 'res-1' },
+    sessionTok: 'tok-abc',
+    sb: { rpc: async () => ({ data: { ok: true }, error: null }) },
+    route: { page: 'home', id: null },
+    ui: { sheet: null },
+    isIntern: () => false,
+    isNurse: () => false,
+    isOfficeAdmin: () => false,
+    overlayOpen: () => !!(ctx.ui.sheet || ctx.ui.pushPrompt),
+    dismissOverlay: () => { ctx.ui.pushPrompt = null; ctx.ui.pushPromptBusy = false; },
+    notifyPrefs: () => ({ enabled: false, vapidPublicKey: 'VAPID_KEY_1' }),
+    saveNotifyPrefs: (p) => p,
+    loadServerNotifyPrefs: async () => { calls.prefsSync++; return {}; },
+    Notifications: {
+      async subscribe() {
+        calls.subscribe++;
+        liveSub = {
+          endpoint: 'https://push.example/sub/new-1',
+          toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'p', auth: 'a' } }; }
+        };
+        return liveSub;
+      },
+      async registerServerSubscription(sub) {
+        calls.register.push({ userId: ctx.S.userId, endpoint: sub.endpoint });
+        return { ok: true };
+      }
+    },
+    toast: (msg, kind) => calls.toasts.push({ msg, kind }),
+    render: () => { calls.renders++; },
+    ico: (n) => `<ico-${n}>`,
+    Sync: { note: () => {} },
+    ServiceWorkerRegistration: function ServiceWorkerRegistration() {},
+    setTimeout,
+    clearTimeout,
+    console
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    m[1] + '\n' + runtimeMatch[1] + '\nObject.assign(this, { PUSH_REG_KEY, PUSH_SUB_CACHE_KEY, PUSH_PROMPT_SNOOZE_KEY, PUSH_REG_TTL_MS, readPushRegistrationRecord, writePushRegistrationRecord, pushNeedsServerRegistration, classifyLaunchPushAction, ensurePushOnLaunch, allowLaunchPushNotifications, dismissLaunchPushPrompt, recheckLaunchPushPermission, pushLaunchPromptOverlay, pushBlockedBannerHtml });',
+    ctx
+  );
+
+  // 1. Fresh new device with permission='granted' but no subscription -> automatically subscribes and registers!
+  const res1 = await ctx.ensurePushOnLaunch('boot');
+  assert.equal(res1.action, 'auto_registered');
+  assert.equal(calls.subscribe, 1);
+  assert.deepEqual(calls.register, [{ userId: 'res-1', endpoint: 'https://push.example/sub/new-1' }]);
+  assert.equal(calls.requestPermission, 0);
+
+  // 2. Subsequent launch with matching user + endpoint -> zero duplicate server calls!
+  const res2 = await ctx.ensurePushOnLaunch('boot');
+  assert.equal(res2.action, 'ok');
+  assert.equal(calls.subscribe, 1);
+  assert.equal(calls.register.length, 1);
+
+  // 3. Another resident signs in on the same device -> automatically re-registers endpoint to res-2!
+  ctx.S.userId = 'res-2';
+  const res3 = await ctx.ensurePushOnLaunch('login');
+  assert.equal(res3.action, 'auto_registered');
+  assert.equal(calls.register.length, 2);
+  assert.equal(calls.register[1].userId, 'res-2');
+
+  // 4. New device with permission='default' -> asks permission via launch sheet without calling non-gesture requestPermission!
+  store.clear();
+  sessStore.clear();
+  liveSub = null;
+  simPerm = 'default';
+  const res4 = await ctx.ensurePushOnLaunch('boot');
+  assert.equal(res4.action, 'prompt_allow');
+  assert.equal(ctx.ui.pushPrompt, 'ask');
+  assert.ok(ctx.pushLaunchPromptOverlay().includes('Turn on notifications'));
+  assert.equal(calls.requestPermission, 0, 'Must wait for user tap in Allow button before Notification.requestPermission');
+
+  // 5. Clicking Not now snoozes for active session; clearing snooze on next launch re-asks cleanly
+  ctx.dismissLaunchPushPrompt();
+  assert.equal(ctx.ui.pushPrompt, null);
+  assert.equal((await ctx.ensurePushOnLaunch('boot')).action, 'noop');
+  sessStore.clear();
+  assert.equal((await ctx.ensurePushOnLaunch('boot')).action, 'prompt_allow');
+
+  // 6. Tapping Allow invokes Notification.requestPermission inside gesture, subscribes & registers
+  mockWindow.Notification.requestPermission = async () => {
+    calls.requestPermission++;
+    simPerm = 'granted';
+    return 'granted';
+  };
+  await ctx.allowLaunchPushNotifications();
+  assert.equal(calls.requestPermission, 1);
+  assert.equal(calls.subscribe, 2);
+  assert.equal(calls.register.length, 3);
+  assert.equal(ctx.ui.pushPrompt, null);
+
+  // 7. Permission='denied' on launch shows non-blocking banner, and auto-registers once granted in OS Settings
+  store.clear();
+  sessStore.clear();
+  liveSub = null;
+  simPerm = 'denied';
+  const res7 = await ctx.ensurePushOnLaunch('boot');
+  assert.equal(res7.action, 'prompt_blocked');
+  assert.equal(ctx.ui.pushBlockedBanner, true);
+  assert.ok(ctx.pushBlockedBannerHtml().includes('Notifications are blocked on this device'));
+
+  simPerm = 'granted';
+  const res8 = await ctx.ensurePushOnLaunch('resume');
+  assert.equal(res8.action, 'auto_registered');
+  assert.equal(ctx.ui.pushBlockedBanner, false);
+
+  // 8. Non-clinical roles (intern/nurse/office_admin) are excluded safely
+  ctx.isIntern = () => true;
+  assert.equal((await ctx.ensurePushOnLaunch('boot')).action, 'noop');
+  ctx.isIntern = () => false;
+
+  // 9. Static wiring checks across index.html
+  assert.match(src, /ensurePushOnLaunch\("boot"\)/, 'doCloudBoot checks and auto-registers push on launch');
+  assert.match(src, /ensurePushOnLaunch\("login"\)/, 'doLogin checks and auto-registers push after sign-in');
+  assert.match(src, /ensurePushOnLaunch\("resume"\)/, 'visibilitychange re-checks permission on resume');
+  assert.match(src, /ensurePushOnLaunch\("sw"\)/, 'service worker activation triggers push check');
+  assert.match(src, /pushLaunchPromptOverlay\(\)/, 'shell renders launch notification permission modal');
+  assert.match(src, /pushBlockedBannerHtml\(\)/, 'shell renders blocked notifications banner when denied');
+});
