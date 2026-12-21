@@ -2064,7 +2064,7 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   vm.createContext(bdftCtx);
   vm.runInContext(
     escSnip + '\n' + bdftRulesMatch[0] + '\n' + warningHtmlMatch[0] +
-    '\nObject.assign(this, { bdftCanonBed, parseBedCode, bdftAreBedsConsecutive, createsConsecutiveConflict, bdftFindConsecutiveConflictsInList, bdftCollectDistributionConflicts, bdftConsecSummaryText, bdftDistributeBatchOrphans, bdftBedLegend, bdftConsecWarningHtml });',
+    '\nObject.assign(this, { bdftCanonBed, parseBedCode, bdftAreBedsConsecutive, createsConsecutiveConflict, bdftFindConsecutiveConflictsInList, bdftCollectDistributionConflicts, bdftConsecSummaryText, bdftDistributeBatchOrphans, bdftBedLegend, bdftRowFireHtml, bdftConsecWarningHtml });',
     bdftCtx
   );
 
@@ -2112,7 +2112,7 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   const cSkew = bdftCtx.bdftCollectDistributionConflicts({ tiers: { '2nd Year': batchSkew }, orphans: [] }, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
   assert.equal(cSkew.totalPairs, 0, 'When min-load doctor conflicts with M-02, assign M-02 to conflict-free batch doctor instead');
 
-  // 5. Truly inevitable conflict flags beds and renders Mandatory Consecutive Bed Warning with fire layer and no explanation paragraph
+  // 5. Truly inevitable conflict flags beds and renders Mandatory Consecutive Bed Warning (no explanation text) + resident row fire animation
   const batchInev = {
     'Dr A': [{ code: 'M-01', originalOwner: 'A' }, { code: 'F-15', originalOwner: 'A' }],
     'Dr B': [{ code: 'M-03', originalOwner: 'B' }, { code: 'F-17', originalOwner: 'B' }]
@@ -2123,13 +2123,18 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   assert.ok(cInev.totalPairs >= 1, 'Inevitable conflict across all available batch residents must be reported');
   const warnHtml = bdftCtx.bdftConsecWarningHtml(cInev, { readonly: false });
   assert.ok(warnHtml.includes('Mandatory Consecutive Bed Warning'));
-  assert.ok(warnHtml.includes('bdft-consec-fire'), 'Warning box must render fire animation container');
+  assert.ok(!warnHtml.includes('bdft-consec-fire'), 'Fire animation belongs in the resident row, not statically in the warning box');
   assert.ok(warnHtml.includes('bdft-consec-content'), 'Warning box must render readable text content layer');
   assert.ok(!warnHtml.includes('bdft-consec-warn-sub') && !warnHtml.includes('Reassign if avoidable'), 'Explanation text must be removed from warning box');
+
+  const rowFireHtml = bdftCtx.bdftRowFireHtml();
+  assert.ok(rowFireHtml.includes('bdft-row-fire') && rowFireHtml.includes('bdft-fire-svg') && rowFireHtml.includes('bdft-rember'), 'Resident conflict row must render layered SVG fire waves and rising embers');
+  assert.match(html, /doctor-row\$\{docConsec\?' has-consecutive-conflict':''\}">\s*\$\{docConsec\?bdftRowFireHtml\(\):""\}/);
+  assert.match(html, /doctor-row\$\{docConsec\?' has-consecutive-conflict':''\}" data-doctor="\$\{esc\(doc\)\}" data-year="\$\{esc\(y\)\}">\s*\$\{docConsec\?bdftRowFireHtml\(\):""\}/);
   assert.ok(bdftCtx.bdftBedLegend(true).includes('consecutive-conflict'));
   assert.equal(bdftCtx.bdftConsecWarningHtml(cSkew), '');
 
-  // 6. Verify red highlight, 1s explosion animation, sound trigger & mandatory save confirmation wiring in index.html
+  // 6. Verify red highlight, 1s detailed warning-box explosion animation, sound trigger & mandatory save confirmation wiring in index.html
   assert.match(html, /\.bed-tag\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /\.pill\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /fn:"bdftFinalise"/, 'Finalising with consecutive beds opens mandatory confirmation warning');
@@ -2141,23 +2146,23 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   assert.match(html, /if\(moveConsec\.conflictSet\.has\(bdftCanonBed\(code\)\)\) blastKey=target\.year\+"\\x1f"\+target\.name;[\s\S]*?if\(blastKey\) bdftTriggerConsecExplosion\(\[blastKey\]\)/);
 
   const timers = [];
-  const rowClasses = new Set();
+  const warnClasses = new Set();
   const appendedBlasts = [];
-  const mockRow = {
+  const mockWarn = {
+    offsetWidth: 320,
     classList: {
-      add: c => rowClasses.add(c),
-      remove: c => rowClasses.delete(c)
+      add: c => warnClasses.add(c),
+      remove: c => warnClasses.delete(c)
     },
-    getAttribute: k => (k === 'data-year' ? '2nd Year' : k === 'data-doctor' ? 'Dr. Amatya' : null),
     appendChild: el => appendedBlasts.push(el)
   };
   let oscCount = 0;
   let noiseCount = 0;
   const mockCard = {
+    querySelector: sel => (sel === '.bdft-consec-warn' ? mockWarn : null),
     querySelectorAll: sel => {
-      if (sel === '.bdft-row-blast') return appendedBlasts.map(b => ({ remove: () => { const i = appendedBlasts.indexOf(b); if (i !== -1) appendedBlasts.splice(i, 1); } }));
-      if (sel === '.doctor-row.is-exploding') return rowClasses.has('is-exploding') ? [mockRow] : [];
-      if (sel === '.doctor-row[data-doctor][data-year]') return [mockRow];
+      if (sel === '.bdft-warn-blast') return appendedBlasts.map(b => ({ remove: () => { const i = appendedBlasts.indexOf(b); if (i !== -1) appendedBlasts.splice(i, 1); } }));
+      if (sel === '.bdft-consec-warn.is-exploding') return warnClasses.has('is-exploding') ? [mockWarn] : [];
       return [];
     }
   };
@@ -2188,11 +2193,12 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   });
   vm.runInContext(blastMatch[0] + '\nObject.assign(this, { bdftPlayExplosionSound, bdftTriggerConsecExplosion });', fxCtx);
   fxCtx.bdftTriggerConsecExplosion(['2nd Year\x1fDr. Amatya']);
-  assert.ok(oscCount >= 2 && noiseCount === 1, 'Consecutive bed assignment triggers Web Audio explosion sound');
-  assert.ok(rowClasses.has('is-exploding') && appendedBlasts.length === 1, 'Explosion attaches to affected resident row immediately');
+  assert.ok(oscCount >= 5 && noiseCount === 1, 'Consecutive bed assignment triggers detailed multi-layer Web Audio explosion sound');
+  assert.ok(warnClasses.has('is-exploding') && appendedBlasts.length === 1, 'Detailed explosion attaches inside the warning box immediately');
+  assert.ok(appendedBlasts[0].innerHTML.includes('bdft-wblast-plume') && appendedBlasts[0].innerHTML.includes('bdft-wblast-smoke') && appendedBlasts[0].innerHTML.includes('bdft-wblast-ray'), 'Warning box explosion includes plumes, smoke, rays, and sparks');
   assert.equal(timers[0]?.ms, 1000, 'Explosion effect is scheduled to last exactly 1000ms (1 second)');
   timers[0].fn();
-  assert.ok(!rowClasses.has('is-exploding') && appendedBlasts.length === 0, 'Explosion cleans up completely after 1 second');
+  assert.ok(!warnClasses.has('is-exploding') && appendedBlasts.length === 0, 'Warning box explosion cleans up completely after 1 second');
 });
 
 test('Minimal theme contrast & portal styling rules remain intact in light and dark modes', () => {
