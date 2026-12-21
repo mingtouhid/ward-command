@@ -3346,13 +3346,57 @@ html[data-accent="purple"][data-theme="dark"] .bed-tag.reassigned,html[data-acce
 html[data-theme="dark"] .bed-tag.consecutive-conflict,html[data-theme="night"] .bed-tag.consecutive-conflict,html[data-theme="ot"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="dark"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="night"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="ot"] .bed-tag.consecutive-conflict{background:rgba(239,68,68,.22)!important;color:#fca5a5!important;border-color:#ef4444!important}
 .pill.consecutive-conflict,.bed-pick .pill.consecutive-conflict,.bdft-panel .pill.consecutive-conflict{background:color-mix(in srgb,var(--danger,#ef4444) 16%,var(--panel))!important;border:1.5px solid var(--danger,#ef4444)!important;color:var(--danger,#b91c1c)!important}
 html[data-theme="dark"] .pill.consecutive-conflict,html[data-theme="night"] .pill.consecutive-conflict,html[data-theme="ot"] .pill.consecutive-conflict{background:rgba(239,68,68,.22)!important;border-color:#ef4444!important;color:#fca5a5!important}
-.doctor-row.has-consecutive-conflict{border-left:3px solid var(--danger,#ef4444);padding-left:8px;border-radius:8px;background:color-mix(in srgb,var(--danger,#ef4444) 5%,transparent)}
-.bdft-consec-warn{margin:0 0 16px;padding:11px 13px;border-radius:12px;border:1px solid color-mix(in srgb,var(--danger,#ef4444) 42%,var(--line));border-left:4px solid var(--danger,#ef4444);background:color-mix(in srgb,var(--danger,#ef4444) 9%,var(--panel));color:var(--ink);text-align:left}
-.bdft-consec-warn-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--danger,#b91c1c)}
-.bdft-consec-warn-sub{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.4}
-.bdft-consec-warn-list{margin:8px 0 0;padding:0 0 0 18px;font-size:12px;line-height:1.45}
+.doctor-row.has-consecutive-conflict{border-left:3px solid var(--danger,#ef4444);padding-left:8px;border-radius:8px;background:color-mix(in srgb,var(--danger,#ef4444) 7%,transparent)}
+.doctor-row.is-exploding{overflow:visible;z-index:8;animation:bdftRowShock .48s cubic-bezier(.36,.07,.19,.97) both}
+.bdft-row-blast{position:absolute;left:31px;top:50%;width:1px;height:1px;pointer-events:none;z-index:12;transform:translate(-50%,-50%)}
+.bdft-blast-core{position:absolute;left:0;top:0;width:64px;height:64px;border-radius:50%;transform:translate(-50%,-50%) scale(.15);background:radial-gradient(circle,#ffffff 0%,#fef08a 26%,#f97316 58%,#dc2626 82%,transparent 100%);box-shadow:0 0 28px 10px rgba(249,115,22,.85),0 0 54px 16px rgba(220,38,38,.55);animation:bdftBlastCore 1s cubic-bezier(.16,.84,.3,1) forwards}
+.bdft-blast-ring,.bdft-blast-ring2{position:absolute;left:0;top:0;width:72px;height:72px;border-radius:50%;transform:translate(-50%,-50%) scale(.2);border:4px solid #f97316;box-shadow:0 0 18px rgba(251,146,60,.85);animation:bdftBlastRing 1s cubic-bezier(.12,.82,.26,1) forwards}
+.bdft-blast-ring2{width:54px;height:54px;border-color:#fef08a;border-width:3px;animation:bdftBlastRing .85s .07s cubic-bezier(.14,.84,.28,1) forwards}
+.bdft-blast-spark{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:999px;background:radial-gradient(circle,#fffbeb 0%,#f97316 65%,#dc2626 100%);box-shadow:0 0 10px rgba(251,146,60,.95);animation:bdftBlastSpark 1s cubic-bezier(.12,.86,.26,1) forwards}
+.bdft-blast-spark.s1{--tx:-48px;--ty:-36px}
+.bdft-blast-spark.s2{--tx:0px;--ty:-54px}
+.bdft-blast-spark.s3{--tx:54px;--ty:-34px}
+.bdft-blast-spark.s4{--tx:78px;--ty:0px}
+.bdft-blast-spark.s5{--tx:56px;--ty:34px}
+.bdft-blast-spark.s6{--tx:0px;--ty:48px}
+.bdft-blast-spark.s7{--tx:-48px;--ty:32px}
+.bdft-blast-spark.s8{--tx:-62px;--ty:0px}
+@keyframes bdftRowShock{0%,100%{transform:translate3d(0,0,0)}15%{transform:translate3d(-5px,-2px,0)}30%{transform:translate3d(6px,2px,0)}45%{transform:translate3d(-5px,1px,0)}65%{transform:translate3d(4px,-1px,0)}82%{transform:translate3d(-2px,0,0)}}
+@keyframes bdftBlastCore{0%{transform:translate(-50%,-50%) scale(.15);opacity:1}18%{transform:translate(-50%,-50%) scale(1.25);opacity:1}48%{transform:translate(-50%,-50%) scale(1.55);opacity:.85}100%{transform:translate(-50%,-50%) scale(2.15);opacity:0}}
+@keyframes bdftBlastRing{0%{transform:translate(-50%,-50%) scale(.2);opacity:.98}55%{opacity:.68}100%{transform:translate(-50%,-50%) scale(2.55);opacity:0}}
+@keyframes bdftBlastSpark{0%{transform:translate3d(0,0,0) scale(1.2);opacity:1}45%{opacity:1}100%{transform:translate3d(var(--tx,0px),var(--ty,0px),0) scale(.12);opacity:0}}
+.bdft-consec-warn{position:relative;overflow:hidden;margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1.5px solid #dc2626;border-left:5px solid #ef4444;background:#fff1f2;color:#18181b;text-align:left;box-shadow:0 0 0 1px rgba(239,68,68,.18),0 8px 22px rgba(220,38,38,.2)}
+html[data-theme="dark"] .bdft-consec-warn,html[data-theme="night"] .bdft-consec-warn,html[data-theme="ot"] .bdft-consec-warn{background:#180607;color:#fff7ed;border-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,.3),0 8px 26px rgba(239,68,68,.28)}
+.bdft-consec-fire{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.bdft-fire-glow{position:absolute;left:-8%;right:-8%;bottom:-14px;height:78%;background:radial-gradient(ellipse 90% 80% at 50% 100%,rgba(255,107,0,.78) 0%,rgba(239,68,68,.55) 44%,rgba(220,38,38,.12) 74%,transparent 100%);animation:bdftFireGlow 1.15s ease-in-out infinite alternate}
+.bdft-flame{position:absolute;bottom:-14px;width:24%;height:88%;border-radius:52% 48% 36% 36% / 76% 76% 24% 24%;transform-origin:50% 100%;background:radial-gradient(ellipse at 50% 78%,rgba(254,240,138,.92) 0%,rgba(251,146,60,.82) 38%,rgba(239,68,68,.62) 70%,transparent 100%);filter:blur(3px);opacity:.85;animation:bdftFlameDance 1.05s ease-in-out infinite alternate}
+.bdft-flame.f1{left:-2%;width:22%;height:76%;animation-duration:.92s;animation-delay:-.12s}
+.bdft-flame.f2{left:14%;width:26%;height:92%;animation-duration:1.18s;animation-delay:-.45s}
+.bdft-flame.f3{left:33%;width:24%;height:82%;animation-duration:.88s;animation-delay:-.75s}
+.bdft-flame.f4{left:50%;width:27%;height:96%;animation-duration:1.1s;animation-delay:-.28s}
+.bdft-flame.f5{left:69%;width:24%;height:84%;animation-duration:.96s;animation-delay:-.62s}
+.bdft-flame.f6{left:84%;width:21%;height:78%;animation-duration:1.22s;animation-delay:-.35s}
+.bdft-ember{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:#fde047;box-shadow:0 0 8px 2px rgba(251,146,60,.95);opacity:0;animation:bdftEmberFloat 1.6s linear infinite}
+.bdft-ember.e1{left:10%;animation-duration:1.45s;animation-delay:-.2s}
+.bdft-ember.e2{left:26%;animation-duration:1.75s;animation-delay:-.8s}
+.bdft-ember.e3{left:44%;animation-duration:1.35s;animation-delay:-.4s}
+.bdft-ember.e4{left:61%;animation-duration:1.65s;animation-delay:-1.1s}
+.bdft-ember.e5{left:77%;animation-duration:1.5s;animation-delay:-.6s}
+.bdft-ember.e6{left:90%;animation-duration:1.85s;animation-delay:-.95s}
+.bdft-consec-scrim{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(180deg,rgba(255,243,243,.68) 0%,rgba(255,236,236,.42) 55%,rgba(254,226,226,.22) 100%)}
+html[data-theme="dark"] .bdft-consec-scrim,html[data-theme="night"] .bdft-consec-scrim,html[data-theme="ot"] .bdft-consec-scrim{background:linear-gradient(180deg,rgba(22,5,7,.58) 0%,rgba(22,5,7,.34) 58%,rgba(22,5,7,.16) 100%)}
+.bdft-consec-content{position:relative;z-index:2}
+.bdft-consec-warn-head{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:850;color:#7f1d1d;text-shadow:0 1px 0 rgba(255,255,255,.85),0 0 8px rgba(255,245,245,.85)}
+.bdft-consec-fire-ico{display:inline-flex;align-items:center;justify-content:center;animation:bdftFireIcoPulse .9s ease-in-out infinite alternate}
+.bdft-consec-warn-list{margin:8px 0 0;padding:0 0 0 18px;font-size:12.5px;font-weight:650;line-height:1.45;color:#180707;text-shadow:0 1px 0 rgba(255,255,255,.82),0 0 8px rgba(255,245,245,.82)}
 .bdft-consec-warn-list li{margin:2px 0}
-html[data-theme="dark"] .bdft-consec-warn-head,html[data-theme="night"] .bdft-consec-warn-head,html[data-theme="ot"] .bdft-consec-warn-head{color:#fca5a5}
+html[data-theme="dark"] .bdft-consec-warn-head,html[data-theme="night"] .bdft-consec-warn-head,html[data-theme="ot"] .bdft-consec-warn-head{color:#fef08a;text-shadow:0 1px 3px rgba(0,0,0,.96),0 0 10px rgba(0,0,0,.9)}
+html[data-theme="dark"] .bdft-consec-warn-list,html[data-theme="night"] .bdft-consec-warn-list,html[data-theme="ot"] .bdft-consec-warn-list{color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.96),0 0 10px rgba(0,0,0,.9)}
+@keyframes bdftFireGlow{0%{opacity:.78;transform:scaleY(.94)}100%{opacity:1;transform:scaleY(1.08)}}
+@keyframes bdftFlameDance{0%{transform:translateY(4px) scaleX(.94) scaleY(.86) skewX(-3deg);opacity:.72}50%{transform:translateY(-2px) scaleX(1.06) scaleY(1.04) skewX(4deg);opacity:.92}100%{transform:translateY(-6px) scaleX(.96) scaleY(1.12) skewX(-2deg);opacity:.84}}
+@keyframes bdftEmberFloat{0%{transform:translate3d(0,0,0) scale(1);opacity:0}18%{opacity:.95}80%{opacity:.72}100%{transform:translate3d(8px,-72px,0) scale(.25);opacity:0}}
+@keyframes bdftFireIcoPulse{0%{transform:scale(.95) rotate(-4deg)}100%{transform:scale(1.14) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){.bdft-flame,.bdft-ember,.bdft-fire-glow,.bdft-consec-fire-ico{animation:none}}
 .bed-tag.tapped-active{border:2px solid var(--teal);transform:scale(1.08);z-index:10;box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 25%,transparent)}
 .happy-day-tag{background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 25%,transparent);padding:5px 12px;border-radius:10px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
 .remove-doctor-btn,.remove-batch-btn{background:transparent;color:var(--muted);border:none;width:32px;height:32px;font-size:18px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%}
@@ -3382,7 +3426,6 @@ html[data-theme="dark"] .bdft-consec-warn-head,html[data-theme="night"] .bdft-co
 .bdft-ro-banner{padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--teal) 10%,transparent);color:var(--teal);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;margin-bottom:12px}
 .read-only-board .bed-tag{cursor:default}
 .read-only-board .remove-doctor-btn,.read-only-board .remove-batch-btn{display:none!important}
-.bdft-mode-bar{margin:0 0 12px}
 .bdft-menu-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:4px}
 @media(min-width:640px){.bdft-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bdft-menu-grid.is-three{grid-template-columns:1fr}
@@ -33723,18 +33766,11 @@ function bdftView(){
   const mode=bdftResolveMode();
   const isEdit=!!ui.bdftEditMode && mode==="generate";
   const title=mode==="readonly"?"":mode==="setup"?"BDFT Settings":mode==="menu"?"BDFT":isEdit?"Edit Current BDFT":"BDFT Terminal";
-  const showTabs=bdftCanMake() && !isEdit && mode!=="menu";
-  const modeTabsHtml=showTabs?`<div class="seg bdft-mode-bar" role="tablist" aria-label="BDFT options">
-    <button type="button" role="tab" aria-selected="${mode==="readonly"?"true":"false"}" class="${mode==="readonly"?"on":""}" onclick="bdftSwitchMode('readonly')">See BDFT</button>
-    <button type="button" role="tab" aria-selected="${mode==="generate"?"true":"false"}" class="${mode==="generate"?"on":""}" onclick="bdftSwitchMode('generate')">Make BDFT</button>
-    ${bdftCanSetup()?`<button type="button" role="tab" aria-selected="${mode==="setup"?"true":"false"}" class="${mode==="setup"?"on":""}" onclick="bdftSwitchMode('setup')">BDFT Settings</button>`:""}
-  </div>`:"";
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
     <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:${mode==="readonly"?"8px":"12px"};">
       ${title?`<h2 class="page-title" style="margin:0;">${title}</h2>`:`<div></div>`}
       ${mode==="readonly"?`<button class="btn ghost sm" type="button" onclick="bdftExportPng(true)">Export PNG</button>`:""}
     </div>
-    ${modeTabsHtml}
     <div id="bdft-root"></div>`;
 }
 
@@ -33979,11 +34015,27 @@ function bdftBedLegend(hasConsecutive){
 }
 function bdftConsecWarningHtml(conflicts, opts){
   if(!conflicts||!conflicts.totalPairs) return "";
-  const ro=!!(opts&&opts.readonly);
   return `<div class="bdft-consec-warn" role="alert">
-    <div class="bdft-consec-warn-head"><span aria-hidden="true">⚠</span><span>Mandatory Consecutive Bed Warning (${conflicts.totalPairs} ${conflicts.totalPairs===1?"conflict":"conflicts"})</span></div>
-    <p class="bdft-consec-warn-sub">${ro?"Consecutive bed numbers were assigned where no conflict-free distribution was possible (highlighted in red).":"Consecutive bed numbers are assigned (highlighted in red). Reassign if avoidable; confirmation is required before saving if inevitable."}</p>
-    <ul class="bdft-consec-warn-list">${conflicts.items.map(it=>`<li><b>${esc(it.doctor)}</b> (${esc(it.year)}): ${esc(it.pairsText.join(", "))}</li>`).join("")}</ul>
+    <div class="bdft-consec-fire" aria-hidden="true">
+      <span class="bdft-fire-glow"></span>
+      <span class="bdft-flame f1"></span>
+      <span class="bdft-flame f2"></span>
+      <span class="bdft-flame f3"></span>
+      <span class="bdft-flame f4"></span>
+      <span class="bdft-flame f5"></span>
+      <span class="bdft-flame f6"></span>
+      <span class="bdft-ember e1"></span>
+      <span class="bdft-ember e2"></span>
+      <span class="bdft-ember e3"></span>
+      <span class="bdft-ember e4"></span>
+      <span class="bdft-ember e5"></span>
+      <span class="bdft-ember e6"></span>
+    </div>
+    <div class="bdft-consec-scrim" aria-hidden="true"></div>
+    <div class="bdft-consec-content">
+      <div class="bdft-consec-warn-head"><span class="bdft-consec-fire-ico" aria-hidden="true">🔥</span><span>Mandatory Consecutive Bed Warning (${conflicts.totalPairs} ${conflicts.totalPairs===1?"conflict":"conflicts"})</span></div>
+      <ul class="bdft-consec-warn-list">${conflicts.items.map(it=>`<li><b>${esc(it.doctor)}</b> (${esc(it.year)}): ${esc(it.pairsText.join(", "))}</li>`).join("")}</ul>
+    </div>
   </div>`;
 }
 function getAvatarClass(yearName){
@@ -34072,6 +34124,7 @@ function bdftCalculateDistribution(){
   bdftRenderInteractiveDistribution();
   const genConflicts=bdftCollectDistributionConflicts(AppState.distribution,abbreviations,YEAR_ORDER);
   if(genConflicts.totalPairs>0){
+    bdftTriggerConsecExplosion(Array.from(genConflicts.byDoctor.keys()));
     toast("Consecutive bed warning: "+bdftConsecSummaryText(genConflicts)+" highlighted in red.","bad");
   }else{
     toast("Distribution generated","ok");
@@ -34176,6 +34229,98 @@ function bdftClickOrphanPool(e){
   bdftTransferBed(AppState.selectedBed.code,{type:"orphan"});
 }
 
+function bdftPlayExplosionSound(){
+  try{
+    if(typeof Feedback==="object"&&Feedback&&typeof Feedback.vibrate==="function") Feedback.vibrate([45,25,85]);
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx) return;
+    const ac=(typeof Feedback==="object"&&Feedback&&typeof Feedback.ctx==="function")?Feedback.ctx():new AudioCtx();
+    if(!ac) return;
+    if(ac.state==="suspended"&&typeof ac.resume==="function"){
+      Promise.resolve(ac.resume()).catch(()=>{});
+    }
+    const now=ac.currentTime;
+    const dur=0.95;
+
+    const osc=ac.createOscillator();
+    const subGain=ac.createGain();
+    osc.type="triangle";
+    osc.frequency.setValueAtTime(140,now);
+    osc.frequency.exponentialRampToValueAtTime(30,now+0.48);
+    subGain.gain.setValueAtTime(0.001,now);
+    subGain.gain.linearRampToValueAtTime(0.42,now+0.015);
+    subGain.gain.exponentialRampToValueAtTime(0.0008,now+dur);
+    osc.connect(subGain).connect(ac.destination);
+    osc.start(now);
+    osc.stop(now+dur+0.02);
+
+    const sampleCount=Math.floor(ac.sampleRate*dur);
+    const buf=ac.createBuffer(1,sampleCount,ac.sampleRate);
+    const ch=buf.getChannelData(0);
+    for(let i=0;i<sampleCount;i++){
+      ch[i]=(Math.random()*2-1)*Math.pow(1-i/sampleCount,1.5);
+    }
+    const noise=ac.createBufferSource();
+    noise.buffer=buf;
+    const filter=ac.createBiquadFilter();
+    filter.type="lowpass";
+    filter.frequency.setValueAtTime(1900,now);
+    filter.frequency.exponentialRampToValueAtTime(140,now+dur);
+    const nGain=ac.createGain();
+    nGain.gain.setValueAtTime(0.48,now);
+    nGain.gain.exponentialRampToValueAtTime(0.001,now+dur);
+    noise.connect(filter).connect(nGain).connect(ac.destination);
+    noise.start(now);
+    noise.stop(now+dur+0.02);
+
+    const crackOsc=ac.createOscillator();
+    const crackGain=ac.createGain();
+    crackOsc.type="sawtooth";
+    crackOsc.frequency.setValueAtTime(360,now);
+    crackOsc.frequency.exponentialRampToValueAtTime(70,now+0.14);
+    crackGain.gain.setValueAtTime(0.18,now);
+    crackGain.gain.exponentialRampToValueAtTime(0.001,now+0.14);
+    crackOsc.connect(crackGain).connect(ac.destination);
+    crackOsc.start(now);
+    crackOsc.stop(now+0.16);
+  }catch(e){}
+}
+
+function bdftTriggerConsecExplosion(rowKeys){
+  const keySet=new Set((rowKeys||[]).filter(Boolean));
+  if(!keySet.size) return;
+  bdftPlayExplosionSound();
+  if(AppState._bdftExplosionTimer){
+    clearTimeout(AppState._bdftExplosionTimer);
+    AppState._bdftExplosionTimer=null;
+  }
+  const card=document.getElementById("distribution-card");
+  if(!card) return;
+  card.querySelectorAll(".bdft-row-blast").forEach(el=>el.remove());
+  card.querySelectorAll(".doctor-row.is-exploding").forEach(el=>el.classList.remove("is-exploding"));
+  let fired=0;
+  card.querySelectorAll(".doctor-row[data-doctor][data-year]").forEach(row=>{
+    const key=(row.getAttribute("data-year")||"")+"\x1f"+(row.getAttribute("data-doctor")||"");
+    if(!keySet.has(key)) return;
+    row.classList.add("is-exploding");
+    const blast=document.createElement("span");
+    blast.className="bdft-row-blast";
+    blast.setAttribute("aria-hidden","true");
+    blast.innerHTML=`<span class="bdft-blast-core"></span><span class="bdft-blast-ring"></span><span class="bdft-blast-ring2"></span><span class="bdft-blast-spark s1"></span><span class="bdft-blast-spark s2"></span><span class="bdft-blast-spark s3"></span><span class="bdft-blast-spark s4"></span><span class="bdft-blast-spark s5"></span><span class="bdft-blast-spark s6"></span><span class="bdft-blast-spark s7"></span><span class="bdft-blast-spark s8"></span>`;
+    row.appendChild(blast);
+    fired++;
+  });
+  if(fired){
+    AppState._bdftExplosionTimer=setTimeout(()=>{
+      AppState._bdftExplosionTimer=null;
+      const liveCard=document.getElementById("distribution-card");
+      if(!liveCard) return;
+      liveCard.querySelectorAll(".bdft-row-blast").forEach(el=>el.remove());
+      liveCard.querySelectorAll(".doctor-row.is-exploding").forEach(el=>el.classList.remove("is-exploding"));
+    }, 1000);
+  }
+}
+
 function bdftTransferBed(code,target){
   const dist=AppState.distribution;
   if(!dist) return;
@@ -34202,6 +34347,7 @@ function bdftTransferBed(code,target){
 
   if(!foundBed){toast("Bed not found","bad");return;}
 
+  let blastKey=null;
   if(target.type==="orphan"){
     dist.orphans.push(foundBed);
     toast("Moved "+code+" to Orphan Pool");
@@ -34209,6 +34355,7 @@ function bdftTransferBed(code,target){
     dist.tiers[target.year][target.name].push(foundBed);
     const moveConsec=bdftFindConsecutiveConflictsInList(dist.tiers[target.year][target.name]);
     if(moveConsec.pairs.length>0){
+      if(moveConsec.conflictSet.has(bdftCanonBed(code))) blastKey=target.year+"\x1f"+target.name;
       toast("Consecutive bed warning for "+(abbreviations[target.name]||target.name)+": "+moveConsec.pairs.map(pr=>pr.a+" & "+pr.b).join(", ")+" highlighted in red.","bad");
     }else{
       toast("Assigned "+code+" to "+(abbreviations[target.name]||target.name));
@@ -34216,6 +34363,7 @@ function bdftTransferBed(code,target){
   }
   AppState.selectedBed=null;
   bdftRenderInteractiveDistribution();
+  if(blastKey) bdftTriggerConsecExplosion([blastKey]);
 }
 
 function bdftSetupDragListeners(){

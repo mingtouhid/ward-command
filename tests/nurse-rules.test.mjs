@@ -2112,7 +2112,7 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   const cSkew = bdftCtx.bdftCollectDistributionConflicts({ tiers: { '2nd Year': batchSkew }, orphans: [] }, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
   assert.equal(cSkew.totalPairs, 0, 'When min-load doctor conflicts with M-02, assign M-02 to conflict-free batch doctor instead');
 
-  // 5. Truly inevitable conflict flags beds and renders Mandatory Consecutive Bed Warning
+  // 5. Truly inevitable conflict flags beds and renders Mandatory Consecutive Bed Warning with fire layer and no explanation paragraph
   const batchInev = {
     'Dr A': [{ code: 'M-01', originalOwner: 'A' }, { code: 'F-15', originalOwner: 'A' }],
     'Dr B': [{ code: 'M-03', originalOwner: 'B' }, { code: 'F-17', originalOwner: 'B' }]
@@ -2121,15 +2121,78 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   const inevDist = { tiers: { '2nd Year': batchInev }, orphans: [] };
   const cInev = bdftCtx.bdftCollectDistributionConflicts(inevDist, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
   assert.ok(cInev.totalPairs >= 1, 'Inevitable conflict across all available batch residents must be reported');
-  assert.ok(bdftCtx.bdftConsecWarningHtml(cInev, { readonly: false }).includes('Mandatory Consecutive Bed Warning'));
+  const warnHtml = bdftCtx.bdftConsecWarningHtml(cInev, { readonly: false });
+  assert.ok(warnHtml.includes('Mandatory Consecutive Bed Warning'));
+  assert.ok(warnHtml.includes('bdft-consec-fire'), 'Warning box must render fire animation container');
+  assert.ok(warnHtml.includes('bdft-consec-content'), 'Warning box must render readable text content layer');
+  assert.ok(!warnHtml.includes('bdft-consec-warn-sub') && !warnHtml.includes('Reassign if avoidable'), 'Explanation text must be removed from warning box');
   assert.ok(bdftCtx.bdftBedLegend(true).includes('consecutive-conflict'));
   assert.equal(bdftCtx.bdftConsecWarningHtml(cSkew), '');
 
-  // 6. Verify red highlight & mandatory save confirmation wiring in index.html
+  // 6. Verify red highlight, 1s explosion animation, sound trigger & mandatory save confirmation wiring in index.html
   assert.match(html, /\.bed-tag\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /\.pill\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /fn:"bdftFinalise"/, 'Finalising with consecutive beds opens mandatory confirmation warning');
   assert.match(html, /fn:"bdftSaveEdits"/, 'Saving edited board with consecutive beds opens mandatory confirmation warning');
+
+  const blastMatch = html.match(/function bdftPlayExplosionSound\(\)\{[\s\S]*?(?=function bdftTransferBed\()/);
+  assert.ok(blastMatch, 'bdftPlayExplosionSound and bdftTriggerConsecExplosion must exist in index.html');
+  assert.match(html, /if\(genConflicts\.totalPairs>0\)\{\s*bdftTriggerConsecExplosion\(Array\.from\(genConflicts\.byDoctor\.keys\(\)\)\)/);
+  assert.match(html, /if\(moveConsec\.conflictSet\.has\(bdftCanonBed\(code\)\)\) blastKey=target\.year\+"\\x1f"\+target\.name;[\s\S]*?if\(blastKey\) bdftTriggerConsecExplosion\(\[blastKey\]\)/);
+
+  const timers = [];
+  const rowClasses = new Set();
+  const appendedBlasts = [];
+  const mockRow = {
+    classList: {
+      add: c => rowClasses.add(c),
+      remove: c => rowClasses.delete(c)
+    },
+    getAttribute: k => (k === 'data-year' ? '2nd Year' : k === 'data-doctor' ? 'Dr. Amatya' : null),
+    appendChild: el => appendedBlasts.push(el)
+  };
+  let oscCount = 0;
+  let noiseCount = 0;
+  const mockCard = {
+    querySelectorAll: sel => {
+      if (sel === '.bdft-row-blast') return appendedBlasts.map(b => ({ remove: () => { const i = appendedBlasts.indexOf(b); if (i !== -1) appendedBlasts.splice(i, 1); } }));
+      if (sel === '.doctor-row.is-exploding') return rowClasses.has('is-exploding') ? [mockRow] : [];
+      if (sel === '.doctor-row[data-doctor][data-year]') return [mockRow];
+      return [];
+    }
+  };
+  const fxCtx = vm.createContext({
+    Set, Array, Math, Promise,
+    AppState: { _bdftExplosionTimer: null },
+    Feedback: {
+      vibrate: () => {},
+      ctx: () => ({
+        currentTime: 0,
+        sampleRate: 8000,
+        state: 'running',
+        destination: {},
+        createOscillator: () => { oscCount++; return { type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: dest => dest, start() {}, stop() {} }; },
+        createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: dest => dest }),
+        createBuffer: (ch, len) => ({ getChannelData: () => new Float32Array(len) }),
+        createBufferSource: () => { noiseCount++; return { buffer: null, connect: dest => dest, start() {}, stop() {} }; },
+        createBiquadFilter: () => ({ type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: dest => dest })
+      })
+    },
+    window: { AudioContext: function() {} },
+    document: {
+      getElementById: id => (id === 'distribution-card' ? mockCard : null),
+      createElement: () => ({ className: '', setAttribute() {}, innerHTML: '' })
+    },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {}
+  });
+  vm.runInContext(blastMatch[0] + '\nObject.assign(this, { bdftPlayExplosionSound, bdftTriggerConsecExplosion });', fxCtx);
+  fxCtx.bdftTriggerConsecExplosion(['2nd Year\x1fDr. Amatya']);
+  assert.ok(oscCount >= 2 && noiseCount === 1, 'Consecutive bed assignment triggers Web Audio explosion sound');
+  assert.ok(rowClasses.has('is-exploding') && appendedBlasts.length === 1, 'Explosion attaches to affected resident row immediately');
+  assert.equal(timers[0]?.ms, 1000, 'Explosion effect is scheduled to last exactly 1000ms (1 second)');
+  timers[0].fn();
+  assert.ok(!rowClasses.has('is-exploding') && appendedBlasts.length === 0, 'Explosion cleans up completely after 1 second');
 });
 
 test('Minimal theme contrast & portal styling rules remain intact in light and dark modes', () => {
@@ -2272,11 +2335,10 @@ test('BDFT More entry opens 2 options for residents, 3 options for admins (with 
   assert.ok(!rootEl.innerHTML.includes('BDFT Settings'));
   assert.ok(!resViewHtml.includes('bdftSwitchMode(\'setup\')'));
 
-  // Inside BDFT view tabs for Resident: only See BDFT & Make BDFT
+  // Inside BDFT sub-pages for Resident: top navigation bar is removed (options stay on parent page)
   ctx.bdftOpenReadOnly();
   const resReadView = ctx.bdftView();
-  assert.ok(resReadView.includes("bdftSwitchMode('readonly')") && resReadView.includes("bdftSwitchMode('generate')"));
-  assert.ok(!resReadView.includes("bdftSwitchMode('setup')"));
+  assert.ok(!resReadView.includes('bdft-mode-bar') && !resReadView.includes("bdftSwitchMode("), 'Top navigation bar must be removed inside BDFT view');
 
   // Non-admin cannot open setup directly
   ctx.bdftOpenSetup();
@@ -2301,9 +2363,7 @@ test('BDFT More entry opens 2 options for residents, 3 options for admins (with 
   assert.equal(uiObj.bdftMode, 'setup');
   assert.equal(ctx.wsNavActiveKey(true), 'bdft');
   const adminSetupView = ctx.bdftView();
-  assert.ok(adminSetupView.includes("bdftSwitchMode('readonly')"));
-  assert.ok(adminSetupView.includes("bdftSwitchMode('generate')"));
-  assert.ok(adminSetupView.includes("bdftSwitchMode('setup')"));
+  assert.ok(!adminSetupView.includes('bdft-mode-bar') && !adminSetupView.includes("bdftSwitchMode("), 'Admin sub-views omit top bar since 3 options are on parent page');
   ctx.bdftMount();
   assert.ok(rootEl.innerHTML.includes('data-mounted="setup"'));
 
