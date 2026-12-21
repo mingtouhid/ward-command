@@ -2034,7 +2034,7 @@ button.hero-ward:focus-visible{outline:2px solid var(--teal);outline-offset:2px;
 .hosp-autofill{margin:-2px 0 10px;padding:10px 12px;border-radius:12px;background:var(--pill-full);border:1px solid var(--pill-full-line);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hosp-autofill-meta{min-width:0;flex:1}
 .hosp-autofill-k{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--pill-full-ink)}
-.hosp-autofill-v{font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.hosp-autofill-v{font-size:13px;font-weight:700;color:var(--pill-full-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .dx-wrap{position:relative;display:block;width:100%}
 .dx-suggest{margin:-4px 0 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(15,23,42,.12);max-height:244px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
 .dx-suggest:empty{display:none;margin:0;border:0}
@@ -2042,9 +2042,10 @@ button.hero-ward:focus-visible{outline:2px solid var(--teal);outline-offset:2px;
 html[data-theme="ot"] .dx-suggest{box-shadow:0 10px 28px rgba(0,0,0,.45)}
 button.dx-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13px;line-height:1.3;text-align:left;cursor:pointer;border-radius:0;box-shadow:none}
 button.dx-opt:last-child{border-bottom:0}
-button.dx-opt:hover,button.dx-opt:active,button.dx-opt.active{background:var(--pill-full)}
-.dx-opt-name{font-weight:600;color:var(--ink);min-width:0;flex:1}
+button.dx-opt:hover,button.dx-opt:active,button.dx-opt.active{background:var(--pill-full);color:var(--pill-full-ink)}
+.dx-opt-name{font-weight:600;color:inherit;min-width:0;flex:1}
 .dx-opt-code{flex:none;font-size:11px;font-weight:800;letter-spacing:.03em;padding:2px 7px;border-radius:999px;background:var(--pill-full);color:var(--pill-full-ink);border:1px solid var(--pill-full-line)}
+button.dx-opt:hover .dx-opt-code,button.dx-opt:active .dx-opt-code,button.dx-opt.active .dx-opt-code{background:var(--pill-full-ink);color:var(--pill-full);border-color:var(--pill-full-ink)}
 .med-ac-wrap .dx-suggest{margin:6px 0 2px}
 /* R1.3.110: Jail / ML legal flags as big bold orange text; extra diagnoses */
 .legal-badges{display:inline-flex;align-items:baseline;gap:10px;margin-left:10px;vertical-align:baseline;white-space:nowrap}
@@ -2118,6 +2119,7 @@ button.dx-opt:hover,button.dx-opt:active,button.dx-opt.active{background:var(--p
 @media (prefers-reduced-motion:reduce){.bedf-body,.bacc-body,.bedf-chev{transition:none !important}.bedf:not(.open)>.bedf-body>.bedf-inner,.bacc:not(.open)>.bacc-body>.bacc-inner{transition:none}}
 
 .med-opt-doses{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.dx-opt:hover .med-opt-doses,button.dx-opt:active .med-opt-doses,button.dx-opt.active .med-opt-doses{color:var(--pill-full-ink);opacity:.8}
 .tel-link{color:var(--teal2);text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;margin:-1px -2px;border-radius:6px;background:color-mix(in srgb,var(--teal) 10%,transparent);transition:background .15s}
 .tel-link:hover,.tel-link:active{background:color-mix(in srgb,var(--teal) 18%,transparent);text-decoration:underline}
 .obs-timer{font-variant-numeric:tabular-nums;letter-spacing:.02em}
@@ -2202,8 +2204,8 @@ html.kb-open .sheet .box{margin-bottom:4px}
 .dm-row.stop{border-color:color-mix(in srgb,#dc2626 45%,var(--line));background:color-mix(in srgb,#dc2626 6%,var(--panel))}
 .dm-row.stop .dm-txt b{text-decoration:line-through;text-decoration-thickness:1.5px;opacity:.75}
 .dm-row:not(.stop) .dm-willstop{display:none}
-.dm-tag.dm-willstop{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b91c1c}
-.dm-tag.dm-statng{background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309}
+.dm-tag.dm-willstop{background:color-mix(in srgb,#dc2626 14%,transparent);color:var(--danger,#b91c1c)}
+.dm-tag.dm-statng{background:color-mix(in srgb,#d97706 16%,transparent);color:var(--warn,#b45309)}
 .dm-note{margin:-2px 2px 8px;opacity:.75;line-height:1.35}
 /* admit header: name on line 1, live summary on its own nowrap line 2, so the header height never changes while typing */
 .dm-admit .bacc-h{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:1px}
@@ -2222,12 +2224,13 @@ html.kb-open .sheet .box{margin-bottom:4px}
 .dect-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dect-lb{font-weight:600;font-size:14px}
 .dect-step{display:flex;align-items:center;gap:6px}
-.dect-b{width:40px;height:40px;border-radius:10px;border:1px solid var(--line,#d6dbe6);background:var(--card,#fff);font-size:22px;font-weight:600;line-height:1;color:inherit;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation}
+.dect-b{width:40px;height:40px;border-radius:10px;border:1px solid var(--line,#d6dbe6);background:var(--panel2,#f4f4f5);font-size:22px;font-weight:600;line-height:1;color:var(--ink,inherit);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation}
+.dect-b:not(:disabled):active{background:var(--ghost,#e2e8f0)}
 .dect-b:disabled{opacity:.35;cursor:default}
 .dis-form input.dect-n{width:52px;height:40px;min-height:0;padding:0;text-align:center;font-size:18px;font-weight:700;border-radius:10px}
 .dect-hint{margin:4px 0 0;text-align:right;opacity:.75}
 .dect-hint .linkbtn{background:none;border:0;padding:0 2px;color:var(--accent,#1d4ed8);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
-.dect-adj{color:#b45309;font-weight:600}
+.dect-adj{color:var(--warn,#b45309);font-weight:600}
 @media (prefers-reduced-motion:reduce){.dect-wrap{transition:none}}
 .rec-adv .sm{margin:0;white-space:pre-line}
 .rec-rev{margin:6px 0 0}
@@ -3379,6 +3382,19 @@ html[data-theme="dark"] .bdft-consec-warn-head,html[data-theme="night"] .bdft-co
 .bdft-ro-banner{padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--teal) 10%,transparent);color:var(--teal);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;margin-bottom:12px}
 .read-only-board .bed-tag{cursor:default}
 .read-only-board .remove-doctor-btn,.read-only-board .remove-batch-btn{display:none!important}
+.bdft-mode-bar{margin:0 0 12px}
+.bdft-menu-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:4px}
+@media(min-width:640px){.bdft-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bdft-menu-grid.is-three{grid-template-columns:1fr}
+@media(min-width:760px){.bdft-menu-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.bdft-menu-card{display:flex;align-items:flex-start;gap:12px;width:100%;padding:15px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .14s ease,background .14s ease,transform .1s ease}
+.bdft-menu-card:hover,.bdft-menu-card:focus-visible{border-color:var(--teal);background:var(--panel2)}
+.bdft-menu-card:active{transform:scale(.99)}
+.bdft-menu-num{flex:0 0 auto;width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--teal) 14%,var(--panel2));color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 28%,transparent)}
+.bdft-menu-body{flex:1;min-width:0}
+.bdft-menu-title{font-size:15px;font-weight:750;line-height:1.25;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bdft-menu-desc{font-size:12px;line-height:1.4;color:var(--muted);margin-top:4px}
+.bdft-menu-arrow{flex:0 0 auto;color:var(--muted);margin-top:4px}
 
 /* R2.0.2 — patient layout, theme and quick-action refinements */
 html,body{max-width:100%;overflow-x:clip}
@@ -3452,7 +3468,8 @@ html,body{overflow-x:hidden!important;}
 .freq-custom-toggle b{font-size:13px;font-weight:750;}
 .freq-custom-toggle small{font-size:11px;line-height:1.3;color:var(--muted);}
 .freq-custom-arrow{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:var(--panel2);color:var(--teal);font-size:20px;font-weight:500;}
-.freq-custom-toggle.on{border-color:var(--teal);background:var(--nav-on);}
+.freq-custom-toggle.on{border-color:var(--teal);background:var(--nav-on);color:var(--acc-nav-ink,var(--ink));}
+.freq-custom-toggle.on small{color:inherit;opacity:.8;}
 .freq-cust{padding:10px;margin-top:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);}
 .freq-cust-l{font-size:12px!important;}
 .freq-step-row input{background:var(--panel)!important;}
@@ -13636,7 +13653,7 @@ function shell(inner, shellOpts){
   const sideBtn=(page,label,icon,extra)=>`<button type="button" class="${sideOn(page)}" onclick="${extra||`go('${page}')`}" aria-label="${label}">${sideIcon(icon)}<span>${label}</span></button>`;
   const tabletNav=isConsultant()
     ? sideBtn("home","Home","home")+sideBtn("patients","Patients","patients")+sideBtn("handover","Handovers","handover")+sideBtn("ect","ECT","ect")+sideBtn("myorders","My Advices","myorders")+sideBtn("rosters","Duty Rosters","rosters")+sideBtn("activity","Activity","activity")+sideBtn("more","More","more")
-    : sideBtn("home","Home","home")+sideBtn("patients","Patients","patients")+sideBtn("handover","Handovers","handover")+sideBtn("ect","ECT","ect")+sideBtn("bdft","BDFT","bdft","bdftOpenReadOnly()")+sideBtn("tasks","Tasks","tasks")+sideBtn("activity","Activity","activity")+sideBtn("more","More","more");
+    : sideBtn("home","Home","home")+sideBtn("patients","Patients","patients")+sideBtn("handover","Handovers","handover")+sideBtn("ect","ECT","ect")+sideBtn("bdft","BDFT","bdft","bdftOpenMenu()")+sideBtn("tasks","Tasks","tasks")+sideBtn("activity","Activity","activity")+sideBtn("more","More","more");
   const sideNavHtml=desktopNav?"":`<aside class="side-nav" aria-label="Ward"><p class="side-brand"><span class="ws-landscape-brand-mark" aria-hidden="true"><svg viewBox="0 0 36 28" fill="none"><path d="M2 14h7l4-10 5 20 5-14 3 4h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Ward Sync</strong></p>${tabletNav}${tabletMode?'<div class="ws-landscape-profile">'+photoFace(profileInitials(u.displayName||u.username||""),"ws-landscape-profile-photo") + '<span><strong>'+esc(u.displayName||u.username||"Resident")+'</strong><small>'+esc(u.designation||(isConsultant()?"Consultant":canAdmin()&&hasResidentPermission()?"SR · Admin":canAdmin()?"Admin":"PG Resident"))+'</small></span><button type="button" aria-label="Account settings" onclick="go(\'profile\')">'+ico("setup")+'</button></div>':""}</aside>`;
   const blockedBanner=pushBlockedBannerHtml();
   let mainInner=blockedBanner+inner, mainClass=isMoreWide?" ws-more-main":"";
@@ -21977,15 +21994,13 @@ function wsNavActiveKey(desktop){
   const p = route.page;
   if(p==="home") return "home";
   if(["patients","snap","record","dsummary","dcert","dedit","pedit","vchart","scale","srate"].includes(p)) return "patients";
-  if(p==="bdft"){
-    const canSetup = canAdmin() || (!isIntern() && !isConsultant() && canWrite() && isEveningDuty());
-    return (ui.bdftMode==="setup" && canSetup) ? "bdft_setup" : "bdft";
-  }
+  if(p==="bdft") return "bdft";
   if(p==="setup") return ui.setupTab==="notify" ? "notify" : "theme";
   if(p==="observe" && !canWrite()) return desktop ? "patients" : "pgts";
   if(p==="more"){
     const rId = route.id;
-    if(rId && (WS_MORE_PAGES.includes(rId) || ["theme","notify","bdft_setup"].includes(rId) || (desktop && (rId==="home"||rId==="patients")))) return rId;
+    if(rId === "bdft_setup") return "bdft";
+    if(rId && (WS_MORE_PAGES.includes(rId) || ["theme","notify"].includes(rId) || (desktop && (rId==="home"||rId==="patients")))) return rId;
     return ui.moreSelected || (desktop ? "home" : (canAdmin() ? "ward" : "pgts"));
   }
   return p;
@@ -22004,8 +22019,8 @@ function wsSelectMoreItem(itemKey, extraFn){
   const m = document.querySelector(".ws-more-menu-pane");
   if(m) ui._moreMenuScrollTop = m.scrollTop;
 
-  if(itemKey==="bdft"){ bdftOpenReadOnly(); return; }
-  if(itemKey==="bdft_setup"){ bdftOpenSetup(); return; }
+  if(itemKey==="bdft"){ bdftOpenMenu(); return; }
+  if(itemKey==="bdft_setup"){ if(canAdmin()) bdftOpenSetup(); else bdftOpenMenu(); return; }
 
   if(itemKey==="rosters" || itemKey==="pgrosters" || itemKey==="facultyrosters"){
     wardRosterSelectedId = null;
@@ -22084,7 +22099,13 @@ function wsMoreItemHeader(itemKey){
     },
     bdft: {
       title: "Bed Distribution (BDFT)",
-      subtitle: "Active and tomorrow’s resident bed assignments",
+      subtitle: (ui.bdftMode==="setup" && canAdmin())
+        ? "Configure resident batches, initials and fixed beds"
+        : ui.bdftMode==="generate"
+          ? "Prepare and finalise tomorrow’s bed distribution"
+          : ui.bdftMode==="menu"
+            ? (canAdmin() ? "See BDFT, Make BDFT and Admin BDFT settings" : "See BDFT or Make BDFT")
+            : "Active and tomorrow’s resident bed assignments",
       icon: ico("bdft")
     },
     bdft_setup: {
@@ -22200,8 +22221,14 @@ function wsRenderMoreContent(itemKey){
   if(itemKey==="observe") return observeView();
   if(itemKey==="ect") return ectView();
   if(itemKey==="myorders") return myOrdersView();
-  if(itemKey==="bdft"){ ui.bdftMode=ui.bdftMode==="generate"?"generate":"readonly"; return bdftView(); }
-  if(itemKey==="bdft_setup"){ ui.bdftMode="setup"; return bdftView(); }
+  if(itemKey==="bdft"){
+    ui.bdftMode=typeof bdftResolveMode==="function" ? bdftResolveMode(ui.bdftMode) : (ui.bdftMode==="setup"&&canAdmin()?"setup":ui.bdftMode==="generate"?"generate":ui.bdftMode==="menu"?"menu":"readonly");
+    return bdftView();
+  }
+  if(itemKey==="bdft_setup"){
+    ui.bdftMode=typeof bdftResolveMode==="function" ? bdftResolveMode("setup") : (canAdmin()?"setup":"readonly");
+    return bdftView();
+  }
   if(itemKey==="handover") return handoverView();
   if(itemKey==="tasks") return tasksView();
   if(itemKey==="activity") return activityView();
@@ -22242,10 +22269,8 @@ function wsMoreMenuHtml(sel, opts){
     (canAdmin() || isConsultant()) ? item("reports", "Reports & Export", ico("reports")) : ""
   ].filter(Boolean).join("");
 
-  const canBdftSetup = canAdmin() || (!isIntern() && !isConsultant() && canWrite() && isEveningDuty());
   const residentItems = [
-    !isIntern() ? item("bdft", "BDFT", ico("bdft"), "bdftOpenReadOnly()") : "",
-    canBdftSetup ? item("bdft_setup", "BDFT Settings", ico("setup"), "bdftOpenSetup()") : "",
+    !isIntern() ? item("bdft", "BDFT", ico("bdft"), "bdftOpenMenu()") : "",
     !isIntern() ? item("pgts", "Resident Directory", ico("residentDir")) : "",
     !isIntern() ? item("pgrosters", "PG Rosters", ico("pgrosters")) : "",
     !isIntern() ? item("facultyrosters", "Faculty Rosters", ico("facultyrosters")) : "",
@@ -22325,7 +22350,6 @@ function wsMoreMobileView(){
       <span class="more-ico">${icon}</span>
       <span class="more-label">${title}</span>
     </button>`;
-  const canBdftSetup = canAdmin() || (!isIntern() && !isConsultant() && canWrite() && isEveningDuty());
   return `<p class="more-section">Patient</p>
     <div class="more-grid">
     ${canWrite()?row("ui.ctab='in';ui.disListOnly=false;go('census')",ico("census"),"Admit patient","teal"):""}
@@ -22335,8 +22359,7 @@ function wsMoreMobileView(){
     </div>
     <p class="more-section">Ward</p>
     <div class="more-grid">
-    ${!isIntern()?row("bdftOpenReadOnly()",ico("bdft"),"BDFT","teal"):""}
-    ${canBdftSetup?row("bdftOpenSetup()",ico("setup"),"BDFT settings","teal"):""}
+    ${!isIntern()?row("bdftOpenMenu()",ico("bdft"),"BDFT","teal"):""}
     ${row("go('handover')",ico("handover"),"Handovers","amber")}
     ${row("go('tasks')",ico("tasks"),"Task board","blue")}
     ${canBroadcast()?row("go('broadcast')",ico("broadcast"),"Broadcast","cyan"):""}
@@ -33454,13 +33477,41 @@ function canAccessBdft(){
   return canAdmin() || (canWrite() && !isIntern() && !isConsultant());
 }
 
-function bdftTileClick(){
+function bdftCanMake(){
+  return canAdmin() || (canWrite() && !isIntern() && !isConsultant());
+}
+
+function bdftCanSetup(){
+  return canAdmin();
+}
+
+function bdftResolveMode(requested){
+  const raw = requested || ui.bdftMode || (bdftCanMake() ? "menu" : "readonly");
+  if(raw === "setup") return bdftCanSetup() ? "setup" : (bdftCanMake() ? "menu" : "readonly");
+  if(raw === "generate") return bdftCanMake() ? "generate" : "readonly";
+  if(raw === "menu") return bdftCanMake() ? "menu" : "readonly";
+  if(raw === "readonly") return "readonly";
+  return bdftCanMake() ? "menu" : "readonly";
+}
+
+function bdftOpenMenu(){
+  bdftInit();
   if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
-  if(canAdmin() || isEveningDuty()){
-    bdftAdminPick();
-  } else {
-    bdftOpenSetup();
-  }
+  ui.bdftEditMode=false;
+  ui.bdftMode=bdftCanMake() ? "menu" : "readonly";
+  go("bdft");
+}
+
+function bdftSwitchMode(mode){
+  const target = bdftResolveMode(mode);
+  if(target === "generate") return bdftOpenGenerate();
+  if(target === "setup") return bdftOpenSetup();
+  if(target === "menu") return bdftOpenMenu();
+  return bdftOpenReadOnly();
+}
+
+function bdftTileClick(){
+  bdftOpenMenu();
 }
 
 function bdftAdminPick(){
@@ -33477,6 +33528,7 @@ function bdftCloseAdminSheet(){
 }
 
 function bdftOpenGenerate(){
+  if(!bdftCanMake()){ bdftOpenReadOnly(); return; }
   bdftInit();
   if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   ui.bdftEditMode=false;
@@ -33487,6 +33539,11 @@ function bdftOpenGenerate(){
 }
 
 function bdftOpenSetup(){
+  if(!bdftCanSetup()){
+    if(bdftCanMake()) bdftOpenMenu();
+    else bdftOpenReadOnly();
+    return;
+  }
   bdftInit();
   if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   ui.bdftEditMode=false;
@@ -33497,6 +33554,7 @@ function bdftOpenSetup(){
 function bdftOpenReadOnly(){
   bdftInit();
   if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
+  ui.bdftEditMode=false;
   ui.bdftMode="readonly";
   go("bdft");
 }
@@ -33662,13 +33720,21 @@ function bdftHomeCard(){
 
 function bdftView(){
   bdftInit();
-  const mode=ui.bdftMode||"generate";
-  const title=mode==="readonly"?"":mode==="setup"?"BDFT Settings":"BDFT Terminal";
+  const mode=bdftResolveMode();
+  const isEdit=!!ui.bdftEditMode && mode==="generate";
+  const title=mode==="readonly"?"":mode==="setup"?"BDFT Settings":mode==="menu"?"BDFT":isEdit?"Edit Current BDFT":"BDFT Terminal";
+  const showTabs=bdftCanMake() && !isEdit && mode!=="menu";
+  const modeTabsHtml=showTabs?`<div class="seg bdft-mode-bar" role="tablist" aria-label="BDFT options">
+    <button type="button" role="tab" aria-selected="${mode==="readonly"?"true":"false"}" class="${mode==="readonly"?"on":""}" onclick="bdftSwitchMode('readonly')">See BDFT</button>
+    <button type="button" role="tab" aria-selected="${mode==="generate"?"true":"false"}" class="${mode==="generate"?"on":""}" onclick="bdftSwitchMode('generate')">Make BDFT</button>
+    ${bdftCanSetup()?`<button type="button" role="tab" aria-selected="${mode==="setup"?"true":"false"}" class="${mode==="setup"?"on":""}" onclick="bdftSwitchMode('setup')">BDFT Settings</button>`:""}
+  </div>`:"";
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
     <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:${mode==="readonly"?"8px":"12px"};">
       ${title?`<h2 class="page-title" style="margin:0;">${title}</h2>`:`<div></div>`}
       ${mode==="readonly"?`<button class="btn ghost sm" type="button" onclick="bdftExportPng(true)">Export PNG</button>`:""}
     </div>
+    ${modeTabsHtml}
     <div id="bdft-root"></div>`;
 }
 
@@ -33680,10 +33746,55 @@ function bdftMount(){
   // reset scroll/focus and can swallow the next tap event.
   if(ui.bdftResidentModal||ui.bdftBedPickerModal||ui.bdftAdminSheet||ui.bdftOccupiedModal||ui.bdftUnavailableModal) return;
   root.innerHTML="";
-  const mode=ui.bdftMode||"generate";
-  if(mode==="readonly") bdftMountReadOnly(root);
+  const mode=bdftResolveMode();
+  if(mode==="menu") bdftMountMenu(root);
+  else if(mode==="readonly") bdftMountReadOnly(root);
   else if(mode==="setup") bdftMountSetup(root);
   else bdftMountGenerate(root);
+}
+
+function bdftMountMenu(root){
+  const isAdmin=bdftCanSetup();
+  const dist=bdftGetActiveDistribution();
+  const distOk=!!(dist && dist.tiers && bdftIsCurrent(dist.dateStr));
+  const distLabel=distOk ? bdftDateLabel(dist.dateStr) : "No current BDFT";
+  const eveningDue=!isAdmin && isEveningDuty() && !(dist && dist.tiers && bdftDayOffset(dist.dateStr)===1);
+  const opts=[
+    {
+      num:1,
+      key:"readonly",
+      title:"See BDFT",
+      desc:distOk ? `${distLabel} · View active resident bed distribution` : "View today’s or tomorrow’s published bed distribution",
+      action:"bdftOpenReadOnly()"
+    },
+    {
+      num:2,
+      key:"generate",
+      title:"Make BDFT",
+      desc:eveningDue ? "Evening duty reminder · Prepare and finalise tomorrow’s sheet" : "Prepare, adjust and finalise tomorrow’s bed distribution",
+      action:"bdftOpenGenerate()"
+    }
+  ];
+  if(isAdmin){
+    opts.push({
+      num:3,
+      key:"setup",
+      title:"BDFT Settings",
+      desc:"Configure resident batches, initials and owned beds",
+      action:"bdftOpenSetup()"
+    });
+  }
+  const chevronSvg=`<svg class="bdft-menu-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+  root.innerHTML=`<div class="bdft-menu-grid${opts.length===3?" is-three":""}" role="list">
+    ${opts.map(o=>`<button type="button" class="bdft-menu-card" role="listitem" data-bdft-opt="${esc(o.key)}" onclick="${o.action}">
+      <span class="bdft-menu-num" aria-hidden="true">${o.num}</span>
+      <span class="bdft-menu-body">
+        <span class="bdft-menu-title">${esc(o.title)}</span>
+        <span class="bdft-menu-desc">${esc(o.desc)}</span>
+      </span>
+      ${chevronSvg}
+    </button>`).join("")}
+  </div>`;
 }
 
 // ==================== BDFT READ-ONLY VIEW ====================
@@ -34525,32 +34636,32 @@ function bdftSaveResidentModal(){
 // ==================== OVERLAYS & MODALS ====================
 function bdftAdminSheetOverlay(){
   if(!ui.bdftAdminSheet) return "";
-  const isAdmin=canAdmin();
+  const isAdmin=bdftCanSetup();
   return `<div class="sheet mid" id="bdftAdminSheet"><button class="mask" type="button" onclick="bdftCloseAdminSheet()" style="z-index:1;"></button>
-    <div class="box" style="position:relative;z-index:2;border-radius:24px;max-width:400px;padding:22px 20px;">
+    <div class="box" style="position:relative;z-index:2;border-radius:24px;max-width:420px;padding:22px 20px;">
       <h3 style="margin:0 0 18px;font-size:18px;font-weight:700;letter-spacing:-0.3px;">BDFT</h3>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <button type="button" class="btn ghost" style="flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 12px;height:auto;gap:10px;border-radius:16px;border:1.5px solid var(--line);" onclick="ui.bdftAdminSheet=false;bdftOpenReadOnly();">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>
+          </svg>
+          <div style="text-align:center;">
+            <div style="font-size:13px;font-weight:650;line-height:1.3;">See BDFT</div>
+            <div class="tiny muted" style="margin-top:3px;line-height:1.3;">View bed distribution</div>
+          </div>
+        </button>
         <button type="button" class="btn ghost" style="flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 12px;height:auto;gap:10px;border-radius:16px;border:1.5px solid var(--line);" onclick="ui.bdftAdminSheet=false;bdftOpenGenerate();">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>
           </svg>
           <div style="text-align:center;">
-            <div style="font-size:13px;font-weight:650;line-height:1.3;">Generate BDFT</div>
+            <div style="font-size:13px;font-weight:650;line-height:1.3;">Make BDFT</div>
             <div class="tiny muted" style="margin-top:3px;line-height:1.3;">Build tomorrow's sheet</div>
           </div>
         </button>
-        <button type="button" class="btn ghost" style="flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 12px;height:auto;gap:10px;border-radius:16px;border:1.5px solid var(--line);" onclick="ui.bdftAdminSheet=false;bdftOpenSetup();">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="4" y1="6" x2="20" y2="6"/><circle cx="8" cy="6" r="2.2" fill="var(--panel)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="16" cy="12" r="2.2" fill="var(--panel)"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2" fill="var(--panel)"/>
-          </svg>
-          <div style="text-align:center;">
-            <div style="font-size:13px;font-weight:650;line-height:1.3;">BDFT Settings</div>
-            <div class="tiny muted" style="margin-top:3px;line-height:1.3;">${isAdmin?"Roster, initials & beds":"My name, batch & beds"}</div>
-          </div>
-        </button>
       </div>
-      ${isAdmin?`<button type="button" class="btn ghost block" style="margin-top:10px;border-radius:14px;border:1.5px solid var(--line);" onclick="ui.bdftAdminSheet=false;go('fixedbeds');">Fixed Bed Distribution Setup</button>`:""}
-      <button type="button" class="btn ghost block" style="margin-top:${isAdmin?"10px":"14px"};border-radius:14px;" onclick="bdftCloseAdminSheet()">Cancel</button>
+      ${isAdmin?`<button type="button" class="btn ghost block" style="margin-top:10px;border-radius:14px;border:1.5px solid var(--line);" onclick="ui.bdftAdminSheet=false;bdftOpenSetup();">BDFT Settings</button>`:""}
+      <button type="button" class="btn ghost block" style="margin-top:10px;border-radius:14px;" onclick="bdftCloseAdminSheet()">Cancel</button>
     </div>
   </div>`;
 }
@@ -36161,7 +36272,7 @@ function render(opts){
   if(ui._sheetEnter) _html=stampSheetEnter(_html);
   // R1.3.74: skip identical re-renders (realtime pulls, inbox refresh) so the page doesn't flash or replay animations.
   const _rk=routeKey(route.page,route.id);
-  if(!opts.nav && !opts.force && !navAnim && _html===lastRenderHtml && el.firstChild){ui._sheetEnter=false;renderHeld=false;renderSkips++;try{paintHomeSync()}catch(e){}try{ if(route.page==="bdft") bdftMount(); }catch(e){}return}
+  if(!opts.nav && !opts.force && !navAnim && _html===lastRenderHtml && el.firstChild){ui._sheetEnter=false;renderHeld=false;renderSkips++;try{paintHomeSync()}catch(e){}try{ if(route.page==="bdft"||document.getElementById("bdft-root")) bdftMount(); }catch(e){}return}
   el.classList.toggle("rerender", !opts.nav && !navAnim && _rk===lastRenderRoute);
   const _sameRoute=(_rk===lastRenderRoute);
   lastRenderHtml=_html; lastRenderRoute=_rk; renderCount++;
@@ -36173,7 +36284,7 @@ function render(opts){
   if(nextMoreMenu && ui._moreMenuScrollTop!=null){
     nextMoreMenu.scrollTop=ui._moreMenuScrollTop;
   }
-  try{ if(route.page==="bdft") bdftMount(); }catch(e){}
+  try{ if(route.page==="bdft"||document.getElementById("bdft-root")) bdftMount(); }catch(e){}
   if(sessionTok&&canWrite()&&!isIntern()&&!isConsultant()&&!ui.bdftInitDone) bdftInit();
   ui._sheetEnter=false;
   document.querySelectorAll(".ptag-row").forEach((r,i)=>{if(chipXs[i])r.scrollLeft=chipXs[i]});
@@ -42241,6 +42352,7 @@ html[data-style="minimal"]:not(.ws-nurse)[data-palette][data-theme="ot"]{
 /* 3. Canvas, Typography & Reduced Spacing */
 html[data-style="minimal"]:not(.ws-nurse):not(.ws-session-loading),
 html[data-style="minimal"]:not(.ws-nurse):not(.ws-session-loading) body{
+  --surface-2:var(--panel2);
   background:var(--bg)!important;
   color:var(--ink);
 }
@@ -42395,10 +42507,11 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .profile-readon
 /* 5. Compact Buttons & Monochrome Primary Actions */
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn:not(.ghost):not(.warn):not(.danger):not(.ok):not(.bad):not(.idle):not([disabled]),
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) button.btn:not(.ghost):not(.warn):not(.danger):not(.ok):not(.bad):not(.idle):not([disabled]),
-html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.save,
-html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.pri,
-html[data-style="minimal"]:not(.ws-nurse) .rdel-box .btn:not(.ghost):not(.danger):not([disabled]),
-html[data-style="minimal"]:not(.ws-nurse) .ml-docs-btn.primary{
+html[data-style="minimal"]:not(.ws-nurse) .sheet .btn:not(.ghost):not(.warn):not(.danger):not(.ok):not(.bad):not(.idle):not([disabled]),
+html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn:not(.ghost):not(.warn):not(.danger):not(.ok):not(.bad):not(.idle):not([disabled]),
+html[data-style="minimal"]:not(.ws-nurse) .rdel-layer .btn:not(.ghost):not(.warn):not(.danger):not(.ok):not(.bad):not(.idle):not([disabled]),
+html[data-style="minimal"]:not(.ws-nurse) .ml-docs-btn.primary,
+html[data-style="minimal"]:not(.ws-nurse) .ward-roster-annotation-save{
   background:var(--teal)!important;
   background-image:none!important;
   border:1px solid var(--teal)!important;
@@ -42406,7 +42519,9 @@ html[data-style="minimal"]:not(.ws-nurse) .ml-docs-btn.primary{
   box-shadow:none!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .btn,
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn,
+html[data-style="minimal"]:not(.ws-nurse) .rdel-layer .btn,
 html[data-style="minimal"]:not(.ws-nurse) .rdel-box .btn,
 html[data-style="minimal"]:not(.ws-nurse) .ml-docs-btn{
   min-height:36px;
@@ -42418,6 +42533,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn.block{
   min-height:40px;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn.sm,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .btn.sm,
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.sm{
   min-height:30px;
   padding:4px 9px;
@@ -42432,16 +42548,31 @@ html[data-style="minimal"]:not(.ws-nurse)[data-density="compact"] #app.app:not(.
   min-height:36px;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn.ghost,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .btn.ghost,
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.ghost,
-html[data-style="minimal"]:not(.ws-nurse) .rdel-box .btn.ghost{
+html[data-style="minimal"]:not(.ws-nurse) .rdel-layer .btn.ghost,
+html[data-style="minimal"]:not(.ws-nurse) .rdel-box .btn.ghost,
+html[data-style="minimal"]:not(.ws-nurse) .ward-roster-annotation-clear{
   background:var(--panel)!important;
   background-image:none!important;
   border:1px solid var(--line)!important;
   color:var(--ink)!important;
   box-shadow:none!important;
 }
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn.danger,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .btn.danger,
+html[data-style="minimal"]:not(.ws-nurse) .rdel-layer .btn.danger,
+html[data-style="minimal"]:not(.ws-nurse) .ml-docs-btn.danger-solid{
+  background:#dc2626!important;
+  background-image:none!important;
+  border:1px solid #dc2626!important;
+  color:#ffffff!important;
+  box-shadow:none!important;
+}
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn.ghost:active,
-html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.ghost:active{
+html[data-style="minimal"]:not(.ws-nurse) .sheet .btn.ghost:active,
+html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.ghost:active,
+html[data-style="minimal"]:not(.ws-nurse) .rdel-layer .btn.ghost:active{
   background:var(--panel2)!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn:not(.ghost):not(.warn):not(.danger):not(.idle):not([disabled]):active{
@@ -42484,9 +42615,14 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) input,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) select,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) textarea,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick,
+html[data-style="minimal"]:not(.ws-nurse) .sheet input,
+html[data-style="minimal"]:not(.ws-nurse) .sheet select,
+html[data-style="minimal"]:not(.ws-nurse) .sheet textarea,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .pick,
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer input,
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer textarea,
-html[data-style="minimal"]:not(.ws-nurse) .rdel-box textarea,
+html[data-style="minimal"]:not(.ws-nurse) .rdel-layer textarea,
+html[data-style="minimal"]:not(.ws-nurse) .ward-roster-annotation-popover textarea,
 html[data-style="minimal"]:not(.ws-nurse) .ml-docs-field input:not([type=checkbox]),
 html[data-style="minimal"]:not(.ws-nurse) .ml-docs-field select{
   background:var(--panel2)!important;
@@ -42557,18 +42693,49 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .chip.on:not(.h
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer .chip.on:not(.hi) *{
   color:var(--btn-ink)!important;
 }
-html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick-opt{
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .chip.hi.on,
+html[data-style="minimal"]:not(.ws-nurse) .mse-layer .chip.hi.on,
+html[data-style="minimal"]:not(.ws-nurse) .mse-layer .chip.mse-c.hi.on{
+  background:#dc2626!important;
+  background-image:none!important;
+  border:1px solid #dc2626!important;
+  color:#ffffff!important;
+  box-shadow:none!important;
+  transform:none!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .chip.hi.on *,
+html[data-style="minimal"]:not(.ws-nurse) .mse-layer .chip.hi.on *{
+  color:#ffffff!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick-opt,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .pick-opt{
   padding:10px 12px;
 }
-html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick-opt.on{
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick-opt.on,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .pick-opt.on{
   background:var(--panel2)!important;
   border:1.5px solid var(--teal)!important;
   color:var(--ink)!important;
   box-shadow:none!important;
 }
-html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick-compact .pick-grid .pick-opt.on{
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pick-compact .pick-grid .pick-opt.on,
+html[data-style="minimal"]:not(.ws-nurse) .sheet.pick-compact .pick-grid .pick-opt.on,
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .freq-custom-toggle.on,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .freq-custom-toggle.on,
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .freq-addon.on,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .freq-addon.on{
   background:var(--teal)!important;
   border-color:var(--teal)!important;
+  color:var(--btn-ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .freq-custom-toggle.on small,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .freq-custom-toggle.on small{
+  color:var(--btn-ink)!important;
+  opacity:.82;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .freq-custom-toggle.on .freq-custom-arrow,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .freq-custom-toggle.on .freq-custom-arrow{
+  background:color-mix(in srgb,var(--btn-ink) 16%,transparent)!important;
   color:var(--btn-ink)!important;
 }
 
@@ -42662,19 +42829,27 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .snap-advice-fa
 
 /* 8. Modals, Sheets & Top Bars */
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .sheet .box,
-html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .sheet.adm-undo .box,
+html[data-style="minimal"]:not(.ws-nurse) .sheet.adm-undo .box,
 html[data-style="minimal"]:not(.ws-nurse) .rdel-box,
+html[data-style="minimal"]:not(.ws-nurse) .ward-roster-annotation-popover,
 html[data-style="minimal"]:not(.ws-nurse) .ml-docs-dialog{
   background:var(--panel)!important;
   border:1px solid var(--line)!important;
+  color:var(--ink)!important;
   box-shadow:0 12px 32px rgba(0,0,0,.14)!important;
 }
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] #app.app:not(.oa-mode) .sheet .box,
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] #app.app:not(.oa-mode) .sheet .box,
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] #app.app:not(.oa-mode) .sheet .box,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .sheet.adm-undo .box,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .sheet.adm-undo .box,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .sheet.adm-undo .box,
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .rdel-box,
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .rdel-box,
-html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .rdel-box{
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .rdel-box,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .ward-roster-annotation-popover,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .ward-roster-annotation-popover,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .ward-roster-annotation-popover{
   box-shadow:0 16px 40px rgba(0,0,0,.55)!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) > .top .top-bell,
@@ -42844,6 +43019,155 @@ html[data-style="minimal"]:not(.ws-nurse) .lab-top{
   background:var(--teal)!important;
   border-color:var(--teal)!important;
   color:var(--btn-ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .dect-b,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .dect-b{
+  background:var(--panel2)!important;
+  border-color:var(--line)!important;
+  color:var(--ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .dect-b:not(:disabled):active,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .dect-b:not(:disabled):active{
+  background:var(--ghost)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .dect-hint .linkbtn,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .dect-hint .linkbtn{
+  color:var(--ink);
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .dect-adj,
+html[data-style="minimal"]:not(.ws-nurse) .sheet .dect-adj{
+  color:var(--warn)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) .dx-suggest{
+  background:var(--panel);
+  border-color:var(--line);
+  color:var(--ink);
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt{
+  color:var(--ink);
+  border-bottom-color:var(--line);
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt .dx-opt-name{
+  color:inherit;
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt .med-opt-doses{
+  color:var(--muted);
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt .dx-opt-code{
+  background:var(--pill-full);
+  color:var(--pill-full-ink);
+  border-color:var(--pill-full-line);
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:hover,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:active,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt.active{
+  background:var(--pill-full)!important;
+  color:var(--pill-full-ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:hover .dx-opt-name,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:active .dx-opt-name,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt.active .dx-opt-name{
+  color:var(--pill-full-ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:hover .med-opt-doses,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:active .med-opt-doses,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt.active .med-opt-doses{
+  color:var(--pill-full-ink)!important;
+  opacity:.82;
+}
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:hover .dx-opt-code,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt:active .dx-opt-code,
+html[data-style="minimal"]:not(.ws-nurse) button.dx-opt.active .dx-opt-code{
+  background:var(--pill-full-ink)!important;
+  color:var(--pill-full)!important;
+  border-color:var(--pill-full-ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) .hosp-autofill{
+  background:var(--panel2)!important;
+  border-color:var(--line)!important;
+  color:var(--ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) .hosp-autofill-k{
+  color:var(--muted)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) .hosp-autofill-v{
+  color:var(--ink)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) .status-chip.live{
+  background:var(--panel2);
+  border-color:var(--line);
+  color:var(--ink);
+}
+html[data-style="minimal"]:not(.ws-nurse) .undo-toast{
+  background:var(--hero)!important;
+  color:var(--hero-ink)!important;
+  border:1px solid var(--line);
+}
+html[data-style="minimal"]:not(.ws-nurse) .undo-toast .undo-btn{
+  color:var(--hero-ink)!important;
+  border-color:color-mix(in srgb,var(--hero-ink) 35%,transparent)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .dis-step-btn.done .dis-step-num,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .dis-step-btn.done .dis-step-num,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .dis-step-btn.done .dis-step-num{
+  color:#052e16!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .dis-step-btn.warn .dis-step-num,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .dis-step-btn.warn .dis-step-num,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .dis-step-btn.warn .dis-step-num,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .mse-layer .mse-dot.hi,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .mse-layer .mse-dot.hi,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .mse-layer .mse-dot.hi,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .mse-risk-pill,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .mse-risk-pill,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .mse-risk-pill,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .lab-pnx[data-pn="Positive"].on,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .lab-pnx[data-pn="Positive"].on,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .lab-pnx[data-pn="Positive"].on,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .lab-chip.fail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .lab-chip.fail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .lab-chip.fail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .lab-fp.crit,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .lab-fp.crit,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .lab-fp.crit{
+  background:#dc2626!important;
+  border-color:#dc2626!important;
+  color:#ffffff!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .pgt-done p,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .pgt-done p,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .pgt-done p{
+  color:var(--ok)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .pgt-err,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .pgt-err,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .pgt-err{
+  color:var(--danger)!important;
+  background:var(--danger-bg)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .r146-chip.r146-jail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .r146-chip.r146-jail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .r146-chip.r146-jail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .r146-need .r146-need-main span.r146-chip.r146-jail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .r146-need .r146-need-main span.r146-chip.r146-jail,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .r146-need .r146-need-main span.r146-chip.r146-jail{
+  background:rgba(234,88,12,.22)!important;
+  color:#fdba74!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .r146-chip.r146-opinion,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .r146-chip.r146-opinion,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .r146-chip.r146-opinion,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] .r146-need .r146-need-main span.r146-chip.r146-opinion,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] .r146-need .r146-need-main span.r146-chip.r146-opinion,
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] .r146-need .r146-need-main span.r146-chip.r146-opinion{
+  background:rgba(20,184,166,.20)!important;
+  color:#5eead4!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-team-face:not(img),
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-faculty-team-mobile .ws-team-face:not(img){
+  background:var(--panel2)!important;
+  border-color:var(--line)!important;
+  color:var(--ink)!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .rec-summary,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-dsummary-date,

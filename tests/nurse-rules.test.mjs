@@ -1211,8 +1211,9 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
     isEveningDuty: () => true,
     go: (page, id) => { routeObj.page = page; routeObj.id = id || null; },
     render: () => {},
+    bdftOpenMenu: () => { uiObj.bdftMode = (navCtx.canAdmin() || (navCtx.canWrite() && !navCtx.isIntern() && !navCtx.isConsultant())) ? 'menu' : 'readonly'; routeObj.page = 'bdft'; },
     bdftOpenReadOnly: () => { uiObj.bdftMode = 'readonly'; routeObj.page = 'bdft'; },
-    bdftOpenSetup: () => { uiObj.bdftMode = 'setup'; routeObj.page = 'bdft'; },
+    bdftOpenSetup: () => { if (navCtx.canAdmin()) { uiObj.bdftMode = 'setup'; routeObj.page = 'bdft'; } else { navCtx.bdftOpenMenu(); } },
     wardView: () => 'WARD_VIEW',
     usersView: () => 'USERS_VIEW',
     fixedBedsAdminView: () => 'FIXEDBEDS_VIEW',
@@ -1260,8 +1261,9 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
   assert.ok(desktopMenu.includes("wsSelectMoreItem('patients')"));
   assert.ok(desktopMenu.includes('Ward Settings'));
   assert.ok(!desktopMenu.includes('Ward Setup'), 'Duplicate Ward Setup item must be removed');
-  assert.ok(desktopMenu.includes('bdftOpenReadOnly()'));
-  assert.ok(desktopMenu.includes('bdftOpenSetup()'));
+  assert.ok(desktopMenu.includes('bdftOpenMenu()'));
+  assert.ok(!desktopMenu.includes('bdftOpenSetup()'), 'BDFT Settings must move out of More menu into BDFT page for admin');
+  assert.ok(!desktopMenu.includes('BDFT Settings'), 'BDFT Settings label must not appear on More menu');
   assert.ok(desktopMenu.includes('askLogout()'));
   assert.equal((desktopMenu.match(/class="ws-more-item-btn is-selected"/g) || []).length, 1);
 
@@ -1271,12 +1273,13 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
   assert.ok(!portraitMenu.includes("wsSelectMoreItem('home')"));
   assert.ok(!portraitMenu.includes("wsSelectMoreItem('patients')"));
   assert.ok(portraitMenu.includes('Ward Settings'));
+  assert.ok(!portraitMenu.includes('bdftOpenSetup()'), 'Portrait More menu must not expose separate BDFT Settings');
   assert.ok(portraitMenu.includes('askLogout()'));
   wideDesktop = true;
 
   // 4. BDFT and Recent Discharges content mapping fixes
   uiObj.bdftMode = 'setup';
-  assert.equal(navCtx.wsRenderMoreContent('bdft_setup'), 'BDFT_VIEW:setup');
+  assert.equal(navCtx.wsRenderMoreContent('bdft'), 'BDFT_VIEW:setup');
   uiObj.bdftMode = 'readonly';
   assert.equal(navCtx.wsRenderMoreContent('bdft'), 'BDFT_VIEW:readonly');
 
@@ -1294,6 +1297,7 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
   assert.ok(desktopMenu.includes("wsSelectMoreItem('facultyrosters')"));
   assert.ok(!desktopMenu.includes("wsSelectMoreItem('rosters')"), 'Combined Duty Rosters menu row must be split into PG & Faculty Rosters');
   const mobileMenu = navCtx.wsMoreMobileView();
+  assert.ok(mobileMenu.includes('bdftOpenMenu()') && !mobileMenu.includes('bdftOpenSetup()'), 'Mobile More view must open BDFT menu without standalone BDFT settings row');
   assert.ok(mobileMenu.includes("go('pgrosters')") && mobileMenu.includes('PG rosters'));
   assert.ok(mobileMenu.includes("go('facultyrosters')") && mobileMenu.includes('Faculty rosters'));
   assert.equal(navCtx.wsRenderMoreContent('pgrosters'), 'PG_ROSTERS_VIEW');
@@ -1326,7 +1330,9 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
   uiObj.bdftMode = 'readonly';
   assert.equal(navCtx.wsNavActiveKey(true), 'bdft');
   uiObj.bdftMode = 'setup';
-  assert.equal(navCtx.wsNavActiveKey(true), 'bdft_setup');
+  assert.equal(navCtx.wsNavActiveKey(true), 'bdft');
+  uiObj.bdftMode = 'menu';
+  assert.equal(navCtx.wsNavActiveKey(true), 'bdft');
 
   // 6. Vertical & landscape tablet shell omits legacy .side-nav and renders persistent .ws-desktop-nav-pane
   assert.equal(navCtx.wardSyncIsDesktopNavWide(), true);
@@ -2124,4 +2130,192 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   assert.match(html, /\.pill\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /fn:"bdftFinalise"/, 'Finalising with consecutive beds opens mandatory confirmation warning');
   assert.match(html, /fn:"bdftSaveEdits"/, 'Saving edited board with consecutive beds opens mandatory confirmation warning');
+});
+
+test('Minimal theme contrast & portal styling rules remain intact in light and dark modes', () => {
+  const minMatch = html.match(/<style id="ward-sync-minimal-theme-v1">([\s\S]*?)<\/style>\s*<\/body>/);
+  assert.ok(minMatch, 'Minimal theme stylesheet must exist before </body>');
+  const minCss = minMatch[1];
+
+  // Base rules avoid broken --card fallback and preserve contrast on hover/active helper items
+  assert.doesNotMatch(html, /\.dect-b\{[^}]*var\(--card\b/, '.dect-b must not fall back to undefined --card in white');
+  assert.match(html, /\.dect-b\{[^}]*var\(--panel2,[^}]*var\(--ink,inherit\)/, '.dect-b uses surface token & --ink text');
+  assert.match(html, /button\.dx-opt:hover,button\.dx-opt:active,button\.dx-opt\.active\{[^}]*background:var\(--pill-full\);color:var\(--pill-full-ink\)/);
+  assert.match(html, /\.dx-opt-name\{[^}]*color:inherit/);
+  assert.match(html, /button\.dx-opt:hover \.dx-opt-code,button\.dx-opt:active \.dx-opt-code,button\.dx-opt\.active \.dx-opt-code\{background:var\(--pill-full-ink\);color:var\(--pill-full\)/);
+  assert.match(html, /button\.dx-opt:hover \.med-opt-doses,button\.dx-opt:active \.med-opt-doses,button\.dx-opt\.active \.med-opt-doses\{color:var\(--pill-full-ink\)/);
+  assert.match(html, /\.hosp-autofill-v\{[^}]*color:var\(--pill-full-ink\)/);
+  assert.match(html, /\.freq-custom-toggle\.on\{[^}]*color:var\(--acc-nav-ink,var\(--ink\)\)/);
+
+  // Minimal theme covers stepper buttons, autocomplete dropdowns, autofill banner, frequency toggles, and portals
+  for (const snippet of [
+    '--surface-2:var(--panel2)',
+    '.sheet .btn:not(.ghost)',
+    '.mse-layer .btn:not(.ghost)',
+    '.rdel-layer .btn:not(.ghost)',
+    '.mse-layer .chip.mse-c.hi.on',
+    '.freq-custom-toggle.on',
+    '.dect-b',
+    'button.dx-opt:hover',
+    '.hosp-autofill-v',
+    '.status-chip.live',
+    '.undo-toast .undo-btn',
+    '.dis-step-btn.done .dis-step-num',
+    '.r146-chip.r146-opinion',
+    '.ws-faculty-team-mobile .ws-team-face:not(img)'
+  ]) {
+    assert.ok(minCss.includes(snippet), `Minimal CSS must cover ${snippet}`);
+  }
+  assert.ok(!/border-radius|--radius|--ws-radius|--ws-nav-[a-z-]*radius/.test(minCss), 'Minimal CSS must inherit Classic corner radii across all elements');
+});
+
+test('BDFT More entry opens 2 options for residents, 3 options for admins (with in-page BDFT settings), and keeps evening-duty home reminder', () => {
+  const navBlockMatch = html.match(/function wardSyncIsDesktopNavWide\(\)\{[\s\S]*?function wsMoreMobileView\(\)\{[\s\S]*?\n\}/);
+  assert.ok(navBlockMatch, 'More nav helpers must exist in index.html');
+  const iconPackMatch = html.match(/const WS_ICON_PATHS=\{[\s\S]*?function navIco\(name\)\{[^\n]+\}/);
+  assert.ok(iconPackMatch, 'Icon helpers must exist in index.html');
+  const bdftEntryMatch = html.match(/function canAccessBdft\(\)\{[\s\S]*?function bdftOpenReadOnly\(\)\{[\s\S]*?\n\}/);
+  assert.ok(bdftEntryMatch, 'BDFT entry helpers must exist in index.html');
+  const bdftViewMatch = html.match(/function bdftView\(\)\{[\s\S]*?function bdftMountMenu\(root\)\{[\s\S]*?\n\}/);
+  assert.ok(bdftViewMatch, 'BDFT view and menu mount must exist in index.html');
+
+  const rootEl = { innerHTML: '' };
+  let roleState = { admin: false, write: true, intern: false, consultant: false, evening: false };
+  const routeObj = { page: 'more', id: null };
+  const uiObj = { ctab: 'in', disListOnly: false, setupTab: 'theme', bdftMode: 'readonly', bdftEditMode: false };
+  const calls = [];
+
+  const ctx = vm.createContext({
+    Object, Array, Set, String, Boolean, Date, Promise, encodeURIComponent,
+    BACK_ICON: '<svg/>',
+    S: { userId: 'u1', unit: { name: 'Psychiatry Ward' } },
+    ui: uiObj,
+    route: routeObj,
+    nav: { tab: 'more', stack: [] },
+    AppState: { selectedOccupiedBeds: [], distribution: null },
+    document: {
+      activeElement: null,
+      querySelector: () => null,
+      getElementById: id => (id === 'bdft-root' ? rootEl : null)
+    },
+    window: { matchMedia: () => ({ matches: true }) },
+    history: { pushState() {}, replaceState() {} },
+    esc: s => String(s == null ? '' : s),
+    hasResidentPermission: () => !roleState.intern && !roleState.consultant,
+    canAdmin: () => roleState.admin,
+    canWrite: () => roleState.write,
+    isIntern: () => roleState.intern,
+    isConsultant: () => roleState.consultant,
+    canBroadcast: () => true,
+    isEveningDuty: () => roleState.evening,
+    sb: null,
+    sessionTok: null,
+    bdftInit: () => {},
+    bdftLoadFromSupabase: async () => ({ ok: true }),
+    bdftGetActiveDistribution: () => null,
+    bdftIsCurrent: () => false,
+    bdftDayOffset: () => null,
+    bdftDateLabel: s => String(s || ''),
+    bdftMountReadOnly: el => { el.innerHTML = '<div data-mounted="readonly"></div>'; },
+    bdftMountSetup: el => { el.innerHTML = '<div data-mounted="setup"></div>'; },
+    bdftMountGenerate: el => { el.innerHTML = '<div data-mounted="generate"></div>'; },
+    occupied: () => [{ no: 'M-01' }],
+    go: (page, id) => { routeObj.page = page; routeObj.id = id || null; calls.push(['go', page]); },
+    render: () => { calls.push(['render', uiObj.bdftMode]); },
+    back: () => {},
+    desktopNav: false,
+    homeView: () => 'HOME',
+    patientsView: () => 'PATIENTS',
+    wardView: () => 'WARD',
+    usersView: () => 'USERS',
+    fixedBedsAdminView: () => 'FIXEDBEDS',
+    setupView: () => 'SETUP',
+    aboutView: () => 'ABOUT',
+    connectionView: () => 'CONNECTION',
+    profileView: () => 'PROFILE',
+    pgtsView: () => 'PGTS',
+    wardRostersView: () => 'ROSTERS',
+    wardPgtRostersView: () => 'PG_ROSTERS',
+    wardFacultyRostersView: () => 'FACULTY_ROSTERS',
+    censusView: () => 'CENSUS',
+    observeView: () => 'OBSERVE',
+    ectView: () => 'ECT',
+    myOrdersView: () => 'MYORDERS',
+    handoverView: () => 'HANDOVER',
+    tasksView: () => 'TASKS',
+    activityView: () => 'ACTIVITY',
+    broadcastView: () => 'BROADCAST'
+  });
+
+  vm.runInContext(
+    iconPackMatch[0] + '\n' + navBlockMatch[0] + '\n' + bdftEntryMatch[0] + '\n' + bdftViewMatch[0] +
+    '\nObject.assign(this, { wsMoreMenuHtml, wsMoreMobileView, wsNavActiveKey, wsSelectMoreItem, bdftOpenMenu, bdftOpenReadOnly, bdftOpenGenerate, bdftOpenSetup, bdftSwitchMode, bdftView, bdftMount, bdftMountMenu });',
+    ctx
+  );
+
+  // 1. Regular & Evening Duty Resident: More page has single BDFT item, no BDFT settings
+  roleState = { admin: false, write: true, intern: false, consultant: false, evening: true };
+  for (const menuHtml of [ctx.wsMoreMobileView(), ctx.wsMoreMenuHtml('home', { desktop: true }), ctx.wsMoreMenuHtml('ward', { desktop: false })]) {
+    assert.ok(menuHtml.includes('bdftOpenMenu()'), 'More menu must route BDFT item via bdftOpenMenu()');
+    assert.ok(!menuHtml.includes('bdftOpenSetup()'), 'More menu must not expose separate BDFT Settings item');
+    assert.ok(!/BDFT settings/i.test(menuHtml), 'BDFT settings label must be removed from More menu');
+  }
+
+  ctx.wsSelectMoreItem('bdft');
+  assert.equal(routeObj.page, 'bdft');
+  assert.equal(uiObj.bdftMode, 'menu');
+  const resViewHtml = ctx.bdftView();
+  ctx.bdftMount();
+  const resOpts = [...rootEl.innerHTML.matchAll(/data-bdft-opt="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(resOpts, ['readonly', 'generate'], 'Resident BDFT menu must present exactly 2 options: See BDFT & Make BDFT');
+  assert.ok(rootEl.innerHTML.includes('See BDFT') && rootEl.innerHTML.includes('Make BDFT'));
+  assert.ok(!rootEl.innerHTML.includes('BDFT Settings'));
+  assert.ok(!resViewHtml.includes('bdftSwitchMode(\'setup\')'));
+
+  // Inside BDFT view tabs for Resident: only See BDFT & Make BDFT
+  ctx.bdftOpenReadOnly();
+  const resReadView = ctx.bdftView();
+  assert.ok(resReadView.includes("bdftSwitchMode('readonly')") && resReadView.includes("bdftSwitchMode('generate')"));
+  assert.ok(!resReadView.includes("bdftSwitchMode('setup')"));
+
+  // Non-admin cannot open setup directly
+  ctx.bdftOpenSetup();
+  assert.equal(uiObj.bdftMode, 'menu');
+
+  // 2. Admin: More page has single BDFT item (no BDFT settings row), and inside BDFT presents 3 options including BDFT Settings
+  roleState = { admin: true, write: true, intern: false, consultant: false, evening: false };
+  for (const menuHtml of [ctx.wsMoreMobileView(), ctx.wsMoreMenuHtml('home', { desktop: true })]) {
+    assert.ok(menuHtml.includes('bdftOpenMenu()'));
+    assert.ok(!menuHtml.includes('bdftOpenSetup()'), 'Standalone BDFT Settings row must move off More page for admin too');
+    assert.ok(!/BDFT settings/i.test(menuHtml));
+  }
+
+  ctx.bdftOpenMenu();
+  assert.equal(uiObj.bdftMode, 'menu');
+  ctx.bdftMount();
+  const adminOpts = [...rootEl.innerHTML.matchAll(/data-bdft-opt="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(adminOpts, ['readonly', 'generate', 'setup'], 'Admin BDFT menu must present 3 options: See BDFT, Make BDFT & BDFT Settings');
+  assert.ok(rootEl.innerHTML.includes('BDFT Settings'));
+
+  ctx.bdftOpenSetup();
+  assert.equal(uiObj.bdftMode, 'setup');
+  assert.equal(ctx.wsNavActiveKey(true), 'bdft');
+  const adminSetupView = ctx.bdftView();
+  assert.ok(adminSetupView.includes("bdftSwitchMode('readonly')"));
+  assert.ok(adminSetupView.includes("bdftSwitchMode('generate')"));
+  assert.ok(adminSetupView.includes("bdftSwitchMode('setup')"));
+  ctx.bdftMount();
+  assert.ok(rootEl.innerHTML.includes('data-mounted="setup"'));
+
+  // 3. Consultant remains read-only
+  roleState = { admin: false, write: false, intern: false, consultant: true, evening: false };
+  ctx.bdftOpenMenu();
+  assert.equal(uiObj.bdftMode, 'readonly');
+  const consReadView = ctx.bdftView();
+  assert.ok(!consReadView.includes("bdftSwitchMode('generate')") && !consReadView.includes("bdftSwitchMode('setup')"));
+
+  // 4. Evening duty Home page Make BDFT reminder remains intact in both mobile and tablet Home views
+  assert.match(html, /const showBdftPrompt=\(canWrite\(\)&&!isIntern\(\)&&!isConsultant\(\)&&isEveningDuty\(\)&&!hasTomorrowBdft\)/);
+  assert.match(html, /Prepare tomorrow’s bed distribution[\s\S]{0,180}bdftOpenGenerate\(\)/);
+  assert.match(html, /class="ws-prepare-bdft-link" onclick="bdftOpenGenerate\(\)"/);
 });
