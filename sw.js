@@ -1,4 +1,4 @@
-const VERSION = "ward-sync-pwa-r2.0.0-117";
+const VERSION = "ward-sync-pwa-r2.0.0-122";
 // R1.3.134: the on-device scanner engine lives in its own cache, filled and verified by the page; never deleted on update.
 const OCR_CACHE = "ocr-assets-v7";
 const PRECACHE = [
@@ -33,8 +33,18 @@ self.addEventListener("install", (event) => {
       await Promise.all(
         PRECACHE.map((url) => cache.add(url).catch(() => {}))
       );
-    }).then(() => self.skipWaiting())
+    }).then(() => {
+      if (!self.registration || !self.registration.active) {
+        return self.skipWaiting();
+      }
+    })
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event && event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -175,6 +185,7 @@ self.addEventListener("fetch", (event) => {
     url.hostname.endsWith("supabase.in");
 
   if (isSupabase) return; // live API + realtime — never cache
+  if (url.origin === self.location.origin && url.pathname.endsWith("/version.json")) return;
   // scanner engine files: the page downloads them itself (with progress + integrity check) into OCR_CACHE
   if (url.origin === self.location.origin && url.pathname.startsWith("/ocr/")) return;
 

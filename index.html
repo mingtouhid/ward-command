@@ -5,7 +5,7 @@
 <!-- WARD SYNC RELEASE: R1.3.124 mental-status-examination -->
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
-<meta name="theme-color" content="#001c65"/>
+<meta name="theme-color" content="#ffffff"/>
 <meta name="color-scheme" content="light dark"/>
 <script>
 (function(){
@@ -130,6 +130,64 @@
   setTimeout(mount,500);
 })();
 
+/* PWA_INSTALL_GATE_DETECT_START */
+function wsMatchMediaSafe(win, query){
+  try{
+    return !!(win && typeof win.matchMedia === "function" && win.matchMedia(query).matches);
+  }catch(e){
+    return false;
+  }
+}
+function wsIsStandaloneApp(win, nav, doc){
+  const w = win || (typeof window !== "undefined" ? window : null);
+  const n = nav || (typeof navigator !== "undefined" ? navigator : null);
+  const d = doc || (typeof document !== "undefined" ? document : null);
+  if(n && n.standalone === true) return true;
+  if(
+    wsMatchMediaSafe(w, "(display-mode: standalone)") ||
+    wsMatchMediaSafe(w, "(display-mode: fullscreen)") ||
+    wsMatchMediaSafe(w, "(display-mode: minimal-ui)") ||
+    wsMatchMediaSafe(w, "(display-mode: window-controls-overlay)")
+  ) return true;
+  if(d && typeof d.referrer === "string" && d.referrer.indexOf("android-app://") === 0) return true;
+  return false;
+}
+function wsIsMobileOrTabletDevice(win, nav){
+  const w = win || (typeof window !== "undefined" ? window : null);
+  const n = nav || (typeof navigator !== "undefined" ? navigator : null);
+  if(!n) return false;
+  if(n.userAgentData && n.userAgentData.mobile === true) return true;
+  const ua = String(n.userAgent || "");
+  const platform = String(n.platform || "");
+  const maxTouch = Number(n.maxTouchPoints || 0);
+  if(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle|PlayBook|CriOS|FxiOS|EdgiOS/i.test(ua)) return true;
+  if((/Macintosh/i.test(ua) || /MacIntel/i.test(platform)) && maxTouch > 1) return true;
+  const coarse = wsMatchMediaSafe(w, "(pointer: coarse)");
+  const hoverNone = wsMatchMediaSafe(w, "(hover: none)");
+  const anyFine = wsMatchMediaSafe(w, "(any-pointer: fine)");
+  if(coarse && hoverNone && !anyFine) return true;
+  return false;
+}
+function wsShouldShowInstallGate(win, nav, doc){
+  return !wsIsStandaloneApp(win, nav, doc) && wsIsMobileOrTabletDevice(win, nav);
+}
+/* PWA_INSTALL_GATE_DETECT_END */
+
+(function(){
+  if(window.__wsPwaInstall) return;
+  window.__wsPwaInstall={prompt:null,installed:false};
+  window.addEventListener("beforeinstallprompt",function(e){
+    if(!wsShouldShowInstallGate(window,navigator,document)) return;
+    e.preventDefault();
+    window.__wsPwaInstall.prompt=e;
+    if(typeof window.__wsOnPwaInstallChange==="function") window.__wsOnPwaInstallChange();
+  });
+  window.addEventListener("appinstalled",function(){
+    window.__wsPwaInstall.installed=true;
+    window.__wsPwaInstall.prompt=null;
+    if(typeof window.__wsOnPwaInstallChange==="function") window.__wsOnPwaInstallChange();
+  });
+})();
 
 </script>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -140,7 +198,7 @@
 <meta name="description" content="Psychiatry ward board for residents."/>
 <meta name="format-detection" content="telephone=no"/>
 <title>Ward Sync</title>
-<!-- Ward Sync icon and Android splash presentation: full-bleed blue artwork; adaptive mask handled by Android. -->
+<!-- Ward Sync icon and Android splash presentation: WS Monogram black tile (#09090B) launcher artwork; canonical Pure White (#FFFFFF) OS splash. -->
 <link rel="manifest" href="manifest.json"/>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"/>
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png"/>
@@ -6174,19 +6232,27 @@ html[data-theme="ot"] .app>.pt-qbar{
 .oa-pgt-name-wrap .field input{font-size:12px}
 .resident-roster-identity-warning{margin:8px 0;padding:9px 11px;border:1px solid #d8b86e;border-radius:9px;background:#fff8e7;color:#74551c;font-size:12px;line-height:1.45}
 </style>
-<style id="ward-sync-seamless-session-loader-v1">
-/* Session verification matches the native Android launch screen. */
+<style id="ward-sync-white-splash-loader-v1">
+/* Canonical Pure White (#FFFFFF) splash, pre-JS opening shell, and session verification screen. */
 html.ws-session-loading,
 html.ws-session-loading body,
-html.ws-session-loading #app {
-  background:#001c65!important;
-  color-scheme:dark!important;
+html.ws-session-loading #app,
+html.ws-session-loading #app.app,
+html:has(#app .ws-session-loader),
+html:has(#app .ws-session-loader) body,
+html:has(#app .ws-session-loader) #app,
+html:has(#app .ws-session-loader) #app.app {
+  background:#ffffff!important;
+  background-image:none!important;
+  color-scheme:light!important;
 }
-html.ws-session-loading body {
+html.ws-session-loading body,
+html:has(#app .ws-session-loader) body {
   margin:0!important;
   overscroll-behavior:none!important;
 }
-#app .login.ws-session-loader {
+html body #app.app .login.ws-session-loader,
+html body #app.app .login:has(.session-check-card).ws-session-loader {
   position:fixed!important;
   inset:0!important;
   z-index:99999!important;
@@ -6194,21 +6260,29 @@ html.ws-session-loading body {
   align-items:center!important;
   justify-content:center!important;
   width:100vw!important;
-  height:100vh!important;
   height:100dvh!important;
   min-height:100dvh!important;
   max-width:none!important;
   margin:0!important;
-  padding:env(safe-area-inset-top,0px) 20px env(safe-area-inset-bottom,0px)!important;
+  padding:max(20px,env(safe-area-inset-top,0px)) 20px max(24px,env(safe-area-inset-bottom,0px))!important;
   box-sizing:border-box!important;
   overflow:hidden!important;
-  background:#001c65!important;
+  background:#ffffff!important;
+  background-image:none!important;
+  transform:none!important;
 }
-#app .login.ws-session-loader .session-check-card {
-  width:min(100%,360px)!important;
-  max-width:360px!important;
+html body #app.app .login.ws-session-loader::before,
+html body #app.app .login.ws-session-loader::after {
+  content:none!important;
+  display:none!important;
+  background:none!important;
+}
+html body #app.app .login.ws-session-loader .session-check-card {
+  position:relative!important;
+  width:min(100%,340px)!important;
+  max-width:340px!important;
   min-height:0!important;
-  margin:0!important;
+  margin:0 auto!important;
   padding:0!important;
   display:flex!important;
   flex-direction:column!important;
@@ -6221,65 +6295,90 @@ html.ws-session-loading body {
   box-shadow:none!important;
   text-align:center!important;
 }
-#app .login.ws-session-loader .session-loader-art {
-  display:block!important;
-  width:min(240px,64vw)!important;
-  height:auto!important;
-  aspect-ratio:1/1!important;
-  object-fit:contain!important;
-  margin:0 auto 8px!important;
+.ws-loader-seal {
+  position:relative;
+  width:128px;
+  height:128px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0 auto 20px;
 }
-#app .login.ws-session-loader .session-check-card h1 {
-  order:1!important;
-  margin:0 0 9px!important;
-  color:#fff!important;
-  font-size:29px!important;
+.ws-loader-ring-layer {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.ws-loader-ring-spin {
+  animation:wsC1Spin 1.9s linear infinite;
+  will-change:transform;
+}
+.ws-loader-ring-dash {
+  animation:wsC1Dash 1.45s ease-in-out infinite;
+}
+.ws-loader-ring-ripple {
+  animation:wsC1Ripple 2.2s cubic-bezier(.16,1,.3,1) infinite;
+  will-change:transform,opacity;
+}
+.ws-loader-emblem {
+  position:relative;
+  z-index:1;
+  width:64px;
+  height:64px;
+  display:block;
+}
+@keyframes wsC1Spin {
+  0% { transform:rotate(0deg); }
+  100% { transform:rotate(360deg); }
+}
+@keyframes wsC1Dash {
+  0% { stroke-dasharray:16 315; stroke-dashoffset:0; }
+  50% { stroke-dasharray:210 315; stroke-dashoffset:-78; }
+  100% { stroke-dasharray:16 315; stroke-dashoffset:-314.16; }
+}
+@keyframes wsC1Ripple {
+  0% { transform:scale(.98); opacity:.28; }
+  75% { transform:scale(1.16); opacity:0; }
+  100% { transform:scale(1.16); opacity:0; }
+}
+@keyframes wsLoaderDotPulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:.35; transform:scale(.78); }
+}
+html body #app.app .login.ws-session-loader .session-check-card h1 {
+  margin:0 0 8px!important;
+  color:#09090b!important;
+  font-size:26px!important;
   line-height:1.12!important;
-  letter-spacing:-.045em!important;
+  letter-spacing:-.04em!important;
   font-weight:800!important;
 }
-#app .login.ws-session-loader .session-check-card p {
-  order:2!important;
+html body #app.app .login.ws-session-loader .ws-loader-status {
   margin:0!important;
-  color:rgba(255,255,255,.76)!important;
-  font-size:14px!important;
-  line-height:1.5!important;
-  letter-spacing:.025em!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+  color:#52525b!important;
+  font-size:13.5px!important;
+  font-weight:500!important;
+  line-height:1.45!important;
+  letter-spacing:.01em!important;
+}
+.ws-loader-dot {
+  width:6px;
+  height:6px;
+  border-radius:999px;
+  background:#09090b;
+  flex:none;
+  animation:wsLoaderDotPulse 1.3s ease-in-out infinite;
 }
 @media(prefers-reduced-motion:reduce) {
-  #app .login.ws-session-loader .session-loader-art { animation:none!important; }
-}
-</style>
-
-<style id="ward-sync-session-loader-background-fix-v2">
-/* Must follow the legacy elegant-loader rules, which otherwise reapply var(--bg). */
-html.ws-session-loading,
-html.ws-session-loading body,
-html.ws-session-loading #app,
-html.ws-session-loading #app.app {
-  background:#001c65!important;
-  background-image:none!important;
-  color-scheme:dark!important;
-}
-html.ws-session-loading #app .login.ws-session-loader,
-html.ws-session-loading #app .login:has(.session-check-card).ws-session-loader {
-  background:#001c65!important;
-  background-image:none!important;
-}
-html.ws-session-loading #app .login.ws-session-loader::before,
-html.ws-session-loading #app .login.ws-session-loader::after {
-  content:none!important;
-  display:none!important;
-  background:none!important;
-}
-</style>
-
-<style id="ward-sync-session-loader-logo-alignment-v3">
-/* Align the visible SVG artwork to the native Android splash artwork.
-   Derived from matched 690x1536 device screenshots (art bounds: 248x284 -> 298x327px). */
-#app .login.ws-session-loader .session-loader-art {
-  transform-origin:50% 50%!important;
-  transform:translateY(19.5px) scale(1.2016,1.1514)!important;
+  .ws-loader-ring-spin,.ws-loader-ring-dash,.ws-loader-ring-ripple,.ws-loader-dot { animation:none!important; }
+  .ws-loader-ring-ripple { opacity:0!important; }
+  .ws-loader-ring-dash { stroke-dasharray:92 315!important; }
 }
 </style>
 <style id="oa-roster-faculty-duty-fields-v1">
@@ -6859,7 +6958,7 @@ html.ws-resident-portrait #app.app .ws-avg-wave {
     <path d="M6.5 9.5 12 15l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.48" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
 </svg>
-<div class="app" id="app"><div class="login"><div class="login-card"><h1>Ward Sync</h1><p class="muted">Opening…</p></div></div></div>
+<div class="app" id="app"><div class="login ws-session-loader"><div class="session-check-card" role="status" aria-live="polite"><div class="ws-loader-seal" aria-hidden="true"><svg viewBox="0 0 112 112" class="ws-loader-ring-layer ws-loader-ring-ripple"><circle cx="56" cy="56" r="50" fill="none" stroke="#09090B" stroke-width="1.25"/></svg><svg viewBox="0 0 112 112" class="ws-loader-ring-layer"><circle cx="56" cy="56" r="50" fill="none" stroke="#E4E4E7" stroke-width="1.5"/></svg><svg viewBox="0 0 112 112" class="ws-loader-ring-layer ws-loader-ring-spin"><circle cx="56" cy="56" r="50" fill="none" stroke="#09090B" stroke-width="2.5" stroke-linecap="round" class="ws-loader-ring-dash"/></svg><svg viewBox="0 0 100 100" class="ws-loader-emblem"><path d="M 19 24 L 31 62 L 43 37 L 50 50 L 57 29 L 69 62 L 81 24" fill="none" stroke="#09090B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M 21 71 H 42 L 46 65 L 51 76 L 56 61 L 60 71 H 79" fill="none" stroke="#09090B" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Ward Sync</h1><p class="ws-loader-status">Opening…</p></div></div></div>
 <script>
 const KEY="ward-command-html-v2-v8748-fresh";
 const LEGACY_STATE_KEYS=["ward-command-html-v2-v8747"];
@@ -8567,6 +8666,7 @@ function bdftIstTomorrow(v){
 /* BDFT_RULES_END */
 
 const APP_VERSION="R2.0.44";
+const APP_BUILD="ward-sync-pwa-r2.0.0-122";
 /* R1.3.130: belt-and-braces for the CSS no-select rule — block long-press selection and the context popup on anything
    that is not a real editable field (covers content rendered later: modals, cards, inbox, timeline, chips). */
 const NOSEL_EDIT='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -10131,6 +10231,7 @@ async function cloudBoot(){
   return syncBootPromise;
 }
 async function doCloudBoot(){
+  if(typeof wsShouldBlockWithInstallGate==="function"&&wsShouldBlockWithInstallGate()) return false;
   if(!navigator.onLine){sessionVerified=true;cloudStatus="offline";Sync.state="OFFLINE";return false}
   cloudConnect();
   if(!sb){cloudStatus="offline";Sync.state="OFFLINE";sessionVerified=true;return false}
@@ -13361,13 +13462,253 @@ function officeAdminView(){
  const pendingCerts=oaCertNeedsActionCount();
  const actions=OA.page==="users"?`<button type="button" class="btn" onclick="oaUserForm()">+ Add user</button>`:OA.page==="groups"?`<button type="button" class="btn" onclick="oaNewGroupSet()">+ New group set</button>`:OA.page==="fixed_beds"?`<button type="button" class="btn secondary" onclick="fbReload()">Refresh</button><button type="button" class="btn oa-action-save" id="fbHeaderSaveBtn" onclick="fbSave()" ${FB.saving||!FB.dirty?"disabled":""}>${FB.saving?"Saving…":"Save fixed beds"}</button>`:OA.page==="discharge_certs"?`<button type="button" class="btn secondary" onclick="oaLoad(true)">Refresh</button>`:OA.page==="rosters"&&!OA.editing?`<button type="button" class="btn secondary" onclick="oaLoad(true)">Refresh</button><button type="button" class="btn" onclick="oaNewRoster('pgt_monthly')">+ New roster</button>`:"";
  const content=OA.loading?`<div class="oa-loading-state"><div class="oa-loader-ring"></div><b>Loading ${oaEsc(active.label.toLowerCase())}</b><small>Retrieving office data securely</small></div>`:OA.page==="rosters"?(OA.editing?oaRosterForm():oaRosterList()):OA.page==="discharge_certs"?oaDischargeCertsView():OA.page==="groups"?oaPgtGroupsView():OA.page==="users"?oaUsersView():OA.page==="fixed_beds"?fbOfficeAdminView():oaWardView();
- return `<div class="oa-app"><header class="oa-top"><div class="oa-brand"><span class="oa-brand-mark">WS</span><div><small>WARD SYNC · OFFICE ADMINISTRATION</small><b>${oaEsc((S.residents||[]).find(x=>x.id===S.userId)?.displayName||"Office Admin")}</b></div></div><div class="oa-department-title">Department of Psychiatry- AMCH</div><div class="oa-top-actions"><span class="oa-connection-state ${online?"live":"offline"}"><i></i> ${online?"Online":"Offline"}</span><button type="button" onclick="oaLogout()">Log out</button></div></header><div class="oa-workspace"><aside class="oa-sidebar"><div class="oa-sidebar-title">WORKSPACE</div><div class="oa-side-nav">${nav.map(n=>`<button class="oa-side-link ${OA.page===n.id?"on":""}" data-oa-nav="${n.id}" onclick="oaPage('${n.id}')"><span class="oa-side-icon">${({rosters:"▤",discharge_certs:"⎙",groups:"▦",ward:"⌂",fixed_beds:"◫",users:"♙"})[n.id]}</span><span class="oa-side-copy"><b>${n.label}${n.id==="discharge_certs"?` <span class="oa-nav-badge" data-oa-dc-badge ${pendingCerts?"":"hidden"}>${pendingCerts}</span>`:""}</b><small>${n.sub}</small></span></button>`).join("")}</div><div class="oa-sidebar-footer"><span class="oa-sidebar-dot"></span><span>Office workspace</span></div></aside><main class="oa-main"><div class="oa-page-heading"><div><p class="oa-kicker">${oaEsc(active.label.toUpperCase())}</p><h1>${oaEsc(active.label)}</h1><p>${oaEsc(active.sub)}</p></div><div class="oa-heading-actions">${actions}</div>${OA.error?`<div class="oa-error">${oaEsc(OA.error)}</div>`:""}</div>${content}</main></div><div id="oaModal" class="oa-modal" onclick="if(event.target===this)oaCloseModal()"></div></div>`;
+ return `<div class="oa-app"><header class="oa-top"><div class="oa-brand"><span class="oa-brand-mark">WS</span><div><small>WARD SYNC · OFFICE ADMINISTRATION</small><b>${oaEsc((S.residents||[]).find(x=>x.id===S.userId)?.displayName||"Office Admin")}</b></div></div><div class="oa-department-title">Department of Psychiatry- AMCH</div><div class="oa-top-actions"><span class="oa-connection-state ${online?"live":"offline"}"><i></i> ${online?"Online":"Offline"}</span><button type="button" onclick="oaLogout()">Log out</button></div></header><div class="oa-workspace"><aside class="oa-sidebar"><div class="oa-sidebar-title">WORKSPACE</div><div class="oa-side-nav">${nav.map(n=>`<button class="oa-side-link ${OA.page===n.id?"on":""}" data-oa-nav="${n.id}" onclick="oaPage('${n.id}')"><span class="oa-side-icon">${({rosters:"▤",discharge_certs:"⎙",groups:"▦",ward:"⌂",fixed_beds:"◫",users:"♙"})[n.id]}</span><span class="oa-side-copy"><b>${n.label}${n.id==="discharge_certs"?` <span class="oa-nav-badge" data-oa-dc-badge ${pendingCerts?"":"hidden"}>${pendingCerts}</span>`:""}</b><small>${n.sub}</small></span></button>`).join("")}</div><div class="oa-sidebar-footer"><span class="oa-sidebar-dot"></span><span>Office workspace</span></div></aside><main class="oa-main">${typeof wsUpdateBannerHtml==="function"?wsUpdateBannerHtml():""}<div class="oa-page-heading"><div><p class="oa-kicker">${oaEsc(active.label.toUpperCase())}</p><h1>${oaEsc(active.label)}</h1><p>${oaEsc(active.sub)}</p></div><div class="oa-heading-actions">${actions}</div>${OA.error?`<div class="oa-error">${oaEsc(OA.error)}</div>`:""}</div>${content}</main></div><div id="oaModal" class="oa-modal" onclick="if(event.target===this)oaCloseModal()"></div></div>${typeof wsUpdateConfirmOverlay==="function"?wsUpdateConfirmOverlay():""}`;
 }
 function oaLogout(){oaStopCertLiveSync();oaRpc("office_admin_logout",{}).catch(()=>{});setSessionTok(null);sessionPw=null;sessionVerified=false;S.userId=null;S.loginRole="";save();OA.editing=null;OA.fixedBeds=null;OA.fixedBedsAt=0;OA.dischargeCerts=[];OA.dischargeCertsAt=0;OA.dischargeCertSig="";OA.dischargeCertSearch="";OA.dischargeCertFilter="all";OA.dischargeCertBusyId="";FB.mode="";FB.dirty=false;go("home")}
 
+/* PWA_INSTALL_GATE_START */
+function wsClassifyInstallEnv(win, nav){
+  const n = nav || (typeof navigator !== "undefined" ? navigator : null);
+  const ua = String((n && n.userAgent) || "");
+  const platform = String((n && n.platform) || "");
+  const maxTouch = Number((n && n.maxTouchPoints) || 0);
+  const isIpad = /iPad/i.test(ua) || ((/Macintosh/i.test(ua) || /MacIntel/i.test(platform)) && maxTouch > 1);
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || isIpad;
+  const isAndroid = !isIos && /Android/i.test(ua);
+  const os = isIos ? "ios" : (isAndroid ? "android" : "mobile");
+  const hasKnownInAppToken = /WhatsApp|FBAN|FBAV|FB_IAB|FBIOS|Instagram|Line\/|MicroMessenger|Snapchat|Twitter|LinkedInApp|Slack|Telegram|GSA\/|;\s*wv\b/i.test(ua);
+  const isCriOS = /CriOS/i.test(ua);
+  const isFxiOS = /FxiOS/i.test(ua);
+  const isEdgiOS = /EdgiOS/i.test(ua);
+  const isOPiOS = /OPiOS/i.test(ua);
+  const isOtherIosBrowser = isCriOS || isFxiOS || isEdgiOS || isOPiOS || /DuckDuckGo/i.test(ua);
+  const isIosSafari = isIos && !hasKnownInAppToken && !isOtherIosBrowser && /AppleWebKit/i.test(ua) && /Safari\//i.test(ua) && /Version\//i.test(ua);
+  const isIosWebView = isIos && (hasKnownInAppToken || (!isIosSafari && !isOtherIosBrowser && /AppleWebKit/i.test(ua)));
+  const isInApp = hasKnownInAppToken || isIosWebView;
+  const isFirefoxAndroid = isAndroid && /Firefox|Fenix/i.test(ua);
+  const isAndroidChromium = isAndroid && !isInApp && !isFirefoxAndroid;
+  let browser = "other";
+  if(isInApp) browser = "inapp";
+  else if(isIosSafari) browser = "safari_ios";
+  else if(isCriOS) browser = "chrome_ios";
+  else if(isEdgiOS) browser = "edge_ios";
+  else if(isFxiOS) browser = "firefox_ios";
+  else if(isIos) browser = "browser_ios";
+  else if(isFirefoxAndroid) browser = "firefox_android";
+  else if(isAndroidChromium) browser = "chromium_android";
+  return { os, browser, isInApp, isIosSafari, isAndroidChromium, isFirefoxAndroid, isIpad };
+}
+function wsResolveInstallMaskMode(opts){
+  const o = opts || {};
+  const env = o.env || {};
+  if(o.installedJustNow) return "installed";
+  if(env.isInApp) return "inapp";
+  if(o.hasPrompt) return "prompt_ready";
+  if(!o.promptChecked && env.isAndroidChromium) return "checking";
+  if(env.os === "ios" && env.isIosSafari) return "ios_safari";
+  if(env.os === "ios") return "ios_other";
+  if(env.os === "android") return "android_manual";
+  return "mobile_manual";
+}
+function wsInstallMaskStateSnapshot(){
+  const store = (typeof window !== "undefined" && window.__wsPwaInstall) ? window.__wsPwaInstall : {};
+  const env = wsClassifyInstallEnv(typeof window !== "undefined" ? window : null, typeof navigator !== "undefined" ? navigator : null);
+  const hasPrompt = !!(store && store.prompt);
+  const installedJustNow = !!(store && store.installed);
+  const promptChecked = !!(typeof ui !== "undefined" && ui && ui._installPromptChecked);
+  const installing = !!(typeof ui !== "undefined" && ui && ui._installBusy);
+  const dismissedPrompt = !!(typeof ui !== "undefined" && ui && ui._installDismissed);
+  const copied = !!(typeof ui !== "undefined" && ui && ui._installCopied);
+  const mode = wsResolveInstallMaskMode({
+    env,
+    hasPrompt,
+    promptChecked,
+    installedJustNow,
+    installing,
+    dismissedPrompt,
+    copied
+  });
+  return { env, hasPrompt, installedJustNow, promptChecked, installing, dismissedPrompt, copied, mode };
+}
+function wsInstallMaskSignature(st){
+  return [st.mode, st.env.os, st.env.browser, st.env.isIpad ? 1 : 0, st.installing ? 1 : 0, st.dismissedPrompt ? 1 : 0, st.copied ? 1 : 0].join("|");
+}
+function wsInstallMaskView(stateOverride){
+  const st = stateOverride || wsInstallMaskStateSnapshot();
+  const env = st.env || {};
+  const isIos = env.os === "ios";
+  const shareSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
+  const addSqSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>`;
+  const checkSvg = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg>`;
+  const menuDotsSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="18.5" r="1.8"/></svg>`;
+  const copyBtnLabel = st.copied ? "Link copied" : "Copy Ward Sync link";
+  const copyBtn = `<button type="button" class="btn ghost block ws-install-copy" onclick="wsInstallCopyLink()">${esc(copyBtnLabel)}</button>`;
+
+  let kicker = "APP INSTALLATION REQUIRED";
+  let title = "Install Ward Sync";
+  let lead = "Ward Sync opens as an installed app on phones and tablets for full-screen bedside access, offline support, and ward alerts.";
+  let body = "";
+
+  if(st.mode === "installed"){
+    kicker = "READY ON HOME SCREEN";
+    title = "Ward Sync is installed";
+    lead = "This browser tab does not open the ward board directly.";
+    body = `<div class="ws-install-callout ok">
+      <span class="ws-install-callout-ico">${checkSvg}</span>
+      <div><b>Open the Ward Sync app icon</b><p>Close this browser tab and launch <strong>Ward Sync</strong> from your Home Screen or app drawer to sign in.</p></div>
+    </div>`;
+  }else if(st.mode === "inapp"){
+    kicker = "IN-APP BROWSER DETECTED";
+    title = isIos ? "Open in Safari to install" : "Open in Chrome to install";
+    lead = "In-app browsers (like WhatsApp or Telegram) cannot install Ward Sync.";
+    body = isIos
+      ? `<ol class="ws-install-steps">
+          <li><span>1</span><div>Tap the <strong>Safari</strong> or <strong>⋯</strong> button at the corner of this screen.</div></li>
+          <li><span>2</span><div>Choose <strong>Open in Safari</strong>.</div></li>
+          <li><span>3</span><div>Then tap <strong>Share</strong> <span class="ws-install-inline-ico">${shareSvg}</span> → <strong>Add to Home Screen</strong>.</div></li>
+        </ol>
+        <div class="ws-install-actions">${copyBtn}</div>`
+      : `<ol class="ws-install-steps">
+          <li><span>1</span><div>Tap the menu icon <span class="ws-install-inline-ico">${menuDotsSvg}</span> in the corner.</div></li>
+          <li><span>2</span><div>Choose <strong>Open in Chrome</strong> or <strong>Open in browser</strong>.</div></li>
+          <li><span>3</span><div>Tap <strong>Install Ward Sync</strong> when the page opens.</div></li>
+        </ol>
+        <div class="ws-install-actions">${copyBtn}</div>`;
+  }else if(st.mode === "prompt_ready"){
+    title = "Install Ward Sync";
+    lead = "Install Ward Sync on this device to open the sign-in screen and ward board outside the browser.";
+    body = `<div class="ws-install-actions">
+      <button type="button" class="btn block ws-install-cta" onclick="wsTriggerPwaInstall()" ${st.installing ? "disabled" : ""}>${st.installing ? "Opening installer…" : "Install Ward Sync"}</button>
+    </div>
+    <p class="ws-install-footnote">Adds Ward Sync to your Home Screen and opens in standalone app mode.</p>`;
+  }else if(st.mode === "checking"){
+    title = "Install Ward Sync";
+    lead = "Preparing the one-tap installer for this device…";
+    body = `<div class="ws-install-actions">
+      <button type="button" class="btn block ws-install-cta" disabled>Checking install option…</button>
+    </div>
+    <p class="ws-install-footnote">Already installed? Close this tab and open Ward Sync from your Home Screen.</p>`;
+  }else if(st.mode === "ios_safari"){
+    kicker = env.isIpad ? "IPAD APP SETUP" : "IPHONE APP SETUP";
+    title = "Add Ward Sync to Home Screen";
+    lead = `Ward Sync runs only from your Home Screen on ${env.isIpad ? "iPad" : "iPhone"} so it stays full-screen and receives push notifications.`;
+    body = `<ol class="ws-install-steps">
+      <li><span>1</span><div>Tap the <strong>Share</strong> button <span class="ws-install-inline-ico">${shareSvg}</span> in Safari’s toolbar.</div></li>
+      <li><span>2</span><div>Scroll down and tap <strong>Add to Home Screen</strong> <span class="ws-install-inline-ico">${addSqSvg}</span>.</div></li>
+      <li><span>3</span><div>Tap <strong>Add</strong>, then open the <strong>Ward Sync</strong> icon on your Home Screen.</div></li>
+    </ol>`;
+  }else if(st.mode === "ios_other"){
+    kicker = env.isIpad ? "IPAD APP SETUP" : "IPHONE APP SETUP";
+    title = "Install from Safari or Share";
+    lead = "Ward Sync opens as an installed Home Screen app rather than inside a mobile browser tab.";
+    body = `<ol class="ws-install-steps">
+      <li><span>1</span><div>Tap <strong>Share</strong> <span class="ws-install-inline-ico">${shareSvg}</span> → <strong>Add to Home Screen</strong> <span class="ws-install-inline-ico">${addSqSvg}</span>, or open this link in <strong>Safari</strong> (recommended for push alerts).</div></li>
+      <li><span>2</span><div>Tap <strong>Add</strong>, then launch <strong>Ward Sync</strong> from your Home Screen.</div></li>
+    </ol>
+    <div class="ws-install-actions">${copyBtn}</div>`;
+  }else{
+    title = st.dismissedPrompt ? "Complete installation to continue" : "Open or install Ward Sync";
+    lead = st.dismissedPrompt
+      ? "Installation was cancelled. Ward Sync only opens from the installed app on mobile devices."
+      : "Ward Sync only opens as an installed app on mobile and tablet devices.";
+    body = `<div class="ws-install-callout">
+      <div><b>Already installed?</b><p>Close this tab and open <strong>Ward Sync</strong> from your Home Screen or app drawer.</p></div>
+    </div>
+    <ol class="ws-install-steps">
+      <li><span>1</span><div>Tap the browser menu <span class="ws-install-inline-ico">${menuDotsSvg}</span> in the top corner.</div></li>
+      <li><span>2</span><div>Tap <strong>${env.isFirefoxAndroid ? "Install" : "Open in Ward Sync, Install app"}</strong>${env.isFirefoxAndroid ? " or <strong>Add app to Home screen</strong>" : ", or <strong>Add to home screen</strong>"}.</div></li>
+      <li><span>3</span><div>Open the <strong>Ward Sync</strong> app icon to sign in.</div></li>
+    </ol>
+    <div class="ws-install-actions">
+      ${st.dismissedPrompt ? `<button type="button" class="btn block" onclick="location.reload()">Try install prompt again</button>` : ""}
+      ${copyBtn}
+    </div>`;
+  }
+
+  return `<div class="login ws-install-mask" role="dialog" aria-modal="true" aria-labelledby="wsInstallMaskTitle">
+    <div class="ws-install-backdrop" aria-hidden="true"></div>
+    <div class="login-card ws-install-card">
+      <div class="ws-install-brand">
+        <img class="ws-install-icon" src="./icons/icon-192.png" width="56" height="56" alt="Ward Sync app icon"/>
+        <div class="ws-install-brand-copy">
+          <p class="kicker">${esc(kicker)}</p>
+          <span class="ws-install-appname">Ward Sync · Psychiatry Ward Board</span>
+        </div>
+      </div>
+      <h1 id="wsInstallMaskTitle">${esc(title)}</h1>
+      <p class="ws-install-lead">${esc(lead)}</p>
+      ${body}
+    </div>
+  </div>`;
+}
+/* PWA_INSTALL_GATE_END */
+
+function wsShouldBlockWithInstallGate(){
+  return wsShouldShowInstallGate(window,navigator,document);
+}
+async function wsTriggerPwaInstall(){
+  const store=window.__wsPwaInstall;
+  const promptEvt=store&&store.prompt;
+  if(!promptEvt){
+    ui._installPromptChecked=true;
+    render({force:1});
+    return;
+  }
+  ui._installBusy=true;
+  render({force:1});
+  try{
+    await promptEvt.prompt();
+    const choice=await promptEvt.userChoice;
+    store.prompt=null;
+    if(choice&&choice.outcome==="accepted"){
+      store.installed=true;
+      ui._installDismissed=false;
+    }else{
+      ui._installDismissed=true;
+    }
+  }catch(e){
+    store.prompt=null;
+    ui._installDismissed=true;
+  }finally{
+    ui._installBusy=false;
+    ui._installPromptChecked=true;
+    render({force:1});
+  }
+}
+function wsFallbackCopyText(text,onDone){
+  try{
+    const ta=document.createElement("textarea");
+    ta.value=text;
+    ta.setAttribute("readonly","");
+    ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.focus();ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    onDone();
+  }catch(e){
+    toast("Copy this link from your browser address bar.","bad");
+  }
+}
+function wsInstallCopyLink(){
+  const url=String(window.location.href||"").split("#")[0];
+  const done=()=>{
+    ui._installCopied=true;
+    render({force:1});
+    clearTimeout(window._wsInstallCopyT);
+    window._wsInstallCopyT=setTimeout(()=>{ui._installCopied=false;if(wsShouldBlockWithInstallGate())render({force:1})},2200);
+  };
+  if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+    navigator.clipboard.writeText(url).then(done).catch(()=>wsFallbackCopyText(url,done));
+  }else{
+    wsFallbackCopyText(url,done);
+  }
+}
+
 function loginView(){
   const busy=!!ui.loginBusy;
-  return `<div class="login"><div class="login-card">
+  const banner=typeof wsUpdateBannerHtml==="function"?wsUpdateBannerHtml():"";
+  return `<div class="login">${banner?`<div class="ws-login-update-wrap">${banner}</div>`:""}<div class="login-card">
     <p class="kicker">${statusDot()} ${esc(statusLabel())}</p>
     <h1>Ward Sync</h1>
     ${S.userId&&!sessionTok?`<p class="muted" style="margin:8px 0 18px">Session expired. Sign in again.</p>`:`<div style="height:14px"></div>`}
@@ -13377,7 +13718,7 @@ function loginView(){
       <p class="err" id="le">${esc(ui.loginErr||"")}</p>
       <button class="btn block" type="submit" ${busy?"disabled":""}>${busy?"Signing in…":"Sign in"}</button>
     </form>
-    </div></div>`;
+    </div></div>${typeof wsUpdateConfirmOverlay==="function"?wsUpdateConfirmOverlay():""}`;
 }
 function unlockKeys(){
   if(!canAdmin()){toast("Only an admin on this login can view project keys.","bad");return}
@@ -13588,7 +13929,7 @@ function ico(name){
 function navIco(name){return ico(name);}
 
 function overlayOpen(){
-  return !!(ui.giveOpen || ui.sheet || ui.panel || ui.pick || ui.confirm || ui.notifySet || ui.pushPrompt || ui.userEdit || ui.consEdit || ui.addUser || ui.myPhone || ui.photoPick || ui.photoCrop || ui.seForm || ui.disPreview || ui.r17Gate || ui.bdftAdminSheet || ui.bdftResidentModal || ui.bdftBedPickerModal || ui.bdftOccupiedModal || ui.bdftUnavailableModal);
+  return !!(ui.giveOpen || ui.sheet || ui.panel || ui.pick || ui.confirm || ui.notifySet || ui.pushPrompt || ui.appUpdateModal || ui.userEdit || ui.consEdit || ui.addUser || ui.myPhone || ui.photoPick || ui.photoCrop || ui.seForm || ui.disPreview || ui.r17Gate || ui.bdftAdminSheet || ui.bdftResidentModal || ui.bdftBedPickerModal || ui.bdftOccupiedModal || ui.bdftUnavailableModal);
 }
 function overlayDepth(){
   let n=0;
@@ -13603,6 +13944,7 @@ function overlayDepth(){
   if(ui.consEdit) n++;
   if(ui.notifySet) n++;
   if(ui.pushPrompt) n++;
+  if(ui.appUpdateModal) n++;
   if(ui.pick) n++;
   if(ui.confirm) n++;
   if(ui.bdftAdminSheet) n++;
@@ -13619,7 +13961,7 @@ function clearOverlayState(extra){
   extra=extra||{};
   ui.sheet=null; ui.nuMedAnchor=null; ui.nuEx=null; ui.nuExAnchor=null; ui.panel=null; ui.pick=null; ui.confirm=null; ui.medEditId=null; ui.r17Gate=null; ui.r17Next=null;
   ui.bdftAdminSheet=false; ui.bdftResidentModal=null; ui.bdftBedPickerModal=null; ui.bdftOccupiedModal=false; ui.bdftUnavailableModal=false;
-  ui.giveOpen=false; ui.notifySet=false; ui.pushPrompt=null; ui.pushPromptBusy=false; ui.userEdit=null; ui.consEdit=null; ui.addUser=null; ui.myPhone=null; ui.photoPick=false; ui.photoCrop=null; ui.seForm=null; ui.disPreview=false; phoneFieldsWipe();
+  ui.giveOpen=false; ui.notifySet=false; ui.pushPrompt=null; ui.pushPromptBusy=false; ui.appUpdateModal=false; ui.appUpdateWarnConfirm=false; ui.userEdit=null; ui.consEdit=null; ui.addUser=null; ui.myPhone=null; ui.photoPick=false; ui.photoCrop=null; ui.seForm=null; ui.disPreview=false; phoneFieldsWipe();
   if(extra.med){
     ui.medPid=null;
     if(ui.fields){try{delete ui.fields.md;delete ui.fields.mds}catch(e){}}
@@ -13633,6 +13975,7 @@ function popTopOverlay(extra){
   if(ui.confirm){ ui.confirm=null; return "confirm"; }
   if(ui.pick){ ui.pick=null; return "pick"; }
   if(ui.notifySet){ ui.notifySet=false; return "notifySet"; }
+  if(ui.appUpdateModal){ wsDismissUpdatePrompt(true); return "appUpdateModal"; }
   if(ui.pushPrompt){ ui.pushPrompt=null; ui.pushPromptBusy=false; if(typeof setPushPromptSnooze==="function"&&typeof pushPermissionState==="function")setPushPromptSnooze(pushPermissionState()||"default"); return "pushPrompt"; }
   if(ui.photoCrop){ ui.photoCrop=null; return "photoCrop"; }
   if(ui.photoPick){ ui.photoPick=false; return "photoPick"; }
@@ -13749,7 +14092,7 @@ function shell(inner, shellOpts){
     ? sideBtn("home","Home","home")+sideBtn("patients","Patients","patients")+sideBtn("handover","Handovers","handover")+sideBtn("ect","ECT","ect")+sideBtn("myorders","My Advices","myorders")+sideBtn("rosters","Duty Rosters","rosters")+sideBtn("activity","Activity","activity")+sideBtn("more","More","more")
     : sideBtn("home","Home","home")+sideBtn("patients","Patients","patients")+sideBtn("handover","Handovers","handover")+sideBtn("ect","ECT","ect")+sideBtn("bdft","BDFT","bdft","bdftOpenMenu()")+sideBtn("tasks","Tasks","tasks")+sideBtn("activity","Activity","activity")+sideBtn("more","More","more");
   const sideNavHtml=desktopNav?"":`<aside class="side-nav" aria-label="Ward"><p class="side-brand"><span class="ws-landscape-brand-mark" aria-hidden="true"><svg viewBox="0 0 36 28" fill="none"><path d="M2 14h7l4-10 5 20 5-14 3 4h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Ward Sync</strong></p>${tabletNav}${tabletMode?'<div class="ws-landscape-profile">'+photoFace(profileInitials(u.displayName||u.username||""),"ws-landscape-profile-photo") + '<span><strong>'+esc(u.displayName||u.username||"Resident")+'</strong><small>'+esc(u.designation||(isConsultant()?"Consultant":canAdmin()&&hasResidentPermission()?"SR · Admin":canAdmin()?"Admin":"PG Resident"))+'</small></span><button type="button" aria-label="Account settings" onclick="go(\'profile\')">'+ico("setup")+'</button></div>':""}</aside>`;
-  const blockedBanner=pushBlockedBannerHtml();
+  const blockedBanner=(typeof wsUpdateBannerHtml==="function"?wsUpdateBannerHtml():"")+(pushBlockedBannerHtml()||"");
   let mainInner=blockedBanner+inner, mainClass=isMoreWide?" ws-more-main":"";
   if(desktopNav){
     const navKey=wsNavActiveKey(true);
@@ -13774,7 +14117,7 @@ function shell(inner, shellOpts){
       <button class="${on("home")}" onclick="go('home')" aria-label="Home">${navIco('home')}<span class="lbl">Home</span></button>
       <button class="${on("patients")}" onclick="go('patients')" aria-label="Patients">${navIco('patients')}<span class="lbl">Patients</span></button>
       <button class="${on("more")}" onclick="go('more')" aria-label="More">${navIco('more')}<span class="lbl">More</span></button>
-    </div></nav>${stampSheetEnter((livePanels()||"")+(ui.sheet||"")+(notifySetOverlay()||"")+(pushLaunchPromptOverlay()||"")+(userEditOverlay()||"")+(addUserOverlay()||"")+(myPhoneOverlay()||"")+(photoOverlays()||"")+(seFormOverlay()||"")+(disPreviewOverlay()||"")+(consEditOverlay()||"")+(pickOverlay()||"")+(confirmOverlay()||"")+(bdftAdminSheetOverlay()||"")+(bdftResidentModalOverlay()||"")+(bdftBedPickerOverlay()||"")+(bdftOccupiedModalOverlay()||"")+(bdftUnavailableModalOverlay()||"")+(ui.r17Gate?`<div class="sheet mid"><button class="mask" onclick="r17WarnCancel()"></button><div class="box r17-warn-box">${(function(){const p=patient(ui.r17Gate.pid);const b=p?bedObj(p.id):null;return p?`<p class="sm" style="margin:0 0 8px"><b>${esc(b?b.no+" · ":"")}${esc(p.name)}</b></p>`:""})()}${r17DischargeWarnHtml(ui.r17Gate.review)}</div></div>`:""))}${busyVeil()}`;
+    </div></nav>${stampSheetEnter((livePanels()||"")+(ui.sheet||"")+(notifySetOverlay()||"")+(pushLaunchPromptOverlay()||"")+(typeof wsUpdateConfirmOverlay==="function"?wsUpdateConfirmOverlay():"")+(userEditOverlay()||"")+(addUserOverlay()||"")+(myPhoneOverlay()||"")+(photoOverlays()||"")+(seFormOverlay()||"")+(disPreviewOverlay()||"")+(consEditOverlay()||"")+(pickOverlay()||"")+(confirmOverlay()||"")+(bdftAdminSheetOverlay()||"")+(bdftResidentModalOverlay()||"")+(bdftBedPickerOverlay()||"")+(bdftOccupiedModalOverlay()||"")+(bdftUnavailableModalOverlay()||"")+(ui.r17Gate?`<div class="sheet mid"><button class="mask" onclick="r17WarnCancel()"></button><div class="box r17-warn-box">${(function(){const p=patient(ui.r17Gate.pid);const b=p?bedObj(p.id):null;return p?`<p class="sm" style="margin:0 0 8px"><b>${esc(b?b.no+" · ":"")}${esc(p.name)}</b></p>`:""})()}${r17DischargeWarnHtml(ui.r17Gate.review)}</div></div>`:""))}${busyVeil()}`;
 }
 /* HOME: occupied beds only, current status */
 let toastTimer=null;
@@ -21995,6 +22338,17 @@ function tasksView(){
     }).join(""):`<div class="card">No tasks match this view.</div>`}`;
 }
 function aboutView(){
+  const upd=typeof wsUpdateState==="function"?wsUpdateState():{status:"idle",hasUpdate:false};
+  const checking=upd.status==="checking";
+  const applying=upd.status==="applying";
+  const hasUpd=!!upd.hasUpdate;
+  let statusLine="Check the server for a newer build.";
+  if(checking) statusLine="Checking server for updates…";
+  else if(applying) statusLine="Applying update…";
+  else if(hasUpd) statusLine=`Update available${upd.remoteVersion&&upd.remoteVersion!==APP_VERSION?" · "+upd.remoteVersion:" · newer build ready"}`;
+  else if(upd.status==="uptodate") statusLine="You are on the latest build.";
+  else if(upd.status==="offline") statusLine="Offline · connect to check for updates.";
+  else if(upd.status==="error") statusLine="Could not reach update check just now.";
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
     <div class="about-stage">
       <div class="about-card">
@@ -22004,6 +22358,15 @@ function aboutView(){
         <div class="about-rule"></div>
         <p class="about-kicker">Build</p>
         <p class="about-ver">${esc(APP_VERSION)}</p>
+        <p class="about-meta" style="margin-top:4px;opacity:.75">${esc(APP_BUILD)}</p>
+        <div class="about-rule"></div>
+        <p class="about-kicker">Updates</p>
+        <p class="about-meta about-update-status">${esc(statusLine)}</p>
+        <div class="about-update-actions">
+          ${hasUpd
+            ? `<button type="button" class="btn block" onclick="wsOpenUpdateModal()" ${applying?"disabled":""}>${applying?"Updating…":"Update now"}</button>`
+            : `<button type="button" class="btn ghost block" onclick="wsCheckForUpdates({manual:true})" ${checking||applying?"disabled":""}>${checking?"Checking…":"Check for updates"}</button>`}
+        </div>
         <div class="about-rule"></div>
         <p class="about-kicker">Developer</p>
         <p class="about-dev">Dr. T Alom</p>
@@ -23109,6 +23472,307 @@ async function recheckLaunchPushPermission(){
   }
   ui.notifySet=true;
   render({force:1});
+}
+
+/* APP_UPDATE_CHECK_START */
+const WS_UPDATE_SNOOZE_KEY="ws_update_snooze_v1";
+const WS_UPDATE_AUTO_MIN_MS=60000;
+const WS_UPDATE_POLL_MS=1200000;
+function wsUpdateNormalizeStr(v){return String(v==null?"":v).trim();}
+function wsUpdateCompare(localInfo, remoteInfo, hasWaitingSw){
+  const loc=localInfo||{};
+  const rem=remoteInfo||{};
+  const localVersion=wsUpdateNormalizeStr(loc.version);
+  const localBuild=wsUpdateNormalizeStr(loc.build);
+  const remoteVersion=wsUpdateNormalizeStr(rem.version);
+  const remoteBuild=wsUpdateNormalizeStr(rem.build);
+  const summary=wsUpdateNormalizeStr(rem.summary);
+  const updatedAt=wsUpdateNormalizeStr(rem.updatedAt);
+  const buildDiff=!!(remoteBuild&&localBuild&&remoteBuild!==localBuild);
+  const versionDiff=!!(remoteVersion&&localVersion&&remoteVersion!==localVersion);
+  const hasUpdate=!!(hasWaitingSw||buildDiff||versionDiff);
+  const updateKey=remoteBuild||remoteVersion||(hasWaitingSw?"sw-waiting":"");
+  return {hasUpdate,updateKey,remoteVersion:remoteVersion||localVersion,remoteBuild:remoteBuild||localBuild,summary,updatedAt,hasWaitingSw:!!hasWaitingSw};
+}
+function wsUpdateCanAutoPromptModal(ctx){
+  const c=ctx||{};
+  if(c.typing||c.overlayOpen||c.pushPromptOpen||c.installGated) return false;
+  if(["dedit","pedit","record","dsummary","dcert","srate","vchart","scale","ivitals"].includes(String(c.routePage||""))) return false;
+  if(c.isOfficeAdmin&&(c.oaEditing||c.oaDirty||c.fbDirty)) return false;
+  return true;
+}
+function wsUpdateReloadBlockers(ctx){
+  const c=ctx||{};
+  const pendingCount=Number(c.pendingCount||0);
+  const failedCount=Number(c.failedCount||0);
+  const dirtyAdmin=!!c.dirtyAdmin;
+  return {pendingCount,failedCount,dirtyAdmin,hasBlockers:pendingCount>0||failedCount>0||dirtyAdmin};
+}
+/* APP_UPDATE_CHECK_END */
+
+let _wsUpdatePromise=null;
+let _wsUpdateReg=null;
+let _wsUpdateLastCheckAt=0;
+let _wsReloadOnSwChange=false;
+function wsUpdateState(){
+  if(!ui.appUpdate||typeof ui.appUpdate!=="object"){
+    ui.appUpdate={status:"idle",hasUpdate:false,updateKey:"",remoteVersion:"",remoteBuild:"",summary:"",updatedAt:"",hasWaitingSw:false,checkedAt:0};
+  }
+  return ui.appUpdate;
+}
+function wsReadUpdateSnooze(){
+  try{return sessionStorage.getItem(WS_UPDATE_SNOOZE_KEY)||""}catch(e){return ""}
+}
+function wsSetUpdateSnooze(key){
+  try{
+    if(key) sessionStorage.setItem(WS_UPDATE_SNOOZE_KEY,String(key));
+    else sessionStorage.removeItem(WS_UPDATE_SNOOZE_KEY);
+  }catch(e){}
+}
+function wsUpdateCurrentBlockers(){
+  const box=typeof myOutbox==="function"?myOutbox():[];
+  const pendingCount=box.filter(op=>op&&op.status!=="failed").length;
+  const failedCount=box.filter(op=>op&&op.status==="failed").length;
+  const dirtyAdmin=!!((typeof OA!=="undefined"&&OA&&OA.rosterDirty)||(typeof FB!=="undefined"&&FB&&FB.dirty));
+  return wsUpdateReloadBlockers({pendingCount,failedCount,dirtyAdmin});
+}
+function wsUpdateContextSafeForModal(){
+  return wsUpdateCanAutoPromptModal({
+    typing:typeof typingTarget==="function"&&!!typingTarget(),
+    overlayOpen:typeof overlayOpen==="function"&&!!overlayOpen(),
+    pushPromptOpen:ui.pushPrompt==="ask",
+    installGated:typeof wsShouldBlockWithInstallGate==="function"&&wsShouldBlockWithInstallGate(),
+    routePage:route&&route.page,
+    isOfficeAdmin:typeof isOfficeAdmin==="function"&&isOfficeAdmin(),
+    oaEditing:!!(typeof OA!=="undefined"&&OA&&OA.editing),
+    oaDirty:!!(typeof OA!=="undefined"&&OA&&OA.rosterDirty),
+    fbDirty:!!(typeof FB!=="undefined"&&FB&&FB.dirty)
+  });
+}
+function wsMarkUpdateAvailable(cmp, opts){
+  opts=opts||{};
+  const st=wsUpdateState();
+  const prevKey=st.updateKey;
+  Object.assign(st,cmp,{status:st.status==="applying"?"applying":"available",checkedAt:Date.now()});
+  if(!cmp.hasUpdate){
+    st.status=opts.checked?"uptodate":"idle";
+    ui.appUpdateBanner=false;
+    return;
+  }
+  const snoozedKey=wsReadUpdateSnooze();
+  const isSnoozed=!!(snoozedKey&&cmp.updateKey&&snoozedKey===cmp.updateKey);
+  if(opts.manual){
+    wsSetUpdateSnooze("");
+    ui.appUpdateBanner=false;
+    ui.appUpdateWarnConfirm=false;
+    ui.appUpdateModal=true;
+    return;
+  }
+  if(isSnoozed&&prevKey===cmp.updateKey) return;
+  if(wsUpdateContextSafeForModal()){
+    ui.appUpdateBanner=false;
+    ui.appUpdateWarnConfirm=false;
+    ui.appUpdateModal=true;
+  }else{
+    ui.appUpdateBanner=true;
+  }
+}
+function wsAttachInstallingWorker(worker, reg){
+  if(!worker||worker._wsUpdateBound) return;
+  worker._wsUpdateBound=true;
+  worker.addEventListener("statechange",()=>{
+    if(worker.state==="installed"&&navigator.serviceWorker&&navigator.serviceWorker.controller){
+      if(reg) _wsUpdateReg=reg;
+      wsMarkUpdateAvailable(wsUpdateCompare({version:APP_VERSION,build:APP_BUILD},{version:wsUpdateState().remoteVersion,build:wsUpdateState().remoteBuild,summary:wsUpdateState().summary,updatedAt:wsUpdateState().updatedAt},true));
+      render();
+    }
+  });
+}
+function wsBindServiceWorkerRegistration(reg){
+  if(!reg) return;
+  _wsUpdateReg=reg;
+  if(reg.waiting&&navigator.serviceWorker&&navigator.serviceWorker.controller){
+    wsMarkUpdateAvailable(wsUpdateCompare({version:APP_VERSION,build:APP_BUILD},{version:wsUpdateState().remoteVersion,build:wsUpdateState().remoteBuild,summary:wsUpdateState().summary,updatedAt:wsUpdateState().updatedAt},true));
+    render();
+  }
+  if(reg.installing) wsAttachInstallingWorker(reg.installing,reg);
+  if(!reg._wsUpdateListenerBound){
+    reg._wsUpdateListenerBound=true;
+    reg.addEventListener("updatefound",()=>{
+      if(reg.installing) wsAttachInstallingWorker(reg.installing,reg);
+    });
+  }
+}
+async function wsCheckForUpdates(opts){
+  opts=opts||{};
+  const manual=!!opts.manual;
+  if(typeof wsShouldBlockWithInstallGate==="function"&&wsShouldBlockWithInstallGate()) return {hasUpdate:false};
+  if(_wsUpdatePromise) return _wsUpdatePromise;
+  const nowMs=Date.now();
+  if(!manual&&_wsUpdateLastCheckAt&&(nowMs-_wsUpdateLastCheckAt)<WS_UPDATE_AUTO_MIN_MS){
+    return wsUpdateState();
+  }
+  const st=wsUpdateState();
+  if(navigator.onLine===false){
+    st.status="offline";
+    if(manual){toast("You're offline — connect to check for updates.","bad");render({force:1})}
+    return st;
+  }
+  _wsUpdateLastCheckAt=nowMs;
+  if(manual){st.status="checking";render({force:1});}
+  _wsUpdatePromise=(async()=>{
+    let reg=_wsUpdateReg;
+    let hasWaitingSw=false;
+    if("serviceWorker" in navigator&&location.protocol!=="file:"){
+      try{
+        reg=reg||await navigator.serviceWorker.getRegistration("./")||await navigator.serviceWorker.getRegistration();
+        if(reg){
+          wsBindServiceWorkerRegistration(reg);
+          await reg.update().catch(()=>{});
+          if(reg.installing) wsAttachInstallingWorker(reg.installing,reg);
+          hasWaitingSw=!!(reg.waiting&&navigator.serviceWorker.controller);
+        }
+      }catch(e){}
+    }
+    let remote=null;
+    let fetchErr=null;
+    try{
+      const ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+      const t=ctrl?setTimeout(()=>ctrl.abort(),6500):null;
+      try{
+        const res=await fetch("./version.json?t="+Date.now(),{cache:"no-store",signal:ctrl?ctrl.signal:undefined});
+        if(res&&res.ok){
+          const j=await res.json().catch(()=>null);
+          if(j&&typeof j==="object") remote=j;
+        }
+      }finally{if(t)clearTimeout(t)}
+    }catch(e){fetchErr=e}
+    const cmp=wsUpdateCompare({version:APP_VERSION,build:APP_BUILD},remote||{},hasWaitingSw);
+    if(!cmp.hasUpdate&&!remote&&fetchErr){
+      st.status="error";
+      if(manual){toast("Could not check for updates right now.","bad");render({force:1})}
+      return st;
+    }
+    wsMarkUpdateAvailable(cmp,{manual,checked:true});
+    if(manual){
+      if(!cmp.hasUpdate) toast("Ward Sync is up to date.","ok");
+      render({force:1});
+    }else if(cmp.hasUpdate){
+      render();
+    }
+    return st;
+  })().finally(()=>{_wsUpdatePromise=null});
+  return _wsUpdatePromise;
+}
+function wsOpenUpdateModal(){
+  ui.appUpdateBanner=false;
+  ui.appUpdateWarnConfirm=false;
+  ui.appUpdateModal=true;
+  render({force:1});
+}
+function wsDismissUpdatePrompt(keepBanner){
+  const st=wsUpdateState();
+  ui.appUpdateModal=false;
+  ui.appUpdateWarnConfirm=false;
+  if(keepBanner&&st.hasUpdate){
+    ui.appUpdateBanner=true;
+  }else{
+    ui.appUpdateBanner=false;
+    if(st.updateKey) wsSetUpdateSnooze(st.updateKey);
+  }
+  render({force:1});
+}
+function wsDismissUpdateBanner(){
+  const st=wsUpdateState();
+  ui.appUpdateBanner=false;
+  if(st.updateKey) wsSetUpdateSnooze(st.updateKey);
+  render({force:1});
+}
+async function wsApplyAppUpdate(forceReload){
+  const st=wsUpdateState();
+  if(st.status==="applying") return;
+  const prevStatus=st.status;
+  st.status="applying";
+  render({force:1});
+  try{
+    if(!forceReload){
+      const firstBlock=wsUpdateCurrentBlockers();
+      if(firstBlock.pendingCount>0&&navigator.onLine!==false&&typeof flushPending==="function"){
+        await Promise.race([flushPending().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);
+      }
+      const afterBlock=wsUpdateCurrentBlockers();
+      if(afterBlock.hasBlockers){
+        st.status=prevStatus==="applying"?"available":prevStatus;
+        ui.appUpdateWarnConfirm=true;
+        ui.appUpdateModal=true;
+        render({force:1});
+        return;
+      }
+    }
+    wsSetUpdateSnooze("");
+    let reg=_wsUpdateReg;
+    if("serviceWorker" in navigator&&location.protocol!=="file:"){
+      try{
+        reg=reg||await navigator.serviceWorker.getRegistration("./")||await navigator.serviceWorker.getRegistration();
+        if(reg&&reg.waiting){
+          await new Promise((resolve)=>{
+            let done=false;
+            const finish=()=>{if(done)return;done=true;resolve()};
+            const timer=setTimeout(finish,1500);
+            _wsReloadOnSwChange=true;
+            navigator.serviceWorker.addEventListener("controllerchange",()=>{clearTimeout(timer);finish()},{once:true});
+            try{reg.waiting.postMessage({type:"SKIP_WAITING"})}catch(e){clearTimeout(timer);finish()}
+          });
+        }
+      }catch(e){}
+    }
+    window.location.reload();
+  }catch(e){
+    st.status="available";
+    render({force:1});
+    toast("Could not finish updating. Try refreshing the page.","bad");
+  }
+}
+function wsUpdateBannerHtml(){
+  const st=wsUpdateState();
+  if(!st.hasUpdate||!ui.appUpdateBanner||ui.appUpdateModal) return "";
+  return `<div class="ws-push-banner ws-update-banner" role="status">
+      <div class="ws-push-banner-main">
+        <span class="ws-push-banner-ico ws-update-banner-ico" aria-hidden="true">${ico("connection")}</span>
+        <div class="ws-push-banner-copy">
+          <b>App update available</b>
+        </div>
+      </div>
+      <div class="ws-push-banner-acts">
+        <button type="button" class="btn sm" onclick="wsOpenUpdateModal()">Update</button>
+        <button type="button" class="ws-push-close" aria-label="Dismiss update notice" onclick="wsDismissUpdateBanner()">×</button>
+      </div>
+    </div>`;
+}
+function wsUpdateConfirmOverlay(){
+  const st=wsUpdateState();
+  if(!ui.appUpdateModal||!st.hasUpdate) return "";
+  const applying=st.status==="applying";
+  const blockers=wsUpdateCurrentBlockers();
+  const showWarn=!!(ui.appUpdateWarnConfirm&&blockers.hasBlockers);
+  const warnParts=[];
+  if(blockers.pendingCount>0) warnParts.push(`${blockers.pendingCount} unsent ${blockers.pendingCount===1?"entry":"entries"}`);
+  if(blockers.failedCount>0) warnParts.push(`${blockers.failedCount} failed sync ${blockers.failedCount===1?"item":"items"}`);
+  if(blockers.dirtyAdmin) warnParts.push("unsaved Office Admin edits");
+  return `<div class="sheet mid ws-push-sheet ws-update-sheet" role="dialog" aria-modal="true" aria-labelledby="wsUpdatePromptTitle">
+      <button type="button" class="mask" aria-label="Dismiss update prompt" onclick="wsDismissUpdatePrompt()"></button>
+      <div class="box ws-push-box ws-update-box">
+        <div class="ws-update-head">
+          <span class="ws-push-ico ws-update-ico" aria-hidden="true">${ico("connection")}</span>
+          <h2 id="wsUpdatePromptTitle">App update available</h2>
+        </div>
+        ${showWarn?`<div class="ws-update-warn" role="alert"><b>Unsaved or unsent changes</b><p>You currently have ${esc(warnParts.join(" and "))}.</p></div>`:""}
+        <div class="ws-update-actions">
+          <button type="button" class="btn ghost" onclick="wsDismissUpdatePrompt()" ${applying?"disabled":""}>Later</button>
+          <button type="button" class="btn" onclick="wsApplyAppUpdate(${showWarn?"true":"false"})" ${applying?"disabled":""}>${applying?"Updating…":(showWarn?"Update anyway":"Update now")}</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 function pushLaunchPromptOverlay(){
@@ -30832,7 +31496,7 @@ function internShell(inner){
   const left=isHome?homeLeft:p?patientLeft:`<div class="compact-context"><span class="compact-kicker">INTERN WORKSPACE</span><strong>${esc(title)}</strong></div>`;
   const right=isHome?`<div class="who-tools home-tools"><button type="button" class="btn ghost sm" onclick="askLogout()">Log out</button></div>`:`<div class="who-tools compact-tools">${p?"":sync}<button type="button" class="btn ghost sm" onclick="askLogout()">Log out</button></div>`;
   return `<header class="top ${isHome?"resident-home intern-home-top":p?"patient-top intern-patient-top":"compact-top intern-compact-top"}">${left}${right}</header>
-    <main class="main intern-main">${deskSync}${inner}</main>${route.page==="ivitals"?ivBarHtml():""}${internNavHtml()}${stampSheetEnter((livePanels()||"")+(ui.sheet||"")+(confirmOverlay()||""))}${busyVeil()}`;
+    <main class="main intern-main">${typeof wsUpdateBannerHtml==="function"?wsUpdateBannerHtml():""}${deskSync}${inner}</main>${route.page==="ivitals"?ivBarHtml():""}${internNavHtml()}${stampSheetEnter((livePanels()||"")+(ui.sheet||"")+(typeof wsUpdateConfirmOverlay==="function"?wsUpdateConfirmOverlay():"")+(confirmOverlay()||""))}${busyVeil()}`;
 }
 
 /* ===== R1.3.142 intern-tabs: Home · Vitals · Reports for interns =====
@@ -32517,7 +33181,7 @@ function nurseShell(inner){
   const left=isHome?homeLeft:p?patientLeft:`<div class="compact-context"><span class="compact-kicker">NURSING STAFF · MAR</span><strong>${esc(title)}</strong></div>`;
   const right=`<div class="who-tools ${isHome?"home-tools":"compact-tools"}">${p?"":`<button type="button" class="btn ghost sm" onclick="go('nlog')">Log</button>`}<button type="button" class="btn ghost sm" onclick="askLogout()">Log out</button></div>`;
   return `<header class="top ${isHome?"resident-home nurse-home-top":p?"patient-top nurse-patient-top":"compact-top nurse-compact-top"}">${left}${right}</header>
-    <main class="main nurse-main">${deskSync}${inner}</main>${nurseNavHtml()}${stampSheetEnter((ui.sheet||"")+(pickOverlay()||"")+(confirmOverlay()||""))}${busyVeil()}`;
+    <main class="main nurse-main">${typeof wsUpdateBannerHtml==="function"?wsUpdateBannerHtml():""}${deskSync}${inner}</main>${nurseNavHtml()}${stampSheetEnter((ui.sheet||"")+(typeof wsUpdateConfirmOverlay==="function"?wsUpdateConfirmOverlay():"")+(pickOverlay()||"")+(confirmOverlay()||""))}${busyVeil()}`;
 }
 
 /* ---- Delete / restore a saved MSE or lab report ---- */
@@ -36967,6 +37631,9 @@ function wardSyncRefreshResidentTabletMode(){
 }
 window.addEventListener("resize",wardSyncRefreshResidentTabletMode,{passive:true});
 window.addEventListener("orientationchange",wardSyncRefreshResidentTabletMode,{passive:true});
+function wsSessionLoaderHtml(statusText, showDot){
+  return `<div class="login ws-session-loader"><div class="session-check-card" role="status" aria-live="polite"><div class="ws-loader-seal" aria-hidden="true"><svg viewBox="0 0 112 112" class="ws-loader-ring-layer ws-loader-ring-ripple"><circle cx="56" cy="56" r="50" fill="none" stroke="#09090B" stroke-width="1.25"/></svg><svg viewBox="0 0 112 112" class="ws-loader-ring-layer"><circle cx="56" cy="56" r="50" fill="none" stroke="#E4E4E7" stroke-width="1.5"/></svg><svg viewBox="0 0 112 112" class="ws-loader-ring-layer ws-loader-ring-spin"><circle cx="56" cy="56" r="50" fill="none" stroke="#09090B" stroke-width="2.5" stroke-linecap="round" class="ws-loader-ring-dash"/></svg><svg viewBox="0 0 100 100" class="ws-loader-emblem"><path d="M 19 24 L 31 62 L 43 37 L 50 50 L 57 29 L 69 62 L 81 24" fill="none" stroke="#09090B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M 21 71 H 42 L 46 65 L 51 76 L 56 61 L 60 71 H 79" fill="none" stroke="#09090B" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Ward Sync</h1><p class="ws-loader-status">${showDot ? '<span class="ws-loader-dot" aria-hidden="true"></span>' : ""}<span>${esc(statusText || "Establishing secure connection")}</span></p></div></div>`;
+}
 function wsRestoreSessionLoaderTheme(){document.documentElement.classList.remove("ws-session-loading");const m=document.querySelector('meta[name="theme-color"]');if(m){const previous=document.documentElement.getAttribute("data-ws-loader-theme-color");if(previous!==null)m.setAttribute("content",previous);document.documentElement.removeAttribute("data-ws-loader-theme-color");}}
 function render(opts){
   opts=opts||{};
@@ -36988,8 +37655,25 @@ function render(opts){
   if(moreMenuY!=null) ui._moreMenuScrollTop=moreMenuY;
   const chipXs=Array.from(document.querySelectorAll(".ptag-row")).map(r=>r.scrollLeft);
   const el=document.getElementById("app");
+  if(wsShouldBlockWithInstallGate()){
+    wsRestoreSessionLoaderTheme();
+    el.classList.remove("oa-mode");
+    el.classList.add("ws-login-screen","ws-install-gate-active");
+    try{document.documentElement.classList.remove("sheet-open")}catch(e){}
+    const st=wsInstallMaskStateSnapshot();
+    const sig=wsInstallMaskSignature(st);
+    if(el.dataset.wsInstallMaskSig!==sig||!el.querySelector(".ws-install-mask")){
+      el.innerHTML=wsInstallMaskView(st);
+      el.dataset.wsInstallMaskSig=sig;
+    }
+    return;
+  }
+  if(el.classList.contains("ws-install-gate-active")){
+    el.classList.remove("ws-install-gate-active");
+    delete el.dataset.wsInstallMaskSig;
+  }
   if(!S.userId||!sessionTok){wsRestoreSessionLoaderTheme();el.classList.remove("oa-mode");el.classList.add("ws-login-screen");try{document.documentElement.classList.remove("sheet-open")}catch(e){}el.innerHTML=loginView();restoreTyping(opts.fromInput?keep:null);return}
-  if(S.userId&&sessionTok&&!sessionVerified&&navigator.onLine){el.classList.remove("oa-mode");el.classList.add("ws-login-screen");const sessionThemeMeta=document.querySelector('meta[name="theme-color"]');if(sessionThemeMeta){if(!document.documentElement.hasAttribute("data-ws-loader-theme-color"))document.documentElement.setAttribute("data-ws-loader-theme-color",sessionThemeMeta.getAttribute("content")||"#001c65");sessionThemeMeta.setAttribute("content","#001c65");}document.documentElement.classList.add("ws-session-loading");el.innerHTML=`<div class="login ws-session-loader"><div class="session-check-card" role="status" aria-live="polite"><img class="session-loader-art" src="./ward-sync-session-loader.svg" width="240" height="240" alt="Animated Ward Sync heart ECG loading emblem"/><h1>Ward Sync</h1><p>Establishing secure connection</p></div></div>`;return}
+  if(S.userId&&sessionTok&&!sessionVerified&&navigator.onLine){el.classList.remove("oa-mode");el.classList.add("ws-login-screen");const sessionThemeMeta=document.querySelector('meta[name="theme-color"]');if(sessionThemeMeta){if(!document.documentElement.hasAttribute("data-ws-loader-theme-color"))document.documentElement.setAttribute("data-ws-loader-theme-color",sessionThemeMeta.getAttribute("content")||"#ffffff");sessionThemeMeta.setAttribute("content","#ffffff");}document.documentElement.classList.add("ws-session-loading");el.innerHTML=wsSessionLoaderHtml("Establishing secure connection",true);return}
   el.classList.remove("ws-login-screen");wsRestoreSessionLoaderTheme();if(isOfficeAdmin()){
     el.classList.add("oa-mode");
     const currentMain=el.querySelector(".oa-main");
@@ -37189,9 +37873,10 @@ document.addEventListener("click",e=>{
   b.classList.add("pulse");
   setTimeout(()=>b.classList.remove("pulse"),400);
 },true);
-window.addEventListener("online",()=>{if(cloudOn()){Sync.state="RECONNECTING";cloudBoot().finally(()=>render())}});
+window.addEventListener("online",()=>{if(wsShouldBlockWithInstallGate()){render();return}if(cloudOn()){Sync.state="RECONNECTING";cloudBoot().finally(()=>render())}if(typeof wsCheckForUpdates==="function")wsCheckForUpdates().catch(()=>{})});
 window.addEventListener("offline",()=>{cloudStatus="offline";liveReady=false;Sync.state="OFFLINE";Sync.note("browser offline");render()});
 document.addEventListener("visibilitychange",()=>{
+  if(wsShouldBlockWithInstallGate()) return;
   if(document.visibilityState==="hidden"){
     Sync.note("background");
     return;
@@ -37203,8 +37888,9 @@ document.addEventListener("visibilitychange",()=>{
     if(pending.length) flushPending().catch(()=>{});
     ensurePushOnLaunch("resume").catch(()=>{});
   }
+  if(typeof wsCheckForUpdates==="function") wsCheckForUpdates().catch(()=>{});
 });
-window.addEventListener("focus",()=>{if(cloudOn()&&!liveReady)scheduleReconnect()});
+window.addEventListener("focus",()=>{if(wsShouldBlockWithInstallGate())return;if(cloudOn()&&!liveReady)scheduleReconnect()});
 if(!navigator.onLine){cloudStatus="offline";Sync.state="OFFLINE"}
 notifCaptureLaunch();
 (function bdftReadHash(){
@@ -37214,15 +37900,45 @@ notifCaptureLaunch();
   nav.tab="more";
   nav.stack=[{page:"bdft",id:null}];
 })();
+window.__wsOnPwaInstallChange=()=>{
+  if(wsShouldBlockWithInstallGate()) render({force:1});
+};
+if(wsShouldBlockWithInstallGate()){
+  const env=wsClassifyInstallEnv(window,navigator);
+  if(env.isAndroidChromium&&!(window.__wsPwaInstall&&window.__wsPwaInstall.prompt)){
+    setTimeout(()=>{
+      ui._installPromptChecked=true;
+      if(wsShouldBlockWithInstallGate()) render({force:1});
+    },2200);
+  }else{
+    ui._installPromptChecked=true;
+  }
+}
+try{
+  const dm=window.matchMedia&&window.matchMedia("(display-mode: standalone)");
+  const onModeChange=()=>{
+    if(!wsShouldBlockWithInstallGate()){
+      cloudBoot().finally(()=>{notifFlush();render({force:1})});
+    }else{
+      render({force:1});
+    }
+  };
+  if(dm&&typeof dm.addEventListener==="function") dm.addEventListener("change",onModeChange);
+  else if(dm&&typeof dm.addListener==="function") dm.addListener(onModeChange);
+}catch(e){}
 render();
-cloudBoot().finally(()=>{notifFlush();render()});
+if(!wsShouldBlockWithInstallGate()){
+  cloudBoot().finally(()=>{notifFlush();render()});
+}
 setInterval(()=>{
+  if(wsShouldBlockWithInstallGate())return;
   if(document.visibilityState!=="visible"||!cloudOn())return;
   if(!liveReady && navigator.onLine) scheduleReconnect();
 },45000);
 // R1.3.141 SYNC: unsent entries are retried on their own (5 s → 2 min back-off; failed-but-temporary every 5 min),
 // for every role. Before, an intern's entry was retried only when a refresh happened to succeed.
 setInterval(()=>{
+  if(wsShouldBlockWithInstallGate())return;
   if(document.visibilityState!=="visible"||navigator.onLine===false||!sb||!sessionTok||flushPromise)return;
   if(myOutbox().some(opDue)) flushPending().catch(()=>{});
   else outboxUiRefresh();
@@ -37235,12 +37951,24 @@ if("serviceWorker" in navigator && location.protocol !== "file:"){
     if(data.type!=="ward-notif"||!data.payload) return;
     notifQueue(data.payload);
   });
+  navigator.serviceWorker.addEventListener("controllerchange", ()=>{
+    if(_wsReloadOnSwChange){
+      _wsReloadOnSwChange=false;
+      window.location.reload();
+    }
+  });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").then(()=>{
-      if(cloudOn()) ensurePushOnLaunch("sw").catch(()=>{});
+    navigator.serviceWorker.register("./sw.js").then((reg)=>{
+      if(typeof wsBindServiceWorkerRegistration==="function") wsBindServiceWorkerRegistration(reg);
+      if(cloudOn()&&!wsShouldBlockWithInstallGate()) ensurePushOnLaunch("sw").catch(()=>{});
     }).catch((err) => console.warn("SW", err));
   });
 }
+setTimeout(()=>{if(typeof wsCheckForUpdates==="function")wsCheckForUpdates().catch(()=>{})},2500);
+setInterval(()=>{
+  if(document.visibilityState!=="visible"||navigator.onLine===false)return;
+  if(typeof wsCheckForUpdates==="function")wsCheckForUpdates().catch(()=>{});
+},WS_UPDATE_POLL_MS);
 </script>
 
 <style id="ward-sync-header-shadow-final">
@@ -37376,98 +38104,7 @@ html[data-theme="ot"] #app.app .r162-nav.r16-nav.pt-nav button:not(:disabled){
 }
 </style>
 
-
-<style id="ward-sync-elegant-session-loader">
-/* Refined session-verification screen */
-#app .login:has(.session-check-card){
-  min-height:100dvh!important;
-  padding:24px!important;
-  justify-content:center!important;
-  background:
-    radial-gradient(ellipse 78% 44% at 50% 43%,rgba(133,86,220,.075),transparent 72%),
-    var(--bg)!important;
-}
-#app .session-check-card{
-  box-sizing:border-box!important;
-  width:min(100%,380px)!important;
-  padding:34px 26px 30px!important;
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:0!important;
-  text-align:center!important;
-  border:1px solid color-mix(in srgb,var(--accent) 19%,var(--line))!important;
-  border-radius:28px!important;
-  background:linear-gradient(155deg,
-    color-mix(in srgb,var(--panel) 96%,white 4%),
-    var(--panel))!important;
-  box-shadow:
-    0 22px 54px rgba(45,30,75,.075),
-    0 3px 12px rgba(45,30,75,.035),
-    inset 0 1px 0 rgba(255,255,255,.72)!important;
-}
-#app .session-check-card .session-leds{
-  order:0!important;
-  position:relative!important;
-  display:grid!important;
-  place-items:center!important;
-  width:42px!important;
-  height:42px!important;
-  margin:0 auto 22px!important;
-  gap:0!important;
-  border-radius:50%!important;
-  background:conic-gradient(from 0deg,
-    #38bdf8 0deg 72deg,
-    transparent 82deg 90deg,
-    #8b5cf6 100deg 162deg,
-    transparent 172deg 180deg,
-    #34d399 190deg 252deg,
-    transparent 262deg 270deg,
-    #fbbf24 280deg 342deg,
-    transparent 352deg 360deg)!important;
-  animation:wsLoaderSpin 2.4s linear infinite!important;
-  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))!important;
-  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))!important;
-}
-#app .session-check-card .session-leds::after{
-  content:""!important;
-  position:absolute!important;
-  inset:13px!important;
-  border-radius:50%!important;
-  background:linear-gradient(145deg,#a78bfa,#6736c8)!important;
-  box-shadow:0 1px 5px rgba(103,54,200,.22)!important;
-  -webkit-mask:none!important;
-  mask:none!important;
-}
-#app .session-check-card .session-leds i{display:none!important}
-#app .session-check-card h1{
-  order:1!important;
-  margin:0 0 9px!important;
-  font-size:29px!important;
-  line-height:1.12!important;
-  letter-spacing:-.045em!important;
-  font-weight:800!important;
-  color:var(--ink)!important;
-}
-#app .session-check-card p{
-  order:2!important;
-  margin:0!important;
-  font-size:14px!important;
-  line-height:1.5!important;
-  letter-spacing:.025em!important;
-  color:var(--muted)!important;
-}
-@keyframes wsLoaderSpin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){
-  #app .session-check-card .session-leds{animation:none!important}
-}
-html[data-theme="dark"] #app .session-check-card,
-html[data-theme="night"] #app .session-check-card,
-html[data-theme="ot"] #app .session-check-card{
-  box-shadow:0 22px 54px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.035)!important;
-}
-
+<style id="ward-sync-snap-fab-and-avatar">
 /* Consultant snapshot: compact floating Give advice action, clear of the bottom navigation. */
 .snap-advice-fab{
   position:fixed;right:max(18px,calc((100vw - 680px)/2 + 22px));
@@ -43903,6 +44540,321 @@ html[data-theme="ot"] .dis-save-pill.st-local{color:#fbbf24;background:rgba(245,
   html.ws-resident-tablet.ws-desktop-nav .ws-more-content-pane{
     padding:14px 16px 22px!important;
   }
+}
+</style>
+<style id="ws-install-mask-styles">
+html body #app.app.ws-install-gate-active{
+  position:fixed!important;
+  inset:0!important;
+  width:100%!important;
+  max-width:none!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  z-index:99990!important;
+}
+html body #app.app .login.ws-install-mask{
+  position:fixed!important;
+  inset:0!important;
+  z-index:99990!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100dvh!important;
+  margin:0!important;
+  padding:max(20px,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px))!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  box-sizing:border-box!important;
+}
+.ws-install-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  background:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb,var(--teal) 14%,transparent), transparent 54%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb,var(--ink) 8%,transparent), transparent 58%),
+    color-mix(in srgb,var(--bg) 90%,var(--ink) 10%);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+html body #app.app .login.ws-install-mask .login-card.ws-install-card{
+  position:relative!important;
+  z-index:1!important;
+  width:100%!important;
+  max-width:420px!important;
+  margin:auto!important;
+  padding:24px 20px 22px!important;
+  border-radius:26px!important;
+  background:var(--panel)!important;
+  border:1px solid var(--line)!important;
+  box-shadow:0 22px 60px rgba(0,16,58,.18),var(--shadow)!important;
+  box-sizing:border-box!important;
+}
+.ws-install-brand{
+  display:flex;
+  align-items:center;
+  gap:13px;
+  margin-bottom:14px;
+}
+.ws-install-icon{
+  width:56px;
+  height:56px;
+  flex:none;
+  border-radius:14px;
+  display:block;
+  object-fit:cover;
+  box-shadow:0 6px 18px rgba(9,9,11,.14);
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent);
+}
+.ws-install-brand-copy{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.ws-install-brand-copy .kicker{
+  margin:0;
+}
+.ws-install-appname{
+  font-size:13px;
+  font-weight:650;
+  color:var(--muted);
+  line-height:1.25;
+}
+html body #app.app .login.ws-install-mask .login-card.ws-install-card h1{
+  margin:0 0 8px!important;
+  font-size:24px!important;
+  line-height:1.15!important;
+  letter-spacing:-.035em!important;
+  font-weight:800!important;
+  color:var(--ink)!important;
+}
+.ws-install-lead{
+  margin:0 0 16px;
+  font-size:14px;
+  line-height:1.48;
+  color:var(--muted);
+}
+.ws-install-actions{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  margin-top:4px;
+}
+html body #app.app .login.ws-install-mask .btn.block.ws-install-cta{
+  min-height:48px!important;
+  font-size:15px!important;
+  font-weight:700!important;
+}
+.ws-install-footnote{
+  margin:12px 0 0;
+  font-size:12px;
+  line-height:1.4;
+  color:var(--muted);
+  text-align:center;
+}
+.ws-install-steps{
+  list-style:none;
+  margin:0 0 14px;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+.ws-install-steps li{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:10px 12px;
+  border-radius:14px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  font-size:13.5px;
+  line-height:1.42;
+  color:var(--ink);
+}
+.ws-install-steps li > span{
+  width:22px;
+  height:22px;
+  flex:none;
+  border-radius:999px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:color-mix(in srgb,var(--teal) 14%,var(--panel));
+  color:var(--teal2);
+  border:1px solid color-mix(in srgb,var(--teal) 26%,var(--line));
+  font-size:11.5px;
+  font-weight:800;
+  margin-top:1px;
+}
+.ws-install-steps li > div{
+  min-width:0;
+  flex:1;
+}
+.ws-install-inline-ico{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  vertical-align:-3px;
+  padding:2px 5px;
+  margin:0 2px;
+  border-radius:7px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  color:var(--ink);
+}
+.ws-install-inline-ico svg{
+  display:block;
+}
+.ws-install-callout{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:12px 13px;
+  margin:0 0 12px;
+  border-radius:16px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+}
+.ws-install-callout.ok{
+  background:var(--ok-bg);
+  border-color:color-mix(in srgb,var(--ok) 32%,var(--line));
+}
+.ws-install-callout-ico{
+  width:28px;
+  height:28px;
+  border-radius:999px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  background:var(--ok);
+  color:#ffffff;
+}
+.ws-install-callout b{
+  display:block;
+  font-size:13.5px;
+  color:var(--ink);
+  margin-bottom:2px;
+}
+.ws-install-callout p{
+  margin:0;
+  font-size:13px;
+  line-height:1.4;
+  color:var(--muted);
+}
+.ws-install-callout.ok p{
+  color:var(--ink);
+  opacity:.9;
+}
+@media (max-width:360px){
+  html body #app.app .login.ws-install-mask .login-card.ws-install-card{
+    padding:20px 16px 18px!important;
+  }
+  .ws-install-icon{
+    width:48px;
+    height:48px;
+  }
+}
+.ws-login-update-wrap{
+  width:100%;
+  max-width:400px;
+  margin:0 auto 12px;
+}
+html body .sheet.mid.ws-update-sheet,
+html body #app.app .sheet.mid.ws-update-sheet{
+  position:fixed!important;
+  inset:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:20px!important;
+  z-index:1200!important;
+}
+html body .sheet.mid.ws-update-sheet .box.ws-update-box,
+html body #app.app .sheet.mid.ws-update-sheet .box.ws-update-box{
+  width:100%!important;
+  max-width:308px!important;
+  margin:auto!important;
+  padding:16px!important;
+  border-radius:20px!important;
+  text-align:center!important;
+}
+.ws-update-head{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  margin-bottom:14px;
+}
+.ws-update-ico{
+  width:32px;
+  height:32px;
+  border-radius:10px;
+}
+.ws-update-ico svg{
+  width:17px;
+  height:17px;
+}
+.ws-update-head h2{
+  margin:0;
+  font-size:16.5px;
+  font-weight:750;
+  line-height:1.2;
+  letter-spacing:-.02em;
+  color:var(--ink);
+}
+.ws-update-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.ws-update-actions .btn{
+  min-height:40px!important;
+  padding:8px 10px!important;
+  font-size:13.5px!important;
+}
+.ws-update-banner{
+  border-color:color-mix(in srgb,var(--teal) 36%,var(--line));
+  background:color-mix(in srgb,var(--teal) 9%,var(--panel));
+}
+.ws-update-banner-ico{
+  background:color-mix(in srgb,var(--teal) 15%,var(--panel2));
+  color:var(--teal2);
+}
+.ws-update-warn{
+  margin:0 0 12px;
+  padding:9px 11px;
+  border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--warn) 42%,var(--line));
+  background:color-mix(in srgb,var(--warn) 12%,var(--panel2));
+  text-align:left;
+}
+.ws-update-warn b{
+  display:block;
+  font-size:13px;
+  color:var(--warn);
+  margin-bottom:3px;
+}
+.ws-update-warn p{
+  margin:0;
+  font-size:12.5px;
+  line-height:1.4;
+  color:var(--ink);
+}
+.about-update-actions{
+  margin:12px auto 0;
+  max-width:240px;
+}
+.about-update-status{
+  margin-top:2px;
 }
 </style>
 <style id="ward-sync-minimal-theme-v1">
