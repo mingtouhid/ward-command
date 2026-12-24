@@ -8740,7 +8740,7 @@ function opMine(op){
   return isIntern()?INTERN_TABLES.has(op.table):isNurse()?NURSE_TABLES.has(op.table):op.table!=="patient_vitals";
 }
 function myOutbox(){return pending.filter(op=>op&&op.status!=="acked"&&opMine(op))}
-const OP_PERM_RE=/patient not found|no longer on the ward|patient is no longer|active patient not found|interns can add new reports only|already used|older than 24 hours|in the future|must be|is required|permission denied|42501|not available for intern|not available for nurse|nursing accounts can|medication order does not belong|dose record belongs|invalid medication|belongs to another patient|this report was removed|violates|invalid input|no approved write path|cannot sync|view-only|discharged patient cannot|rating scale|unknown rating|rating id is|informant must|interns can record ciwa|cannot record rating/i; // R1.3.143: + rating scales
+const OP_PERM_RE=/patient not found|no longer on the ward|patient is no longer|active patient not found|interns can add new reports only|already used|older than 24 hours|in the future|must be|is required|permission denied|42501|not available for intern|not available for nurse|nursing accounts can|medication order does not belong|dose record belongs|invalid medication|belongs to another patient|this report was removed|violates|invalid input|no approved write path|cannot sync|view-only|discharged patient cannot|rating scale|unknown rating|rating id is|informant must|interns can record ciwa|cannot record rating|opens at|cannot be recorded early/i; // R1.3.143: + rating scales
 function syncReason(msg){
   const m=String(msg||"");
   if(!m) return "";
@@ -9360,16 +9360,17 @@ function cloudOn(){return !!(S.supabaseUrl&&S.supabaseAnonKey&&/^https:\/\//i.te
 function liveOutboxCount(){return myOutbox().filter(op=>op.status!=="failed").length}
 function failedOutboxCount(){return myOutbox().filter(op=>op.status==="failed").length}
 function statusLabel(){
+  const nurse=typeof isNurse!=="function"||isNurse();
   const live=liveOutboxCount(), fail=failedOutboxCount();
   if(!navigator.onLine) return live?"Offline · "+live:"Offline";
   if(fail) return "Needs attention · "+fail;
   if(live) return "Saving · "+live;
   if(Sync.state==="RECONNECTING") return "Reconnecting";
-  if(cloudStatus==="live" || Sync.state==="CONNECTED" || liveReady) return "Live";
+  if(cloudStatus==="live" || Sync.state==="CONNECTED" || liveReady) return nurse?"Online":"Live";
   if(sessionTok) return "Connecting";
   if(Sync.state==="ERROR" || cloudStatus==="error") return "Offline";
   if(Sync.state==="CONNECTING") return "Connecting";
-  return "Ready";
+  return navigator.onLine===false?"Offline":(nurse?"Online":"Ready");
 }
 function statusClass(){
   if(failedOutboxCount() || (cloudStatus==="error"&&sessionTok&&failedOutboxCount())) return "error";
@@ -9385,16 +9386,18 @@ function statusDot(){
   return `<span class="dot ${statusClass()}" title="${statusLabel()}"></span>`;
 }
 function statusChip(){
+  const nurse=typeof isNurse!=="function"||isNurse();
   const l=statusLabel(); // R1.5: "Synced N min ago" when live; text filled by r146SyncTick so identical renders stay identical
-  if(l==="Live"&&r146SyncedAt())return `<span class="status-chip ${statusClass()}" data-synced="1">${statusDot()} <span class="sync-ago">Synced</span></span>`;
+  if(l===(nurse?"Online":"Live")&&r146SyncedAt())return `<span class="status-chip ${statusClass()}" data-synced="1">${statusDot()} <span class="sync-ago">Synced</span></span>`;
   return `<span class="status-chip ${statusClass()}">${statusDot()} ${esc(l)}</span>`;
 }
 function homeSyncSlot(){
   return `<span class="status-chip home-sync" id="home-sync"><span class="dot"></span><span class="home-sync-txt"></span></span>`;
 }
 function homeSyncText(){
+  const nurse=typeof isNurse!=="function"||isNurse();
   const l=statusLabel();
-  return (l==="Live"&&r146SyncedAt())?r146SyncText():l;
+  return (l===(nurse?"Online":"Live")&&r146SyncedAt())?r146SyncText():l;
 }
 function paintHomeSync(){
   const el=document.getElementById("home-sync");
@@ -13525,6 +13528,7 @@ const WS_ICON_DETAILS={
   note:'<path d="M5 3.5h9.5l4.5 4.6v12.4H5z" stroke-width="2"/><path d="M14.5 3.8v4.5H19" stroke-width="1.8"/><path d="M8.2 12h7.6M8.2 15.5h7.6M8.2 18.5h4.2" stroke-width="1.7"/><path d="M6.5 5h6v1.5h-6z" fill="currentColor" fill-opacity=".12" stroke="none"/>',
   scale:'<path d="M4 20V9M9.3 20V4M14.7 20v-7M20 20v-4" stroke-width="2.1"/><path d="M2.8 20.5h18.4" stroke-width="1.5"/><circle cx="9.3" cy="4.2" r="1.7" fill="currentColor" fill-opacity=".2" stroke-width="1.5"/>',
   drug:'<path d="M5.1 17.8a4.1 4.1 0 0 1 0-5.8l6.9-6.9a4.1 4.1 0 0 1 5.8 5.8l-6.9 6.9a4.1 4.1 0 0 1-5.8 0Z" fill="currentColor" fill-opacity=".12" stroke-width="2"/><path d="m8.2 9.1 6.7 6.7" stroke-width="2"/><path d="m12.1 5.9 6 6" stroke-width="1.1" opacity=".5"/>',
+  medchart:'<rect x="4.5" y="4.4" width="15" height="16.6" rx="2.3" fill="currentColor" fill-opacity=".12" stroke-width="2"/><path d="M9 4.4V3.1a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.3" stroke-width="1.9"/><path d="m8 10.6 1.5 1.5 2.4-2.5M13.6 11h2.7M8 15.2l1.5 1.5 2.4-2.5M13.6 15.6h2.7" stroke-width="1.85"/>',
   report:'<path d="M9 3.2h6M10 3.2v5.2l-5.2 9a2.2 2.2 0 0 0 1.9 3.3h10.6a2.2 2.2 0 0 0 1.9-3.3L14 8.4V3.2" stroke-width="2"/><path d="M8.1 15.3h7.8M10 18h4" stroke-width="1.7"/><path d="M10 8.5h4" stroke-width="1.2" opacity=".55"/>',
   advice:'<path d="M4 4.2h16v11.3H9l-5 4.3z" fill="currentColor" fill-opacity=".1" stroke-width="2"/><path d="M8 8.3h8M8 11.7h5" stroke-width="1.7"/><path d="m14.8 15.5 1.2 1.2 2.1-2.2" stroke-width="1.7"/>',
   hist:'<circle cx="12" cy="12" r="8.8" stroke-width="2"/><path d="M12 7.1v5.2l3.4 2" stroke-width="2"/><path d="M5.5 5.5 3.8 3.8M3.8 3.8v3.4M3.8 3.8h3.4" stroke-width="1.5"/>',
@@ -13725,7 +13729,7 @@ function shell(inner, shellOpts){
   const landscapeDuty=!!dutyRecord();
   const landscapeBar="";
   const landscapeControls=tabletMode?'<div class="ws-landscape-greeting-actions"><button type="button" class="ws-landscape-top-icon" aria-label="Search patients" title="Search patients" onclick="go(\'patients\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5" stroke-linecap="round"/></svg></button>'+bell+'<button type="button" class="ws-landscape-top-icon" aria-label="Connection status" title="Connection status" onclick="go(\'connection\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5a14 14 0 0 1 18 0M6.5 13a8.5 8.5 0 0 1 11 0M10 16.5a3.2 3.2 0 0 1 4 0"/><path d="M12 20h.01"/></svg></button><div class="ws-landscape-shift-wrap"><div class="ws-landscape-shift"><span class="ws-shift-cal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><div><b>'+esc(shiftLabel(currentShift()))+' shift</b><small>'+esc(landscapeDate)+' · '+esc(landscapeTimes)+'</small></div></div></div>'+(canWrite()?'<button type="button" class="ws-landscape-duty" onclick="'+(landscapeDuty?"endDuty()":"signDuty()")+'">'+(landscapeDuty?"Sign out":"Sign in")+'</button>':'')+'</div>':'';
-  const syncText=statusLabel()==="Live"?"Synced":statusLabel();
+  const syncText=isNurse()?(statusLabel()==="Online"?(r146SyncedAt()?"Synced":"Online"):statusLabel()):(statusLabel()==="Live"?"Synced":statusLabel());
   const syncMini=`<span class="ws-sync-mini ${statusClass()}" title="${esc(statusLabel())}">${statusDot()}<span>${esc(syncText)}</span></span>`;
   const labels={patients:"Patients",handover:"Handovers",more:"More",tasks:"Task board",census:(ui.ctab==="out"?(ui.disListOnly?"Recent discharges":"Discharge"):"Admit patient"),observe:"Observation",ect:"ECT",activity:"Activity log",setup:(ui.setupTab==="notify"?"Notifications":ui.setupTab==="theme"?"Appearance":"Settings"),ward:"Ward settings",users:"User management",about:"About",connection:"Connection",broadcast:"Broadcast",myorders:"My orders",bdft:"BDFT",fixedbeds:"Fixed bed setup",profile:"Account",pgts:"Resident directory",rosters:"Duty rosters",pgrosters:"PG rosters",facultyrosters:"Faculty rosters",reports:"Reports & export",record:"Patient record",dcert:"Discharge certificate",dedit:"Discharge review",pedit:"Edit patient",vchart:"Vitals chart",scale:"Rating scales",srate:"Rating scale",ivitals:"Vitals",ireports:"Reports",ireport:"Report"};
   const contextTitle=labels[route.page]||((S.unit&&S.unit.name)||"Ward Sync");
@@ -14121,9 +14125,9 @@ function tagSearchIds(q){
 const R146_H=3600000;
 let r146LastSync=0;
 function r146T(x){if(typeof x==="number")return x;const t=Date.parse(x||"");return isFinite(t)?t:0}
-function r146Ago(t){const s=Math.max(0,Math.round((Date.now()-t)/1000));if(s<60)return "just now";const m=Math.floor(s/60);if(m<60)return m+" min ago";return Math.floor(m/60)+" h ago"}
+function r146Ago(t){const nurse=typeof isNurse!=="function"||isNurse();const s=Math.max(0,Math.round((Date.now()-t)/1000));if(s<60)return nurse?"":"just now";const m=Math.floor(s/60);if(m<60)return m+" min ago";return Math.floor(m/60)+" h ago"}
 function r146SyncedAt(){let rt=0;try{rt=r146T(Sync&&Sync.lastRealtime)}catch(e){}return Math.max(r146LastSync||0,rt||0)}
-function r146SyncText(){const t=r146SyncedAt();return t?"Synced "+r146Ago(t):"Live"}
+function r146SyncText(){const nurse=typeof isNurse!=="function"||isNurse();const t=r146SyncedAt();if(!t)return nurse?"Online":"Live";const a=r146Ago(t);return a?"Synced "+a:"Synced"}
 function r146SyncTick(){document.querySelectorAll(".sync-ago").forEach(el=>{const v=r146SyncText();if(el.textContent!==v)el.textContent=v});try{paintHomeSync()}catch(e){}}
 try{setInterval(r146SyncTick,15000);new MutationObserver(()=>{if(document.querySelector(".sync-ago"))r146SyncTick()}).observe(document.getElementById("app")||document.body,{childList:true,subtree:true})}catch(e){}
 function r146Q(s){return "'"+esc(String(s==null?"":s))+"'"}
@@ -18924,6 +18928,7 @@ function setMedPickerSilent(pickId,newVal){
     if(sp) sp.textContent=label;
   }
   patchFrozenSheetPick(pickId,newVal);
+  if(typeof wsMedSyncSheetUi==="function") wsMedSyncSheetUi();
 }
 function syncMedInputsFromWrap(wrap){
   if(!wrap) return;
@@ -18966,6 +18971,7 @@ function onMedDrugInput(el){
   syncMedInputsFromWrap(wrap);
   const box=wrap.querySelector(".med-suggest");
   if(box) box.innerHTML=medDrugSuggestHtml(el.value,el.value);
+  if(typeof wsMedSyncSheetExtras==="function") wsMedSyncSheetExtras();
 }
 function onMedDoseFocus(el,fromInput){
   if(!el) return;
@@ -18977,6 +18983,7 @@ function onMedDoseFocus(el,fromInput){
   const drugVal=drugEl?drugEl.value:"";
   const box=wrap.querySelector(".med-suggest");
   if(box) box.innerHTML=medDoseSuggestHtml(drugVal,el.value,!fromInput);
+  if(typeof wsMedSyncSheetExtras==="function") wsMedSyncSheetExtras();
 }
 function pickMedSuggest(btn){
   if(!btn) return;
@@ -19000,9 +19007,11 @@ function pickMedSuggest(btn){
       doseEl.value=doses[0];
       syncMedInputsFromWrap(wrap);
       if(box) box.innerHTML="";
+      if(typeof wsMedSyncSheetExtras==="function") wsMedSyncSheetExtras();
       return;
     }
     syncMedInputsFromWrap(wrap);
+    if(typeof wsMedSyncSheetExtras==="function") wsMedSyncSheetExtras();
     if(doseEl){
       doseEl.focus();
       if(box) box.innerHTML=medDoseSuggestHtml(name,doseEl.value,true);
@@ -19013,6 +19022,7 @@ function pickMedSuggest(btn){
     const dose=btn.getAttribute("data-dose")||"";
     if(doseEl) doseEl.value=dose;
     syncMedInputsFromWrap(wrap);
+    if(typeof wsMedSyncSheetExtras==="function") wsMedSyncSheetExtras();
     if(box) box.innerHTML="";
   }
 }
@@ -19030,13 +19040,14 @@ function onMedKey(ev,el){
 function medInputsGridHtml(cfg){
   const drugId=cfg.drugId||"md", doseId=cfg.doseId||"mds", routeId=cfg.routeId||"mroute", freqId=cfg.freqId||"mfreq";
   const mode=cfg.mode||"row", prefix=cfg.prefix||"", idx=cfg.idx!=null?cfg.idx:0;
+  const nurse=typeof isNurse!=="function"||isNurse();
   const drugAttr=cfg.drugDisabled
     ? `id="${esc(drugId)}" value="${esc(cfg.drugVal||"")}" disabled aria-label="Drug (cannot be changed)" title="Drug cannot be changed. Stop and add a new drug instead."`
-    : `id="${esc(drugId)}" value="${esc(cfg.drugVal||"")}" placeholder="Drug" autocomplete="off" oninput="onMedDrugInput(this)" onfocus="onMedDrugInput(this)" onkeydown="onMedKey(event,this)" onblur="closeDxSuggestLater(this)"`;
+    : `id="${esc(drugId)}" value="${esc(cfg.drugVal||"")}" placeholder="${mode==="sheet"&&nurse?"Search drug…":"Drug"}" autocomplete="off" oninput="onMedDrugInput(this)" onfocus="onMedDrugInput(this)" onkeydown="onMedKey(event,this)" onblur="closeDxSuggestLater(this)"`;
   return `<div class="dx-wrap med-ac-wrap" data-drug-id="${esc(drugId)}" data-dose-id="${esc(doseId)}" data-route-id="${esc(routeId)}" data-freq-id="${esc(freqId)}" data-med-mode="${esc(mode)}" data-med-prefix="${esc(prefix)}" data-med-idx="${esc(String(idx))}">
     <div class="obs-med-grid">
       <input ${drugAttr}/>
-      <input id="${esc(doseId)}" value="${esc(cfg.doseVal||"")}" placeholder="Dose" autocomplete="off" onfocus="onMedDoseFocus(this,false)" oninput="onMedDoseFocus(this,true)" onkeydown="onMedKey(event,this)" onblur="closeDxSuggestLater(this)"/>
+      <input id="${esc(doseId)}" value="${esc(cfg.doseVal||"")}" placeholder="${mode==="sheet"&&nurse?"Dose (e.g. 500mg)":"Dose"}" autocomplete="off" onfocus="onMedDoseFocus(this,false)" oninput="onMedDoseFocus(this,true)" onkeydown="onMedKey(event,this)" onblur="closeDxSuggestLater(this)"/>
     </div>
     <div class="dx-suggest med-suggest" role="listbox" aria-label="Medication suggestions"></div>
   </div>`;
@@ -23866,8 +23877,18 @@ function openPick(id){
   if(!usable.length){toast(id==="disel"?"No patients currently in the ward.":"Nothing to choose.","bad");return;}
   def.rows=usable;
   snapshotMedInputs();
-  ui.pick={id,title:def.title,rows:def.rows,cur:val(id)};
-  if(def.freq){ui.pick.freq=true;ui.pick.draft=freqPickDraftInit(ui.pick.cur||"")}
+  const nurse=typeof isNurse!=="function"||isNurse();
+  ui.pick={id,title:def.title,rows:def.rows,cur:val(id),customOnly:!!(nurse&&def.customOnly),cleanSheet:!!(nurse&&def.cleanSheet)};
+  if(def.freq){
+    ui.pick.freq=true;
+    ui.pick.draft=freqPickDraftInit(ui.pick.cur||"");
+    if(nurse&&def.customOnly&&!ui.pick.draft.cust&&!["ODCM","PRN","weekly","monthly"].includes(ui.pick.draft.reg)){
+      ui.pick.draft.reg="";
+      ui.pick.draft.other=[];
+      ui.pick.draft.cust=true;
+      if(!Array.isArray(ui.pick.draft.rows)||!ui.pick.draft.rows.length) ui.pick.draft.rows=[freqEmptyGridRow()];
+    }
+  }
   render();
 }
 function patchFrozenSheetPick(id,v){
@@ -24210,10 +24231,65 @@ function freqPickDone(){
   if(!v){toast("Choose a frequency.","bad");return}
   setPick(p.id,v);
 }
+function freqCustomPickHtml(p){
+  const d=p.draft||freqPickDraftInit(p.cur||"");
+  const st=freqPickState(d);
+  const gInfo=freqGridAnalyze(d.rows,d.legacyCustom);
+  const showLegacy=!!(d.legacyCustom&&!freqGridHasAny(d.rows));
+  const extraOpts=[["ODCM","ODCM"],["PRN","PRN"],["weekly","Weekly"],["monthly","Monthly"]];
+  const curExtra=!d.cust?String(p.cur||""):"";
+  return `<div class="ws-custom-freq">
+    <div class="ws-custom-grid-card">
+      ${showLegacy?`<div class="freq-legacy-note" id="freqLegacyNote">Current legacy text: <b>${esc(d.legacyCustom)}</b>. Enter values below to replace it.</div>`:""}
+      <div class="freq-grid-head" aria-hidden="true"><span>Morn</span><span>Noon</span><span>Night</span><span class="freq-col-sep"></span><span class="freq-days-lbl">Days</span><span></span></div>
+      <div class="freq-step-list" id="freqCustSteps">${freqGridRowsHtml(d.rows,gInfo.rowErrs)}</div>
+      <div class="ws-custom-step-bar">
+        <button type="button" class="ws-med-taper-link" onclick="freqGridAddRow()">+ Add step</button>
+      </div>
+      <div class="freq-step-hints" id="freqStepHints">${freqGridHintsHtml(gInfo.hints)}</div>
+    </div>
+    <div class="med-sec">
+      <p class="tiny">OTHER SCHEDULES</p>
+      <div class="ws-med-pills ws-med-pills-4">${extraOpts.map(([v,lb])=>{
+        const on=curExtra.toUpperCase()===v.toUpperCase();
+        return `<button type="button" class="ws-med-pill${on?" on":""}" onclick="setPick('${p.id}','${v}')">${esc(lb)}</button>`;
+      }).join("")}</div>
+    </div>
+    <div class="ws-custom-freq-foot">
+      <div class="freq-summary"><small>Preview</small><strong id="freqPrev">${esc(st.prevTxt)}</strong></div>
+      <button type="button" class="btn ws-custom-apply" id="freqDone" ${st.ok?"":"disabled"} onclick="freqPickDone()">Apply</button>
+    </div>
+  </div>`;
+}
 function pickOverlay(){
   if(!ui.pick)return "";
   const p=ui.pick;
+  const nurse=typeof isNurse!=="function"||isNurse();
+  if(nurse&&p.freq&&p.customOnly){
+    return `<div class="sheet mid pick-layer ws-pick-clean" id="wsCustomFreqPick"><button class="mask" type="button" aria-label="Close custom frequency" onclick="dismissOverlay()"></button><div class="box ws-med-form ws-custom-freq-box" role="dialog" aria-modal="true" aria-label="${esc(p.title||"Custom frequency")}">
+      <div class="ws-med-head">
+        <div class="ws-med-head-id">
+          <b>${esc(p.title||"Custom schedule")}</b>
+          <p class="tiny ws-med-ctx">Split doses, taper steps, or interval schedule</p>
+        </div>
+        <button type="button" class="ws-med-close" aria-label="Close" onclick="dismissOverlay()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      ${freqCustomPickHtml(p)}
+    </div></div>`;
+  }
   const cols=p.freq?0:pickGridCols(p.rows);
+  if(nurse&&p.cleanSheet&&!p.freq){
+    return `<div class="sheet mid pick-layer ws-pick-clean"><button class="mask" type="button" aria-label="Close" onclick="dismissOverlay()"></button><div class="box ws-med-form ws-clean-route-box" role="dialog" aria-modal="true" aria-label="${esc(p.title||"Choose")}">
+      <div class="ws-med-head">
+        <div class="ws-med-head-id"><b>${esc(p.title||"Choose")}</b></div>
+        <button type="button" class="ws-med-close" aria-label="Close" onclick="dismissOverlay()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="ws-med-pills ws-med-pills-4">${p.rows.map(r=>{
+        const v=r[0],lb=r[1],on=String(p.cur)===String(v);
+        return `<button type="button" class="ws-med-pill${on?" on":""}" onclick="setPick('${p.id}','${String(v).replace(/'/g,"\\'")}')">${esc(lb)}</button>`;
+      }).join("")}</div>
+    </div></div>`;
+  }
   const opt=r=>{
     const v=r[0],lb=r[1],on=String(p.cur)===String(v);
     return `<button type="button" class="pick-opt ${on?"on":""}" onclick="setPick('${p.id}','${String(v).replace(/'/g,"\'")}')"><span>${esc(lb)}</span>${on&&!cols?"<b class=\"pick-tick\">✓</b>":""}</button>`;
@@ -29965,10 +30041,106 @@ async function saveMedEdit(id){
   finally{setBusy(false);render()}
 }
 function closeMedForm(){dismissOverlay({med:1})}
-function medSheetHtml(pid){
+const WS_MED_QUICK_ROUTES=["PO","IM","IV","SC"];
+const WS_MED_QUICK_FREQS=["OD","BD","TDS","QID","HS","SOS","STAT"];
+function wsMedDoseChipsHtml(drugVal,doseVal){
+  if(typeof findMedEntryForDose!=="function") return "";
+  const entry=findMedEntryForDose(drugVal);
+  if(!entry||!Array.isArray(entry.doses)||!entry.doses.length) return "";
+  const cur=String(doseVal||"").trim().toLowerCase();
+  return entry.doses.slice(0,6).map(d=>{
+    const on=cur&&cur===String(d).toLowerCase();
+    return `<button type="button" class="ws-med-chip${on?" on":""}" onmousedown="event.preventDefault()" onclick="wsMedPickDose('${esc(String(d).replace(/'/g,"\\'"))}')">${esc(d)}</button>`;
+  }).join("");
+}
+function wsMedPickDose(doseVal){
+  const el=document.getElementById("mds");
+  ui.fields=ui.fields||{};
+  ui.fields.mds=doseVal;
+  if(el){
+    el.value=doseVal;
+    const wrap=el.closest(".med-ac-wrap");
+    if(wrap){
+      const box=wrap.querySelector(".med-suggest");
+      if(box){box.innerHTML="";box.classList.remove("dx-float","dx-up");}
+      syncMedInputsFromWrap(wrap);
+    }
+  }
+  wsMedSyncSheetExtras();
+}
+function wsMedSyncSheetUi(){
+  const form=document.getElementById("wsMedForm");
+  if(!form) return;
+  const routeVal=val("mroute")||"PO";
+  const freqVal=val("mfreq")||"OD";
+  const routeWrap=form.querySelector('.ws-med-pills[data-pick-for="mroute"]');
+  if(routeWrap){
+    const isQ=WS_MED_QUICK_ROUTES.includes(routeVal);
+    routeWrap.querySelectorAll("[data-opt-val]").forEach(b=>{
+      const on=b.getAttribute("data-opt-val")===routeVal;
+      b.classList.toggle("on",on);
+      b.setAttribute("aria-pressed",on?"true":"false");
+    });
+    const moreBtn=document.getElementById("mroute");
+    if(moreBtn){
+      moreBtn.setAttribute("data-val",routeVal);
+      moreBtn.classList.toggle("on",!isQ);
+      const sp=moreBtn.querySelector("span");
+      if(sp) sp.textContent=isQ?"More":(labelOf(MED_ROUTES,routeVal)||routeVal);
+    }
+  }
+  const freqWrap=form.querySelector('.ws-med-pills[data-pick-for="mfreq"]');
+  if(freqWrap){
+    const isQ=WS_MED_QUICK_FREQS.includes(freqVal);
+    freqWrap.querySelectorAll("[data-opt-val]").forEach(b=>{
+      const on=b.getAttribute("data-opt-val")===freqVal;
+      b.classList.toggle("on",on);
+      b.setAttribute("aria-pressed",on?"true":"false");
+    });
+    const moreBtn=document.getElementById("mfreq");
+    if(moreBtn){
+      moreBtn.setAttribute("data-val",freqVal);
+      moreBtn.classList.toggle("on",!isQ);
+      const sp=moreBtn.querySelector("span");
+      if(sp) sp.textContent=isQ?"Custom":(freqLabel(freqVal)||freqVal);
+    }
+  }
+  const noteEl=document.getElementById("wsMedFreqNote");
+  if(noteEl){
+    const customTxt=freqIsCustom(freqVal)?freqLabel(freqVal):"";
+    noteEl.textContent=customTxt;
+    noteEl.hidden=!customTxt;
+  }
+  const metaEl=document.getElementById("wsMedSubmitMeta");
+  if(metaEl){
+    const dEl=document.getElementById("mds");
+    const doseTxt=(dEl?dEl.value:(ui.fields&&ui.fields.mds)||"").trim();
+    const fTxt=WS_MED_QUICK_FREQS.includes(freqVal)?freqVal:(freqLabel(freqVal)||freqVal);
+    metaEl.textContent=[doseTxt,routeVal,fTxt].filter(Boolean).join(" · ");
+  }
+}
+function wsMedSyncSheetExtras(){
+  const chipsEl=document.getElementById("wsMedDoseChips");
+  if(chipsEl){
+    const dEl=document.getElementById("md"), dsEl=document.getElementById("mds");
+    const dv=dEl?dEl.value:((ui.fields&&ui.fields.md)||"");
+    const dsv=dsEl?dsEl.value:((ui.fields&&ui.fields.mds)||"");
+    chipsEl.innerHTML=wsMedDoseChipsHtml(dv,dsv);
+  }
+  wsMedSyncSheetUi();
+}
+function wsMedQuickPick(pickId,newVal){
+  if(!pickId||!newVal) return;
+  ui.fields=ui.fields||{};
+  ui.fields[pickId]=newVal;
+  setMedPickerSilent(pickId,newVal);
+  if(ui.medPid) ui.sheet=medSheetHtml(ui.medPid);
+}
+function legacyMedSheetHtml(pid){
   ui.fields=ui.fields||{};
   const drug=ui.fields.md||"";
   const dose=ui.fields.mds||"";
+  if(ui.pickDefs){delete ui.pickDefs.mroute;delete ui.pickDefs.mfreq;}
   return `<div class="sheet mid ws-med-form-sheet"><button class="mask" onclick="closeMedForm()"></button><div class="box ws-med-form">
     <div class="row"><b>Medication</b><button class="btn ghost sm" onclick="closeMedForm()">Close</button></div>
     <div class="med-sec"><p class="tiny">DRUG + DOSE</p>
@@ -29979,18 +30151,87 @@ function medSheetHtml(pid){
     <button class="btn block" onclick="addMed('${pid}')">Start today</button>
   </div></div>`;
 }
+function medSheetHtml(pid){
+  if(typeof isNurse==="function"&&!isNurse())return legacyMedSheetHtml(pid);
+  ui.fields=ui.fields||{};
+  const drug=ui.fields.md||"";
+  const dose=ui.fields.mds||"";
+  const curRoute=(ui.fields.mroute!=null&&ui.fields.mroute!=="")?ui.fields.mroute:"PO";
+  const curFreq=(ui.fields.mfreq!=null&&ui.fields.mfreq!=="")?ui.fields.mfreq:"OD";
+  ui.pickDefs=ui.pickDefs||{};
+  ui.pickDefs.mroute={rows:MED_ROUTES||[],title:"Route",freq:false,cleanSheet:true};
+  ui.pickDefs.mfreq={rows:MED_FREQS||[],title:"Custom frequency",freq:true,customOnly:true};
+  const pt=typeof patient==="function"?patient(pid):null;
+  const bedNo=typeof bedNoOf==="function"?bedNoOf(pid):"";
+  const ptSub=pt?[bedNo,pt.name].filter(Boolean).join(" · "):"New prescription";
+  const isQuickRoute=WS_MED_QUICK_ROUTES.includes(curRoute);
+  const routeMoreLbl=isQuickRoute?"More":(labelOf(MED_ROUTES,curRoute)||curRoute);
+  const isQuickFreq=WS_MED_QUICK_FREQS.includes(curFreq);
+  const freqMoreLbl=isQuickFreq?"Custom":(freqLabel(curFreq)||curFreq);
+  const freqCustomNote=freqIsCustom(curFreq)?freqLabel(curFreq):"";
+  const previewTxt=[dose.trim(),curRoute,isQuickFreq?curFreq:(freqLabel(curFreq)||curFreq)].filter(Boolean).join(" · ");
+  return `<div class="sheet mid ws-med-form-sheet"><button class="mask" type="button" aria-label="Close add medication" onclick="closeMedForm()"></button><div class="box ws-med-form" id="wsMedForm" role="dialog" aria-modal="true" aria-label="Add medication">
+    <div class="ws-med-head">
+      <div class="ws-med-head-id">
+        <b>Add medication</b>
+        <p class="tiny ws-med-ctx">${esc(ptSub)}</p>
+      </div>
+      <button type="button" class="ws-med-close" aria-label="Close" onclick="closeMedForm()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="med-sec">
+      <p class="tiny">DRUG &amp; DOSE</p>
+      ${medInputsGridHtml({drugId:"md",doseId:"mds",routeId:"mroute",freqId:"mfreq",drugVal:drug,doseVal:dose,mode:"sheet"})}
+      <div class="ws-med-dose-chips" id="wsMedDoseChips" aria-label="Common doses">${wsMedDoseChipsHtml(drug,dose)}</div>
+    </div>
+    <div class="med-sec">
+      <p class="tiny">ROUTE</p>
+      <div class="ws-med-pills ws-med-pills-5" data-pick-for="mroute">
+        ${WS_MED_QUICK_ROUTES.map(r=>`<button type="button" class="ws-med-pill${curRoute===r?" on":""}" data-opt-val="${esc(r)}" aria-pressed="${curRoute===r}" onclick="wsMedQuickPick('mroute','${esc(r)}')">${esc(r)}</button>`).join("")}
+        <button type="button" class="ws-med-pill ws-med-pick-more${!isQuickRoute?" on":""}" id="mroute" data-val="${esc(curRoute)}" onclick="openPick('mroute')"><span>${esc(routeMoreLbl)}</span><span class="caret" aria-hidden="true">▾</span></button>
+      </div>
+    </div>
+    <div class="med-sec">
+      <p class="tiny">FREQUENCY</p>
+      <div class="ws-med-pills ws-med-pills-4" data-pick-for="mfreq">
+        ${WS_MED_QUICK_FREQS.map(fr=>`<button type="button" class="ws-med-pill${curFreq===fr?" on":""}" data-opt-val="${esc(fr)}" aria-pressed="${curFreq===fr}" onclick="wsMedQuickPick('mfreq','${esc(fr)}')">${esc(fr)}</button>`).join("")}
+        <button type="button" class="ws-med-pill ws-med-pick-more${!isQuickFreq?" on":""}" id="mfreq" data-val="${esc(curFreq)}" onclick="openPick('mfreq')"><span>${esc(freqMoreLbl)}</span><span class="caret" aria-hidden="true">▾</span></button>
+      </div>
+      <div class="ws-med-freq-note" id="wsMedFreqNote"${freqCustomNote?"":" hidden"}>${esc(freqCustomNote)}</div>
+    </div>
+    <div class="ws-med-foot">
+      <button type="button" class="btn block ws-med-submit" onclick="addMed('${pid}')"><span>Start today</span><small id="wsMedSubmitMeta">${esc(previewTxt)}</small></button>
+    </div>
+  </div></div>`;
+}
 function openMedForm(pid){
   if(!needMedWrite())return;
   ui.medPid=pid;
   ui.fields=ui.fields||{};
-  if(ui.fields.md==null) ui.fields.md="";
-  if(ui.fields.mds==null) ui.fields.mds="";
+  const nurse=typeof isNurse!=="function"||isNurse();
+  if(nurse){
+    ui.fields.md="";
+    ui.fields.mds="";
+    delete ui.fields.mroute;
+    delete ui.fields.mfreq;
+  }else{
+    if(ui.fields.md==null) ui.fields.md="";
+    if(ui.fields.mds==null) ui.fields.mds="";
+  }
   ui.sheet=medSheetHtml(pid);
   render();
 }
 function addMed(pid){
   if(!needMedWrite())return;
-  const drug=val("md").trim();if(!drug)return;
+  const nurse=typeof isNurse!=="function"||isNurse();
+  const drug=val("md").trim();
+  if(!drug){
+    if(nurse){
+      toast("Enter a drug name","bad");
+      const el=document.getElementById("md");
+      if(el) try{el.focus()}catch(_){}
+    }
+    return;
+  }
   const dose=val("mds").trim()||"—";
   const route=val("mroute")||"PO";
   const freq=val("mfreq")||"OD";
@@ -29998,7 +30239,7 @@ function addMed(pid){
     const dup=medDupOf(pid,{drug,dose,route,freq});
     if(dup){toast("Already on the chart, not added again: "+medLineTxt(dup),"bad");ui.medPid=null;ui.sheet=null;render();return}
     const ord={id:uid("o"),pid,drug,dose,route,freq,time:"08:00",start:now(),stop:null,hold:null,status:"active",by:S.userId||null};S.orders.unshift(ord);
-    ev(pid,"Started "+drug+" "+dose+" "+route+" "+freqLabel(freq),true,"med");qOrder(ord);qStatSlot(ord);ui.medPid=null;if(ui.fields){delete ui.fields.md;delete ui.fields.mds}ui.sheet=null;save();
+    ev(pid,"Started "+drug+" "+dose+" "+route+" "+freqLabel(freq),true,"med");qOrder(ord);qStatSlot(ord);ui.medPid=null;if(ui.fields){delete ui.fields.md;delete ui.fields.mds;if(nurse){delete ui.fields.mroute;delete ui.fields.mfreq}}ui.sheet=null;save();
     setBusy(true,"Saving medication…");
     Promise.resolve(flushPending()).finally(()=>setBusy(false));
   };
@@ -31015,6 +31256,12 @@ const NURSE_SLOTS=[
   {key:"eve",label:"Evening",short:"Eve",hour:"18:00"},
   {key:"hs",label:"Night",short:"HS",hour:"22:00"}
 ];
+const NURSE_SLOT_UNLOCK={
+  am:{min:0,hhmm:"00:00",label12:"12:00 AM",short12:"12 AM"},
+  pm:{min:12*60,hhmm:"12:00",label12:"12:00 PM",short12:"12 PM"},
+  eve:{min:17*60,hhmm:"17:00",label12:"5:00 PM",short12:"5 PM"},
+  hs:{min:21*60,hhmm:"21:00",label12:"9:00 PM",short12:"9 PM"}
+};
 const NURSE_SLOT_KEYS=NURSE_SLOTS.map(s=>s.key);
 const NURSE_SLOT_META=Object.fromEntries(NURSE_SLOTS.map(s=>[s.key,{key:s.key,label:s.label,shortLabel:s.short,defaultTime:s.hour}]));
 const NURSE_REG_CODES=["OD","ODCM","BD","TDS","QID","HS","weekly","monthly"];
@@ -31086,6 +31333,29 @@ function nurseSlotScheduledIso(dayStr, slotKey, orderTime){
   const s=NURSE_SLOTS.find(x=>x.key===slotKey)||NURSE_SLOTS[0];
   const hhmm=slotKey==="od"&&/^\d{1,2}:\d{2}$/.test(String(orderTime||""))?String(orderTime).padStart(5,"0"):s.hour;
   return dayStr+"T"+hhmm+":00+05:30";
+}
+function nurseSlotTimeWindow(slotKey, dayStr, nowVal){
+  const key=String(slotKey||"").trim().toLowerCase();
+  const win=NURSE_SLOT_UNLOCK[key];
+  const sm=NURSE_SLOT_META[key]||{label:key,shortLabel:key};
+  if(!win)return {allowed:true,locked:false,reason:"",slotKey:key,slotLabel:sm.label,shortLabel:sm.shortLabel,unlockHour:"",unlockLabel:"",unlockShort:"",minutesUntil:0,message:""};
+  const nowRef=nowVal==null?Date.now():nowVal;
+  const p=nurseIstParts(nowRef);
+  const nowDay=nurseIstDay(nowRef);
+  if(!p||!nowDay)return {allowed:true,locked:false,reason:"",slotKey:key,slotLabel:sm.label,shortLabel:sm.shortLabel,unlockHour:win.hhmm,unlockLabel:win.label12,unlockShort:win.short12,minutesUntil:0,message:""};
+  const targetDay=dayStr?nurseIstDay(dayStr):nowDay;
+  const diff=targetDay&&nowDay?nurseDaysBetween(nowDay,targetDay):0;
+  if(diff!=null&&diff>0){
+    return {allowed:false,locked:true,reason:"future-day",slotKey:key,slotLabel:sm.label,shortLabel:sm.shortLabel,unlockHour:win.hhmm,unlockLabel:win.label12,unlockShort:win.short12,minutesUntil:null,message:sm.label+" dose on "+targetDay+" cannot be recorded early"};
+  }
+  if(diff!=null&&diff<0){
+    return {allowed:true,locked:false,reason:"",slotKey:key,slotLabel:sm.label,shortLabel:sm.shortLabel,unlockHour:win.hhmm,unlockLabel:win.label12,unlockShort:win.short12,minutesUntil:0,message:""};
+  }
+  const nowMin=p.hh*60+p.mm;
+  if(nowMin<win.min){
+    return {allowed:false,locked:true,reason:"too-early",slotKey:key,slotLabel:sm.label,shortLabel:sm.shortLabel,unlockHour:win.hhmm,unlockLabel:win.label12,unlockShort:win.short12,minutesUntil:win.min-nowMin,message:sm.label+" dose opens at "+win.label12+" IST"};
+  }
+  return {allowed:true,locked:false,reason:"",slotKey:key,slotLabel:sm.label,shortLabel:sm.shortLabel,unlockHour:win.hhmm,unlockLabel:win.label12,unlockShort:win.short12,minutesUntil:0,message:""};
 }
 function nurseParseDoseToken(part){
   const s=String(part==null?"":part).trim().replace(/[\u00d7\u2715]/g,"x");
@@ -31305,7 +31575,8 @@ function nurseActiveOrders(orders, pid){
   return (orders||[]).filter(o=>o&&String(o.pid)===String(pid)&&!o.stop&&o.status!=="stopped"&&!supd.has(String(o.id)));
 }
 function nurseBuildPatientRound(patient, bed, orders, doses, ops, safety, opts){
-  const today=(opts&&opts.today)||nurseIstDay(Date.now());
+  const nowVal=opts&&opts.now!=null?opts.now:Date.now();
+  const today=(opts&&opts.today)||nurseIstDay(nowVal);
   const slot=(opts&&opts.slot)||"am";
   const slotList=slot==="all"?NURSE_SLOTS.map(s=>s.key):[slot];
   const supd=new Set();
@@ -31340,6 +31611,8 @@ function nurseBuildPatientRound(patient, bed, orders, doses, ops, safety, opts){
     info.slots.forEach(sk=>{
       if(!slotList.includes(sk))return;
       const st=nurseFindSlotDose(o, today, sk, mineDoses, ops);
+      const win=nurseSlotTimeWindow(sk, today, nowVal);
+      const slotLocked=st.status==="pending"&&!win.allowed;
       const item={
         id:st.id,
         order:o,
@@ -31358,6 +31631,12 @@ function nurseBuildPatientRound(patient, bed, orders, doses, ops, safety, opts){
         syncState:st.syncState,
         paused,
         stopped,
+        slotLocked,
+        slotLockReason:slotLocked?win.reason:"",
+        slotLockMsg:slotLocked?win.message:"",
+        slotUnlockHour:win.unlockHour||"",
+        slotUnlockLabel:win.unlockLabel||"",
+        slotUnlockShort:win.unlockShort||"",
         intervalKind:info.intervalKind,
         lastGivenDay:info.lastGivenDay,
         daysSince:info.daysSince,
@@ -31471,7 +31750,7 @@ function nurseSyncTrigger(){
   });
 }
 function nurseActiveSlot(){
-  if(!ui.nuSlot) ui.nuSlot=nurseIstSlotNow(new Date());
+  if(!ui.nuSlot||ui.nuSlot==="all"||!NURSE_SLOT_KEYS.includes(ui.nuSlot)) ui.nuSlot=nurseIstSlotNow(new Date());
   return ui.nuSlot;
 }
 function nurseSortedPatients(q){
@@ -31513,13 +31792,15 @@ function nursePatientHeaderHtml(p,b,opts){
   const ageSex=nurseAgeSexText(p);
   const metaExtra=opts.metaExtra?`<p class="tiny muted nurse-pt-sub">${esc(opts.metaExtra)}</p>`:"";
   return `<div class="nurse-rcard-head">
-    <div class="nurse-bedno">${esc(bedTxt)}</div>
-    <div class="nurse-rcard-id">
-      <div class="nurse-rcard-top"><b>${esc(p.name)}</b>${ageSex?`<span class="nurse-agepill">${esc(ageSex)}</span>`:""}</div>
-      <p class="nurse-rcard-dx">${esc(p.diagnosis||"No diagnosis recorded")}</p>
-      ${metaExtra}
+    <div class="nurse-rcard-row1">
+      <div class="nurse-bedno">${esc(bedTxt)}</div>
+      <div class="nurse-rcard-id">
+        <div class="nurse-rcard-top"><b>${esc(p.name)}</b>${ageSex?`<span class="nurse-agepill">${esc(ageSex)}</span>`:""}</div>
+      </div>
+      ${opts.actionHtml||""}
     </div>
-    ${opts.actionHtml||""}
+    <p class="nurse-rcard-dx">${esc(p.diagnosis||"No diagnosis recorded")}</p>
+    ${metaExtra}
   </div>`;
 }
 function nurseSnapshotDose(d){return d?{id:d.id,oid:d.oid,pid:d.pid,at:d.at,status:d.status,by:d.by,givenAt:d.givenAt,recordedBy:d.recordedBy,recordedAt:d.recordedAt,remarks:d.remarks}:null}
@@ -31558,8 +31839,19 @@ function nurseUndoDelayMs(u){
   return -Math.min(5000,Math.max(0,Date.now()-u.startedAt));
 }
 const NURSE_UNDO_ICO='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+const NURSE_TICK_ICO='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const NURSE_LOCK_ICO='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+function nurseGuardSlotAction(slotKey,dayStr){
+  if(typeof isNurse==="function"&&!isNurse())return true;
+  const win=typeof nurseSlotTimeWindow==="function"?nurseSlotTimeWindow(slotKey,dayStr||nurseIstDay(new Date())):{allowed:true};
+  if(win.allowed)return true;
+  toast(win.message||"This dose window is not open yet","bad");
+  return false;
+}
 function nurseApplyDoseChange(pid,oid,slotKey,nextStatus,remarks){
   const today=nurseIstDay(new Date());
+  const nurse=typeof isNurse!=="function"||isNurse();
+  if(nurse&&nextStatus!=="pending"&&typeof nurseSlotTimeWindow==="function"&&!nurseSlotTimeWindow(slotKey,today).allowed)return null;
   const o=(S.orders||[]).find(x=>x.id===oid);if(!o)return null;
   const id=slotKey==="sos"?uid("d"):nurseSlotDoseId(oid,today,slotKey);
   const existing=(S.doses||[]).find(d=>String(d.id)===String(id));
@@ -31586,6 +31878,7 @@ function nurseTapGive(pid,oid,slotKey,skipNpo){
   if(!needMedWrite())return;
   const p=patient(pid),o=(S.orders||[]).find(x=>x.id===oid);
   if(!p||!o)return;
+  if(!nurseGuardSlotAction(slotKey))return;
   const safety=nurseSafetyFor(p);
   if(!skipNpo&&nurseOralNpoCheck(safety,o)){
     nurseOpenNpoConfirm(p,o,slotKey,"slot",safety);
@@ -31629,20 +31922,24 @@ function nurseOpenNpoConfirm(p,o,slotKey,mode,safety){
 }
 function nurseQuickException(pid,oid,slotKey,status,reason){
   if(!needMedWrite())return;
+  if(status!=="pending"&&!nurseGuardSlotAction(slotKey))return;
   const o=(S.orders||[]).find(x=>x.id===oid);if(!o)return;
   const ch=nurseApplyDoseChange(pid,oid,slotKey,status,reason||"");
   if(!ch)return;
   ui.nuEx=null;ui.nuExAnchor=null;
   dismissOverlay();
-  nursePushUndo((status==="held"?"Held ":status==="refused"?"Refused ":"Missed ")+o.drug,[ch],{kind:"slot",pid,oid,slotKey,actionStatus:status});
+  const actVerb=status==="given"?"Given ":status==="held"?"Held ":status==="refused"?"Refused ":"Missed ";
+  nursePushUndo(actVerb+o.drug,[ch],{kind:"slot",pid,oid,slotKey,actionStatus:status});
   save();render();nurseSyncTrigger();
 }
 function nurseOpenExcept(pid,oid,slotKey,triggerEl){
   if(!needMedWrite())return;
   const p=patient(pid),o=(S.orders||[]).find(x=>x.id===oid);
   if(!p||!o)return;
+  const nurse=typeof isNurse!=="function"||isNurse();
   const today=nurseIstDay(new Date());
   const cur=nurseFindSlotDose(o,today,slotKey,S.doses||[],r17Ops());
+  if(nurse&&cur.status==="pending"&&typeof nurseGuardSlotAction==="function"&&!nurseGuardSlotAction(slotKey,today))return;
   const curStatus=cur.status==="pending"?"held":cur.status;
   const rem=(cur.dose&&cur.dose.remarks)||"";
   ui.nuEx={pid,oid,slotKey,status:curStatus,rem};
@@ -31672,18 +31969,43 @@ function nurseOpenExcept(pid,oid,slotKey,triggerEl){
     render();
     return;
   }
-  ui.nuExAnchor=null;
-  ui.sheet=`<div class="sheet mid" id="nurseExSheet"><button class="mask" onclick="nurseCloseExcept()"></button><div class="box nurse-ex-sheet">
-    <div class="row"><div><b>${esc(o.drug)} ${esc(o.dose||"")}</b><p class="tiny">${esc(bedNoOf(p.id)?bedNoOf(p.id)+" · ":"")}${esc(p.name)} · ${esc(slotLabel)} (${esc(o.route||"PO")})</p></div><button class="btn ghost sm" onclick="nurseCloseExcept()">Close</button></div>
-    <p class="tiny" style="margin:12px 0 6px">STATUS</p>
-    <div class="chips" id="nuExSt">${[["given","Given"],["held","Hold"],["refused","Refused"],["missed","Missed"]].map(([k,lb])=>`<button type="button" class="chip ${curStatus===k?"on":""}" onclick="nurseExPickStatus('${k}',this)">${lb}</button>`).join("")}</div>
-    <p class="tiny" style="margin:12px 0 6px">REASON / REMARKS</p>
-    <div class="chips nurse-reason-chips">${NURSE_EXCEPT_REASONS.map(r=>`<button type="button" class="chip${rem===r?" on":""}" onclick="nurseExPickReason('${esc(r)}',this)">${esc(r)}</button>`).join("")}</div>
-    <label class="field" style="margin-top:10px"><span>Remarks (optional)</span><input id="nuExRem" maxlength="300" placeholder="e.g. Patient asleep, BP low..." value="${esc(rem)}" oninput="if(ui.nuEx)ui.nuEx.rem=this.value"/></label>
-    <div class="nurse-modal-stack" style="margin-top:12px">
-      <button type="button" class="btn block" onclick="nurseSaveExcept()">Save dose status</button>
-      <button type="button" class="btn ghost block" onclick="nurseResetPending('${p.id}','${o.id}','${slotKey}')">Reset back to Due</button>
+  if(!nurse){
+    ui.nuExAnchor=null;
+    ui.sheet=`<div class="sheet mid" id="nurseExSheet"><button class="mask" onclick="nurseCloseExcept()"></button><div class="box nurse-ex-sheet">
+      <div class="row"><div><b>${esc(o.drug)} ${esc(o.dose||"")}</b><p class="tiny">${esc(bedNoOf(p.id)?bedNoOf(p.id)+" · ":"")}${esc(p.name)} · ${esc(slotLabel)} (${esc(o.route||"PO")})</p></div><button class="btn ghost sm" onclick="nurseCloseExcept()">Close</button></div>
+      <p class="tiny" style="margin:12px 0 6px">STATUS</p>
+      <div class="chips" id="nuExSt">${[["given","Given"],["held","Hold"],["refused","Refused"],["missed","Missed"]].map(([k,lb])=>`<button type="button" class="chip ${curStatus===k?"on":""}" onclick="nurseExPickStatus('${k}',this)">${lb}</button>`).join("")}</div>
+      <p class="tiny" style="margin:12px 0 6px">REASON / REMARKS</p>
+      <div class="chips nurse-reason-chips">${NURSE_EXCEPT_REASONS.map(r=>`<button type="button" class="chip${rem===r?" on":""}" onclick="nurseExPickReason('${esc(r)}',this)">${esc(r)}</button>`).join("")}</div>
+      <label class="field" style="margin-top:10px"><span>Remarks (optional)</span><input id="nuExRem" maxlength="300" placeholder="e.g. Patient asleep, BP low..." value="${esc(rem)}" oninput="if(ui.nuEx)ui.nuEx.rem=this.value"/></label>
+      <div class="nurse-modal-stack" style="margin-top:12px">
+        <button type="button" class="btn block" onclick="nurseSaveExcept()">Save dose status</button>
+        <button type="button" class="btn ghost block" onclick="nurseResetPending('${p.id}','${o.id}','${slotKey}')">Reset back to Due</button>
+      </div>
+    </div></div>`;
+    render();
+    return;
+  }
+  const key=pid+"|"+oid+"|"+slotKey;
+  ui.nuExAnchor={key,rect:nurseCaptureRect(triggerEl)};
+  const stLabels={given:"Given",held:"Held",refused:"Refused",missed:"Missed"};
+  const curLabel=stLabels[cur.status]||String(cur.status||"");
+  const tickIco=typeof NURSE_TICK_ICO==="string"?NURSE_TICK_ICO:"✓";
+  const undoIco=typeof NURSE_UNDO_ICO==="string"?NURSE_UNDO_ICO:"";
+  const stBtns=[["given","Given"],["held","Hold"],["refused","Refused"],["missed","Missed"]].map(([k,lb])=>{
+    const active=cur.status===k;
+    return `<button type="button" class="nurse-ex-act is-${k}${active?" is-current":""}" role="menuitemradio" aria-checked="${active}" onclick="${active?"nurseCloseExcept()":`nurseQuickException('${p.id}','${o.id}','${slotKey}','${k}','')`}">${active?`<span class="nurse-ex-act-chk" aria-hidden="true">${tickIco}</span>`:'<span class="nurse-ex-dot" aria-hidden="true"></span>'}<span>${lb}</span></button>`;
+  }).join("");
+  ui.sheet=`<div class="sheet mid nurse-med-popover nurse-ex-popover nurse-ex-edit-popover" id="nurseExSheet"><button class="mask" type="button" aria-label="Close dose status menu" onclick="nurseCloseExcept()"></button><div class="box nurse-med-pop-box nurse-ex-pop-box nurse-ex-edit-box" role="menu" aria-label="Dose status for ${esc(o.drug)}">
+    <div class="nurse-med-pop-head">
+      <div class="nurse-med-pop-title">
+        <h2>${esc(o.drug)}</h2>
+        <p class="tiny">${esc(o.dose||"—")} · ${esc(slotLabel)}<span class="nurse-med-pop-state is-${esc(cur.status)}">${esc(curLabel)}</span></p>
+      </div>
+      <button type="button" class="nurse-med-pop-close" aria-label="Close" onclick="nurseCloseExcept()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
+    <div class="nurse-ex-status-grid">${stBtns}</div>
+    <button type="button" class="nurse-ex-reset-btn" role="menuitem" onclick="nurseResetPending('${p.id}','${o.id}','${slotKey}')">${undoIco}<span>Reset back to Due</span></button>
   </div></div>`;
   render();
 }
@@ -31705,6 +32027,7 @@ function nurseExPickReason(r,btn){
 function nurseSaveExcept(){
   if(!needMedWrite()||!ui.nuEx)return;
   const {pid,oid,slotKey,status,rem}=ui.nuEx;
+  if(status!=="pending"&&!nurseGuardSlotAction(slotKey))return;
   const el=document.getElementById("nuExRem");
   const finalRem=el?el.value:rem;
   const o=(S.orders||[]).find(x=>x.id===oid);if(!o)return;
@@ -31759,9 +32082,18 @@ function nurseOpenGiveAll(pid){
   const slot=nurseActiveSlot();
   const safety=nurseSafetyFor(p);
   const round=nurseBuildPatientRound(p,bedObj(pid),S.orders||[],S.doses||[],r17Ops(),safety,{today:nurseIstDay(new Date()),slot});
-  if(!round.dueItems.length){toast("No pending doses for this patient in this slot","info");return}
+  const eligibleDue=round.dueItems.filter(it=>!it.slotLocked);
+  if(!eligibleDue.length){
+    if(round.dueItems.length){
+      const firstLocked=round.dueItems.find(it=>it.slotLocked);
+      toast((firstLocked&&firstLocked.slotLockMsg)||"Upcoming doses are not open yet","bad");
+    }else{
+      toast("No pending doses for this patient in this slot","info");
+    }
+    return;
+  }
   ui.nuGiveAllSel={};
-  round.dueItems.forEach(it=>{
+  eligibleDue.forEach(it=>{
     const k=it.order.id+"|"+it.slot;
     ui.nuGiveAllSel[k]=!it.npoOralWarn;
   });
@@ -31769,7 +32101,7 @@ function nurseOpenGiveAll(pid){
   ui.sheet=`<div class="sheet mid"><button class="mask" onclick="dismissOverlay()"></button><div class="box nurse-giveall-sheet">
     <div class="row"><div><b>Give ${esc(slotTitle)} doses</b><p class="tiny">${esc(bedNoOf(p.id)?bedNoOf(p.id)+" · ":"")}${esc(p.name)}</p></div><button class="btn ghost sm" onclick="dismissOverlay()">Close</button></div>
     ${safety.npo?`<p class="nurse-warn-banner" role="alert">NPO active: oral drugs are unchecked by default. Tick explicitly if cleared to give with sips of water.</p>`:""}
-    <div class="nurse-giveall-list">${round.dueItems.map(it=>{
+    <div class="nurse-giveall-list">${eligibleDue.map(it=>{
       const k=it.order.id+"|"+it.slot;
       const checked=!it.npoOralWarn;
       const sm=NURSE_SLOT_META[it.slot];
@@ -31788,13 +32120,21 @@ function nurseConfirmGiveAll(pid){
   const sel=ui.nuGiveAllSel||{};
   const keys=Object.keys(sel).filter(k=>sel[k]);
   if(!keys.length){toast("Select at least one medication","bad");return}
+  const today=nurseIstDay(new Date());
   const undone=[];
+  let blockedMsg="";
   keys.forEach(k=>{
     const [oid,slotKey]=k.split("|");
+    const win=typeof nurseSlotTimeWindow==="function"?nurseSlotTimeWindow(slotKey,today):{allowed:true};
+    if(!win.allowed){
+      if(!blockedMsg)blockedMsg=win.message||"Upcoming dose is not open yet";
+      return;
+    }
     const ch=nurseApplyDoseChange(pid,oid,slotKey,"given","");
     if(ch) undone.push(ch);
   });
   ui.nuGiveAllSel=null;dismissOverlay();
+  if(!undone.length&&blockedMsg){toast(blockedMsg,"bad");render();return}
   if(undone.length) nursePushUndo("Given "+undone.length+" doses · "+(bedNoOf(pid)||patient(pid).name),undone,{kind:"giveall",pid});
   save();render();nurseSyncTrigger();
 }
@@ -31837,17 +32177,24 @@ function nurseSlotPillHtml(o,pid,slotKey,today,opts){
   const qtyTxt=opts.qty?nurseFormatSlotQty(o,opts.qty):"";
   const lbl=opts.showSlotLabel?(sm?sm.shortLabel:slotKey):qtyTxt;
   const timeTxt=st==="given"&&dr.givenAt?stamp(dr.givenAt).slice(-5):"";
+  const tickIco=typeof NURSE_TICK_ICO==="string"?NURSE_TICK_ICO:"✓";
+  const lockIco=typeof NURSE_LOCK_ICO==="string"?NURSE_LOCK_ICO:"";
   if(st==="pending"){
     if(o.stop||o.status==="held") return `<span class="mar-cell muted">—</span>`;
+    const win=typeof nurseSlotTimeWindow==="function"?nurseSlotTimeWindow(slotKey,today,opts.now):{allowed:true};
+    if(!win.allowed){
+      return `<button type="button" class="mar-cell locked" aria-disabled="true" title="${esc(win.message||("Opens "+win.unlockLabel))}" onclick="nurseGuardSlotAction('${slotKey}','${esc(today)}')">${lbl?`<small>${esc(lbl)}</small>`:""}<b>${lockIco}<span>${esc(win.unlockShort||win.unlockHour||"Later")}</span></b></button>`;
+    }
     return `<button type="button" class="mar-cell due${npoWarn?" npo":""}" title="${npoWarn?"NPO alert — tap to verify":"Tap to mark Given"}" onclick="nurseTapGive('${pid}','${o.id}','${slotKey}',false)">${lbl?`<small>${esc(lbl)}</small>`:""}<b>${npoWarn?"NPO!":"Due"}</b></button>`;
   }
   const u=typeof nurseActiveUndo==="function"?nurseActiveUndo():null;
   const doseId=String(dr.id||nurseSlotDoseId(o.id,today,slotKey));
   if(u&&u.kind==="slot"&&u.itemIds&&u.itemIds.has(doseId)){
-    return `<button type="button" class="mar-cell is-undo" style="--undo-delay:${nurseUndoDelayMs(u)}ms" title="Tap to undo" onclick="nursePerformUndo()"><b>Undo</b><em>${esc(m.lbl)}</em></button>`;
+    const isGivenUndo=u.actionStatus==="given";
+    return `<button type="button" class="mar-cell is-undo${isGivenUndo?" is-undo-given":""}" style="--undo-delay:${nurseUndoDelayMs(u)}ms" title="Tap to undo" onclick="nursePerformUndo()"><b>${isGivenUndo?tickIco+" Undo":"Undo"}</b><em>${esc(m.lbl)}</em></button>`;
   }
   const titleTxt=[m.lbl,qtyTxt,timeTxt,dr.remarks||""].filter(Boolean).join(" · ");
-  return `<button type="button" class="mar-cell ${m.cls}" title="${esc(titleTxt)}" onclick="nurseOpenExcept('${pid}','${o.id}','${slotKey}')">${lbl?`<small>${esc(lbl)}</small>`:""}<b>${st==="given"?"✓ "+(timeTxt||"Given"):esc(m.short)}</b>${dr.remarks?`<em>${esc(dr.remarks.slice(0,18))}</em>`:""}</button>`;
+  return `<button type="button" class="mar-cell ${m.cls}" data-med-except="${esc(pid)}|${esc(o.id)}|${esc(slotKey)}" title="${esc(titleTxt)}" onclick="nurseOpenExcept('${pid}','${o.id}','${slotKey}',this)">${lbl?`<small>${esc(lbl)}</small>`:""}<b>${st==="given"?`${tickIco} ${esc(timeTxt||"Given")}`:esc(m.short)}</b>${dr.remarks?`<em>${esc(dr.remarks.slice(0,18))}</em>`:""}</button>`;
 }
 function nurseSosDoseText(o){
   const d=String((o&&o.dose)||"").trim();
@@ -31856,10 +32203,13 @@ function nurseSosDoseText(o){
 function nurseRoundCardHtml(entry,slot,showDone){
   const {p,b,safety,round}=entry;
   const dueN=round.dueItems.length;
+  const dueUnlockedN=round.dueItems.filter(it=>!it.slotLocked).length;
   const doneN=round.doneItems.length;
   const u=typeof nurseActiveUndo==="function"?nurseActiveUndo():null;
   const undoDelay=u&&typeof nurseUndoDelayMs==="function"?nurseUndoDelayMs(u):0;
   const undoIco=typeof NURSE_UNDO_ICO==="string"?NURSE_UNDO_ICO:"";
+  const tickIco=typeof NURSE_TICK_ICO==="string"?NURSE_TICK_ICO:"✓";
+  const lockIco=typeof NURSE_LOCK_ICO==="string"?NURSE_LOCK_ICO:"";
   const cardUndoSlot=!!(u&&u.kind==="slot"&&String(u.pid)===String(p.id)&&u.itemIds);
   const cardUndoGiveAll=!!(u&&u.kind==="giveall"&&String(u.pid)===String(p.id));
   let rows=showDone?round.dueItems.concat(round.doneItems):round.dueItems.slice();
@@ -31878,20 +32228,24 @@ function nurseRoundCardHtml(entry,slot,showDone){
     const npo=nurseOralNpoCheck(safety,o);
     const doseTxt=nurseSosDoseText(o);
     const isSosUndo=!!(u&&u.kind==="sos"&&String(u.pid)===String(p.id)&&String(u.oid)===String(o.id));
+    const isSosGiven=!isSosUndo&&st.today>0;
     const metaParts=[doseTxt,o.route||"PO",st.last?"last "+rel(st.last.at):"",st.today?st.today+" today":""].filter(Boolean);
     return `<div class="nurse-sos-row${npo?" is-npo":""}">
       <div class="nurse-sos-info">
         <div class="nurse-sos-name"><b>${esc(o.drug)}</b><span class="nurse-sos-badge">${esc(prnLabel(o))}</span>${npo?'<span class="nurse-npo-badge">NPO · PO</span>':""}</div>
         ${metaParts.length?`<div class="tiny nurse-sos-sub">${esc(metaParts.join(" · "))}</div>`:""}
       </div>
-      ${isSosUndo?`<button type="button" class="nurse-sos-btn is-undo" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${undoIco}<span>Undo</span></button>`
+      ${isSosUndo?`<button type="button" class="nurse-sos-btn is-undo is-undo-given" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${tickIco}<span>Undo</span></button>`
+      :isSosGiven?`<button type="button" class="nurse-sos-btn is-given" title="Given today — tap to give another SOS dose" onclick="nurseTapSos('${p.id}','${o.id}',false)">${tickIco}<span>${st.today>1?`Given (${st.today})`:"Given"}</span></button>`
       :`<button type="button" class="nurse-sos-btn${npo?" is-npo":""}" onclick="nurseTapSos('${p.id}','${o.id}',false)">${npo?"Give (NPO)":"Give SOS"}</button>`}
     </div>`;
   }).join("");
   const customHtml=round.customOrders.filter(it=>!it.paused).map(it=>{
     const o=it.order||it;
     const isCustUndo=!!(u&&u.kind==="custom"&&String(u.pid)===String(p.id)&&String(u.oid)===String(o.id));
-    return isCustUndo?`<button type="button" class="nurse-custom-chip is-undo" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${undoIco}<span>Undo · ${esc(o.drug)}</span></button>`
+    const custGivenCnt=Array.isArray(it.loggedToday)?it.loggedToday.filter(d=>d&&d.status==="given").length:0;
+    return isCustUndo?`<button type="button" class="nurse-custom-chip is-undo is-undo-given" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${tickIco}<span>Undo · ${esc(o.drug)}</span></button>`
+    :custGivenCnt?`<button type="button" class="nurse-custom-chip is-given" onclick="nurseOpenCustomLog('${p.id}','${o.id}')">${tickIco}<b>${esc(o.drug)}</b> <span>${custGivenCnt} today</span></button>`
     :`<button type="button" class="nurse-custom-chip" onclick="nurseOpenCustomLog('${p.id}','${o.id}')"><b>Custom: ${esc(o.drug)}</b> <span>${esc(it.customText||freqCustomOf(o.freq)||o.freq)}</span> · <em>Log dose</em></button>`;
   }).join("");
   return `<article class="card nurse-rcard${dueN||cardUndoSlot||cardUndoGiveAll?"":" all-done"}${round.hasAlert?" has-alert":""}">
@@ -31909,15 +32263,22 @@ function nurseRoundCardHtml(entry,slot,showDone){
       const stMeta=NURSE_STATUS_META[it.status]||NURSE_STATUS_META.pending;
       let actsHtml="";
       if(isRowUndo){
-        const donePill=`<span class="nurse-done-pill is-${esc(it.status)}">${it.status==="given"?"✓ Given":esc(stMeta.lbl)}</span>`;
-        const undoBtn=(cls)=>`<button type="button" class="btn sm ${cls} is-undo" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${undoIco}<span>Undo</span></button>`;
-        actsHtml=it.status==="given"?`${undoBtn("nurse-give-btn")}${donePill}`:`${donePill}${undoBtn("nurse-more-btn")}`;
+        const isGivenRow=it.status==="given";
+        const donePill=`<span class="nurse-done-pill is-${esc(it.status)}">${isGivenRow?`${tickIco} Given`:esc(stMeta.lbl)}</span>`;
+        const undoBtn=(cls)=>`<button type="button" class="btn sm ${cls} is-undo${isGivenRow?" is-undo-given":""}" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${isGivenRow?tickIco:undoIco}<span>Undo</span></button>`;
+        actsHtml=isGivenRow?`${undoBtn("nurse-give-btn")}${donePill}`:`${donePill}${undoBtn("nurse-more-btn")}`;
       }else if(isDue){
-        actsHtml=`<button type="button" class="btn sm nurse-give-btn" onclick="nurseTapGive('${p.id}','${o.id}','${it.slot}',false)">Given</button><button type="button" class="btn ghost sm nurse-more-btn" data-med-except="${esc(p.id)}|${esc(o.id)}|${esc(it.slot)}" aria-label="Not given — select reason for ${esc(o.drug)}" onclick="nurseOpenExcept('${p.id}','${o.id}','${it.slot}',this)">Not given</button>`;
+        if(it.slotLocked){
+          const lockLbl=it.slotUnlockLabel||it.slotUnlockHour||"later";
+          const lockMsg=it.slotLockMsg||("Opens at "+lockLbl+" IST");
+          actsHtml=`<button type="button" class="btn ghost sm nurse-locked-btn" aria-disabled="true" title="${esc(lockMsg)}" onclick="nurseGuardSlotAction('${it.slot}')">${lockIco}<span>Opens ${esc(lockLbl)}</span></button>`;
+        }else{
+          actsHtml=`<button type="button" class="btn sm nurse-give-btn" onclick="nurseTapGive('${p.id}','${o.id}','${it.slot}',false)">Give</button><button type="button" class="btn ghost sm nurse-more-btn" data-med-except="${esc(p.id)}|${esc(o.id)}|${esc(it.slot)}" aria-label="Not given — select reason for ${esc(o.drug)}" onclick="nurseOpenExcept('${p.id}','${o.id}','${it.slot}',this)">Not given</button>`;
+        }
       }else{
-        actsHtml=`<button type="button" class="mar-cell ${stMeta.cls}" onclick="nurseOpenExcept('${p.id}','${o.id}','${it.slot}')"><b>${it.status==="given"?"✓ "+(it.dose&&it.dose.givenAt?stamp(it.dose.givenAt).slice(-5):"Given"):esc(stMeta.lbl)}</b></button>`;
+        actsHtml=`<button type="button" class="mar-cell ${stMeta.cls}" data-med-except="${esc(p.id)}|${esc(o.id)}|${esc(it.slot)}" onclick="nurseOpenExcept('${p.id}','${o.id}','${it.slot}',this)"><b>${it.status==="given"?`${tickIco} ${esc(it.dose&&it.dose.givenAt?stamp(it.dose.givenAt).slice(-5):"Given")}`:esc(stMeta.lbl)}</b></button>`;
       }
-      return `<div class="nurse-med-row${it.npoOralWarn?" is-npo":""}${!isDue&&!isRowUndo?" is-done":""}">
+      return `<div class="nurse-med-row${it.npoOralWarn?" is-npo":""}${it.slotLocked?" is-locked":""}${!isDue&&!isRowUndo?" is-done":""}">
         <div class="nurse-med-info">
           <div class="nurse-med-name"><b>${esc(o.drug)}</b>${it.npoOralWarn?'<span class="nurse-npo-badge">NPO · PO</span>':""}</div>
           <div class="tiny nurse-med-sub">${esc(meta)}${rem?" · "+esc(rem):""}</div>
@@ -31927,9 +32288,9 @@ function nurseRoundCardHtml(entry,slot,showDone){
       </div>`;
     }).join("")}</div>`
     :`<p class="tiny muted nurse-empty-row">${cardUndoGiveAll?`${u.items.length} dose${u.items.length===1?"":"s"} marked Given ✓`:doneN?"All scheduled doses charted for this round ✓":"No scheduled doses in this slot"}</p>`}
-    ${(dueN>=2||cardUndoGiveAll||customHtml||round.pausedOrders.length)?`<div class="nurse-rcard-foot">
-      ${cardUndoGiveAll?`<button type="button" class="btn sm nurse-giveall-btn is-undo" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${undoIco}<span>Undo (${u.items.length})</span></button>`
-      :(dueN>=2?`<button type="button" class="btn sm nurse-giveall-btn" onclick="nurseOpenGiveAll('${p.id}')">Give all (${dueN})</button>`:"")}
+    ${(dueUnlockedN>=2||cardUndoGiveAll||customHtml||round.pausedOrders.length)?`<div class="nurse-rcard-foot">
+      ${cardUndoGiveAll?`<button type="button" class="btn sm nurse-giveall-btn is-undo is-undo-given" style="--undo-delay:${undoDelay}ms" onclick="nursePerformUndo()">${tickIco}<span>Undo (${u.items.length})</span></button>`
+      :(dueUnlockedN>=2?`<button type="button" class="btn sm nurse-giveall-btn" onclick="nurseOpenGiveAll('${p.id}')">Give all (${dueUnlockedN})</button>`:"")}
       ${customHtml}
       ${round.pausedOrders.length?`<button type="button" class="nurse-paused-chip" onclick="go('snap','${p.id}',true)">${round.pausedOrders.length} paused</button>`:""}
     </div>`:""}
@@ -31984,7 +32345,8 @@ function nurseRoundView(){
       doneCards.push({p,b,safety,round});
     }
   });
-  const slotTabs=[["am","AM"],["pm","Noon"],["eve","Eve"],["hs","HS"],["all","All"]];
+  const slotTabs=[["am","AM"],["pm","Noon"],["eve","Eve"],["hs","HS"]];
+  const slotWin=nurseSlotTimeWindow(slot,today);
   const visibleCards=q?dueCards.concat(doneCards):dueCards;
   return `<div class="nurse-round">${syncIssuesHtml()}
     <div class="card nurse-pulse">
@@ -31994,6 +32356,7 @@ function nurseRoundView(){
       </div>
       <div class="nurse-bar"><i style="width:${pct}%"></i></div>
       <div class="nurse-slot-tabs" role="tablist" aria-label="Medication slots">${slotTabs.map(([k,lb])=>`<button type="button" role="tab" aria-selected="${slot===k}" class="${slot===k?"on":""}" onclick="ui.nuSlot='${k}';render({force:1})">${lb}${stats.bySlot[k]?` <span>${stats.bySlot[k]}</span>`:""}</button>`).join("")}</div>
+      ${!slotWin.allowed?`<div class="nurse-slot-lock-banner" role="status">${typeof NURSE_LOCK_ICO==="string"?NURSE_LOCK_ICO:""}<span><b>${esc(slotWin.slotLabel)}</b> dose charting opens at <b>${esc(slotWin.unlockLabel)} IST</b>. Viewing upcoming schedule only.</span></div>`:""}
     </div>
     <div class="nurse-controls">
       <input id="nuSearch" type="search" placeholder="Search bed, patient name, or drug…" value="${esc(ui.nuQ||"")}" oninput="ui.nuQ=this.value;render({fromInput:1})" enterkeyhint="search" autocomplete="off"/>
@@ -32012,7 +32375,7 @@ function nursePatientsView(){
   const patients=nurseSortedPatients(q);
   const orders=S.orders||[], doses=S.doses||[], ops=r17Ops();
   return `<div class="nurse-patients">${syncIssuesHtml()}
-    <div class="row" style="margin:0 0 8px"><h2 class="page-title" style="margin:0">Patients</h2><span class="tiny">${patients.length} on ward</span></div>
+    <div class="row" style="margin:0 0 8px"><h2 class="page-title" style="margin:0">Charts</h2><span class="tiny">${patients.length} on ward</span></div>
     <input id="nuPSearch" type="search" placeholder="Search bed, patient name, or drug…" value="${esc(ui.nuQ||"")}" oninput="ui.nuQ=this.value;render({fromInput:1})" enterkeyhint="search" autocomplete="off" style="margin-bottom:10px"/>
     <div class="nurse-grid">${patients.length?patients.map(p=>{
       const b=bedObj(p.id), safety=nurseSafetyFor(p);
@@ -32054,9 +32417,9 @@ function nurseSnapView(){
       ${safety.ectToday?`<p class="nurse-warn-banner" role="status">ECT scheduled today${safety.npo?" · Oral medications require NPO verification.":""}</p>`:""}
     </div>
     <div class="card nurse-mar-card">
-      <div class="row" style="align-items:center;margin-bottom:8px">
-        <div><p class="tiny">TODAY'S MAR (${esc(today)})</p><b>Scheduled Medications</b></div>
-        <button type="button" class="btn sm" onclick="openMedForm('${p.id}')">+ Add drug</button>
+      <div class="row nurse-mar-head">
+        <div class="nurse-mar-title"><p class="tiny">TODAY'S MAR (${esc(today)})</p><b>Scheduled Medications</b></div>
+        <button type="button" class="btn sm nurse-mar-add" onclick="openMedForm('${p.id}')">+ Add drug</button>
       </div>
       ${regOrders.length?`<div class="mar-table-wrap"><table class="mar-table">
         <thead><tr><th>Medication</th><th>AM</th><th>Noon</th><th>Eve</th><th>HS</th><th></th></tr></thead>
@@ -32065,17 +32428,25 @@ function nurseSnapView(){
           const paused=o.status==="held";
           const npo=nurseOralNpoCheck(safety,o);
           const slotSet=new Set(info.slots);
+          const doseTxt=nurseSosDoseText(o);
           return `<tr class="${paused?"is-paused":""}">
             <td class="mar-drug">
               <b>${esc(o.drug)}</b>${paused?' <span class="badge r-moderate">Paused</span>':""}
-              <div class="tiny">${esc(o.dose||"—")} · ${esc(o.route||"PO")} · ${esc(freqShort(o.freq,o,today))}${info.customStepCount>1&&info.customStepIndex>=0?` · Step ${info.customStepIndex+1}/${info.customStepCount}${info.customStepDays?` (D${info.customDayInStep}/${info.customStepDays})`:""}`:(info.customStepDays?` · D${info.customDayInStep||1}/${info.customStepDays}`:"")}</div>
+              <div class="tiny">${esc([doseTxt,o.route||"PO",freqShort(o.freq,o,today)].filter(Boolean).join(" · "))}${info.customStepCount>1&&info.customStepIndex>=0?` · Step ${info.customStepIndex+1}/${info.customStepCount}${info.customStepDays?` (D${info.customDayInStep}/${info.customStepDays})`:""}`:(info.customStepDays?` · D${info.customDayInStep||1}/${info.customStepDays}`:"")}</div>
               ${info.isCustom?`<div class="med-sched">${esc(info.customText||o.freq)}</div>`:""}
               ${o.indication?`<div class="tiny muted">${esc(o.indication)}</div>`:""}
               ${medHistoryHtml(o)}
             </td>
-            ${info.isCustom&&!info.slots.length?`<td colspan="4" class="mar-custom-cell">${info.customCompleted?`<span class="tiny muted">Schedule completed (${esc(info.customTotalDays||"")}d)</span>`:`<button type="button" class="btn sm ghost" onclick="nurseOpenCustomLog('${p.id}','${o.id}')">Log dose</button>`}</td>`
+            ${info.isCustom&&!info.slots.length?`<td colspan="4" class="mar-custom-cell">${info.customCompleted?`<span class="tiny muted">Schedule completed (${esc(info.customTotalDays||"")}d)</span>`:(()=>{
+              const u=typeof nurseActiveUndo==="function"?nurseActiveUndo():null;
+              const isCustUndo=!!(u&&u.kind==="custom"&&String(u.pid)===String(p.id)&&String(u.oid)===String(o.id));
+              const custGiven=(S.doses||[]).filter(d=>d&&String(d.oid)===String(o.id)&&nurseIstDay(d.givenAt||d.at)===today&&d.status==="given").length;
+              if(isCustUndo) return `<button type="button" class="btn sm is-undo is-undo-given" style="--undo-delay:${nurseUndoDelayMs(u)}ms" onclick="nursePerformUndo()">${NURSE_TICK_ICO}<span>Undo</span></button>`;
+              if(custGiven) return `<button type="button" class="btn sm is-given-btn" onclick="nurseOpenCustomLog('${p.id}','${o.id}')">${NURSE_TICK_ICO}<span>${custGiven>1?`Given (${custGiven})`:"Given"}</span></button>`;
+              return `<button type="button" class="btn sm ghost" onclick="nurseOpenCustomLog('${p.id}','${o.id}')">Log dose</button>`;
+            })()}</td>`
             :info.intervalKind?`<td colspan="4" class="mar-custom-cell">${info.intervalDue?nurseSlotPillHtml(o,p.id,info.slots[0]||"am",today,{npoOralWarn:npo}):`<span class="tiny muted">Next due in ${Math.max(1,(info.intervalKind==="monthly"?28:7)-(info.daysSince||0))}d</span>`}</td>`
-            :NURSE_SLOT_KEYS.map(sk=>`<td>${slotSet.has(sk)?nurseSlotPillHtml(o,p.id,sk,today,{npoOralWarn:npo,qty:(info.slotQty&&info.slotQty[sk])||""}):`<span class="mar-dash">—</span>`}</td>`).join("")}
+            :NURSE_SLOT_KEYS.map(sk=>`<td class="mar-slot" data-slot-lbl="${esc((NURSE_SLOT_META[sk]&&NURSE_SLOT_META[sk].shortLabel)||sk)}">${slotSet.has(sk)?nurseSlotPillHtml(o,p.id,sk,today,{npoOralWarn:npo,qty:(info.slotQty&&info.slotQty[sk])||""}):`<span class="mar-dash">—</span>`}</td>`).join("")}
             <td class="mar-act">${!o.stop?`<button type="button" class="btn ghost sm med-more" data-med-more="${esc(o.id)}" aria-label="Manage ${esc(o.drug)}" onclick="r146MedMenu('${o.id}',this)">⋯</button>`:""}</td>
           </tr>`;
         }).join("")}</tbody>
@@ -32091,8 +32462,10 @@ function nurseSnapView(){
         const u=typeof nurseActiveUndo==="function"?nurseActiveUndo():null;
         const isSosUndo=!!(u&&u.kind==="sos"&&String(u.pid)===String(p.id)&&String(u.oid)===String(o.id));
         const sosBtn=isSosUndo
-          ?`<button type="button" class="btn sm is-undo" style="--undo-delay:${nurseUndoDelayMs(u)}ms" onclick="nursePerformUndo()">${NURSE_UNDO_ICO}<span>Undo</span></button>`
-          :`<button type="button" class="btn sm${npo?" danger-outline":""}" onclick="nurseTapSos('${p.id}','${o.id}',false)">${npo?"Give (NPO)":"Give SOS"}</button>`;
+          ?`<button type="button" class="btn sm is-undo is-undo-given" style="--undo-delay:${nurseUndoDelayMs(u)}ms" onclick="nursePerformUndo()">${NURSE_TICK_ICO}<span>Undo</span></button>`
+          :st.today>0
+            ?`<button type="button" class="btn sm is-given-btn" title="Given today — tap to give another SOS dose" onclick="nurseTapSos('${p.id}','${o.id}',false)">${NURSE_TICK_ICO}<span>${st.today>1?`Given (${st.today})`:"Given"}</span></button>`
+            :`<button type="button" class="btn sm${npo?" danger-outline":""}" onclick="nurseTapSos('${p.id}','${o.id}',false)">${npo?"Give (NPO)":"Give SOS"}</button>`;
         return `<div class="nurse-sos-item"><div class="nurse-sos-item-main"><b>${esc(o.drug)}</b>${doseTxt?` <span class="tiny">${esc(doseTxt)}</span>`:""} <span class="tiny muted">${esc(o.route||"PO")} · ${esc(prnLabel(o))}</span><div class="tiny muted">${st.last?"Last "+esc(rel(st.last.at))+(st.last.by?" by "+esc(rname(st.last.by)):""):"Never given"} · ${st.today} today</div></div>
           <div style="display:flex;gap:6px;align-items:center;flex:none">${sosBtn}<button type="button" class="btn ghost sm med-more" data-med-more="${esc(o.id)}" aria-label="Manage ${esc(o.drug)}" onclick="r146MedMenu('${o.id}',this)">⋯</button></div></div>`;
       }).join("")}</div>`:`<p class="sm muted">No SOS / PRN orders active.</p>`}
@@ -32129,16 +32502,17 @@ function nurseNavHtml(){
   const t=route.page==="patients"||route.page==="snap"?"patients":"home";
   const today=nurseIstDay(new Date()), stats=nurseRoundStats(today), due=stats.dueCur;
   const b=(tab,ic,l,extra)=>`<button type="button" class="${t===tab?"on":""}" ${t===tab?'aria-current="page"':""} onclick="go('${tab}')">${ic}<span class="lbl">${l}</span>${extra||""}</button>`;
-  return `<nav class="nav nurse-nav intern-nav" aria-label="Nursing Staff"><div class="nav-in">${b("home",ico("drug"),"Round",due?`<span class="iv-badge" aria-label="${due} doses due">${due>99?"99+":due}</span>`:"")}${b("patients",ico("patients"),"Patients")}</div></nav>`;
+  return `<nav class="nav nurse-nav intern-nav" aria-label="Nursing Staff"><div class="nav-in">${b("home",ico("drug"),"Round",due?`<span class="iv-badge" aria-label="${due} doses due">${due>99?"99+":due}</span>`:"")}${b("patients",ico("medchart"),"Charts")}</div></nav>`;
 }
 function nurseShell(inner){
   const u=user()||{},isHome=route.page==="home",p=route.page==="snap"?patient(route.id):null,b=p?bedObj(p.id):null;
-  const title=route.page==="patients"?"Patients":route.page==="nlog"?"Medication Log":route.page==="snap"?"Medication Chart":"Medication Round";
-  const sync=`<span class="ws-sync-mini ${statusClass()}" title="${esc(statusLabel())}">${statusDot()}<span>${esc(statusLabel()==="Live"?"Synced":statusLabel())}</span></span>`;
+  const title=route.page==="patients"?"Charts":route.page==="nlog"?"Medication Log":route.page==="snap"?"Medication Chart":"Medication Round";
+  const sync=`<span class="ws-sync-mini ${statusClass()}" title="${esc(statusLabel())}">${statusDot()}<span>${esc(statusLabel()==="Online"?(r146SyncedAt()?"Synced":"Online"):statusLabel())}</span></span>`;
   const deskState=statusClass();
   const deskNote=deskState==="offline"?"Device offline. Dose charts queue locally until online.":deskState==="syncing"?"Syncing medication records to the ward.":"Medication records synced live with the ward.";
   const deskSync=`<div class="intern-desk-sync nurse-desk-sync ${deskState}" role="status"><span class="intern-desk-sync-dot" aria-hidden="true"></span><b>${esc(statusLabel())}</b><span>${esc(deskNote)}</span></div>`;
-  const homeLeft=`<div class="home-id">${photoFace(profileInitials(u.displayName||u.username||""),"profile-photo home-photo")}<div class="home-greet"><b>${esc(greet())}, ${esc(u.displayName||u.username||"Nurse")}</b>${homeSyncSlot()}</div></div>`;
+  const nurseAvatarHtml='<div class="profile-photo home-photo nurse-home-avatar" aria-hidden="true"><svg viewBox="0 0 44 44" width="44" height="44" fill="none"><defs><linearGradient id="nurseBgGrad" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#bae6fd"/><stop offset="55%" stop-color="#cffafe"/><stop offset="100%" stop-color="#fde68a"/></linearGradient></defs><rect width="44" height="44" fill="url(#nurseBgGrad)"/><circle cx="22" cy="21" r="14.5" fill="#ffffff" fill-opacity=".42"/><path d="M12.6 22.5c0-6.2 4.1-10.6 9.4-10.6s9.4 4.4 9.4 10.6c0 3.2-1 5.6-2.4 7H15c-1.4-1.4-2.4-3.8-2.4-7Z" fill="#5b342e"/><path d="M8 44c.8-7.4 6.1-11.8 14-11.8S35.2 36.6 36 44Z" fill="#0ea5e9"/><path d="M17.2 32.5 22 39.2l4.8-6.7" fill="#14b8a6"/><path d="m19.2 32.2 2.8 4.4 2.8-4.4" fill="#ffffff"/><rect x="19.5" y="27.2" width="5" height="6" rx="2.4" fill="#f6c49f"/><circle cx="14.6" cy="22.4" r="1.7" fill="#f6c49f"/><circle cx="29.4" cy="22.4" r="1.7" fill="#f6c49f"/><path d="M15 21.3c0-4.2 3.1-7.2 7-7.2s7 3 7 7.2c0 4.3-3.1 7.4-7 7.4s-7-3.1-7-7.4Z" fill="#fcd5b5"/><path d="M15.1 19.6c1.6-3.2 4.4-4.7 8.4-4.7 2.2 0 4.1.8 5.4 2.4-.9-2.8-3.6-4.5-6.9-4.5-3.6 0-6.3 2.1-6.9 6.8Z" fill="#6d3d34"/><circle cx="19.2" cy="21.7" r="1" fill="#1e293b"/><circle cx="24.8" cy="21.7" r="1" fill="#1e293b"/><ellipse cx="17.5" cy="23.6" rx="1.4" ry=".85" fill="#fb7185" fill-opacity=".45"/><ellipse cx="26.5" cy="23.6" rx="1.4" ry=".85" fill="#fb7185" fill-opacity=".45"/><path d="M20 25.1c1.1 1 2.9 1 4 0" stroke="#c2410c" stroke-width="1.3" stroke-linecap="round"/><path d="M16.4 33.4c-.9 2.4-.4 5.4 1.8 7" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/><path d="M27.6 33.4c.9 2.4.4 5.4-1.8 7" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/><circle cx="26.4" cy="40.3" r="1.9" fill="#f59e0b" stroke="#ffffff" stroke-width="1"/><path d="M13.8 14.3 15.8 8c.3-.9 1.1-1.5 2-1.5h8.4c.9 0 1.7.6 2 1.5l2 6.3c-5.2-1.2-11.2-1.2-16.4 0Z" fill="#ffffff" stroke="#0284c7" stroke-width="1.2" stroke-linejoin="round"/><path d="M14.3 13.7c5.1-1 10.3-1 15.4 0" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/><path d="M22 8.2v3.6M20.2 10h3.6" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round"/></svg></div>';
+  const homeLeft=`<div class="home-id">${nurseAvatarHtml}<div class="home-greet"><b>${esc(greet())}</b>${homeSyncSlot()}</div></div>`;
   const patientLeft=p?`<div class="patient-shell-left"><button class="patient-shell-back" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button><div class="patient-shell-meta"><div class="patient-shell-primary"><span class="patient-shell-bed">${esc(b&&b.no?b.no:(p.status==="observation"?"OBS":"NO BED"))}</span><strong>${esc(p.name||"Patient")}</strong></div><div class="patient-shell-sync">${sync}</div></div></div>`:"";
   const left=isHome?homeLeft:p?patientLeft:`<div class="compact-context"><span class="compact-kicker">NURSING STAFF · MAR</span><strong>${esc(title)}</strong></div>`;
   const right=`<div class="who-tools ${isHome?"home-tools":"compact-tools"}">${p?"":`<button type="button" class="btn ghost sm" onclick="go('nlog')">Log</button>`}<button type="button" class="btn ghost sm" onclick="askLogout()">Log out</button></div>`;
@@ -42053,6 +42427,13 @@ html.ws-nurse .patient-shell-bed{
   border:1px solid #bfdbfe!important;
   color:#1d4ed8!important;
 }
+html.ws-nurse .profile-photo.home-photo.nurse-home-avatar{
+  overflow:hidden!important;
+  padding:0!important;
+  background:#e0f2fe!important;
+  border:1.5px solid #7dd3fc!important;
+}
+html.ws-nurse .nurse-home-avatar svg{display:block;width:100%;height:100%}
 html.ws-nurse .card:not(.hero),
 html.ws-nurse .nurse-rcard,
 html.ws-nurse .nurse-pcard,
@@ -42232,25 +42613,26 @@ html.ws-nurse .nav.nurse-nav button.on{
 .nurse-pct{font-size:18px;font-weight:750;color:var(--teal);font-variant-numeric:tabular-nums}
 .nurse-bar{height:7px;border-radius:999px;background:var(--panel2);overflow:hidden;margin-bottom:10px}
 .nurse-bar i{display:block;height:100%;border-radius:999px;background:var(--teal);transition:width .2s ease}
-.nurse-slot-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.nurse-slot-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .nurse-slot-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:11px;padding:7px 4px;font-size:12.5px;font-weight:700;white-space:nowrap;min-width:0}
 .nurse-slot-tabs button.on{background:var(--teal);border-color:var(--teal);color:var(--btn-ink,#fff)}
 .nurse-slot-tabs button span{background:rgba(255,255,255,.22);border-radius:999px;padding:1px 5px;font-size:10.5px;font-variant-numeric:tabular-nums}
 .nurse-slot-tabs button:not(.on) span{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .nurse-controls{margin-bottom:10px}
 .nurse-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.nurse-rcard,.nurse-pcard{padding:14px;margin:0;border-radius:18px;display:flex;flex-direction:column;gap:9px}
+.nurse-rcard,.nurse-pcard{padding:12px 13px;margin:0;border-radius:18px;display:flex;flex-direction:column;gap:7px}
 .nurse-pcard{cursor:pointer;transition:transform .12s ease,border-color .15s ease}
 .nurse-pcard:active{transform:scale(.99)}
 .nurse-rcard.has-alert{border-color:color-mix(in srgb,var(--warn) 42%,var(--line))}
-.nurse-rcard-head{display:flex;align-items:flex-start;gap:10px}
-.nurse-bedno{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:56px;padding:6px 10px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:16px;font-weight:800;line-height:1.2;white-space:nowrap;letter-spacing:.02em}
+.nurse-rcard-head{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;width:100%}
+.nurse-rcard-row1{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.nurse-bedno{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:50px;padding:5px 9px;border-radius:11px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;letter-spacing:.02em}
 .nurse-rcard-id{min-width:0;flex:1 1 auto}
-.nurse-rcard-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.nurse-rcard-top b{font-size:17px;font-weight:800;line-height:1.2;color:var(--ink)}
-.nurse-agepill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-size:12.5px;font-weight:750;white-space:nowrap}
-.nurse-rcard-dx{margin:4px 0 0;font-size:13.5px;font-weight:550;line-height:1.35;color:var(--muted)}
-.nurse-pt-sub{margin:3px 0 0}
+.nurse-rcard-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nurse-rcard-top b{font-size:16px;font-weight:800;line-height:1.2;color:var(--ink)}
+.nurse-agepill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-size:12px;font-weight:750;line-height:1.2;white-space:nowrap}
+.nurse-rcard-dx{margin:0;width:100%;font-size:13px;font-weight:550;line-height:1.35;color:var(--muted)}
+.nurse-pt-sub{margin:0;width:100%}
 .nurse-done-sec{margin-top:12px}
 .nurse-done-toggle{width:100%}
 .nurse-chart-go{flex:none}
@@ -42261,6 +42643,7 @@ html.ws-nurse .nav.nurse-nav button.on{
 .nurse-med-list{display:flex;flex-direction:column;gap:6px}
 .nurse-med-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:13px;background:var(--panel2);border:1px solid transparent}
 .nurse-med-row.is-npo{background:color-mix(in srgb,var(--danger-bg) 70%,var(--panel2));border-color:color-mix(in srgb,var(--danger) 30%,transparent)}
+.nurse-med-row.is-locked{background:color-mix(in srgb,var(--panel2) 72%,var(--panel));border-color:var(--line)}
 .nurse-med-info{min-width:0;flex:1 1 auto}
 .nurse-med-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .nurse-med-name b{font-size:14.5px;font-weight:700}
@@ -42270,8 +42653,13 @@ html.ws-nurse .nav.nurse-nav button.on{
 .nurse-med-acts{display:flex;align-items:center;gap:5px;flex:none}
 .nurse-give-btn{min-width:56px;min-height:36px;padding:0 11px;font-weight:750;white-space:nowrap}
 .nurse-more-btn{min-width:0;min-height:36px;padding:0 10px;font-weight:650;white-space:nowrap}
+.nurse-locked-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line)!important;background:var(--panel)!important;color:var(--muted)!important;font-size:12px;font-weight:650;white-space:nowrap;cursor:not-allowed;box-shadow:none!important}
+.nurse-locked-btn svg{flex:none;opacity:.82}
+.nurse-slot-lock-banner{display:flex;align-items:center;gap:7px;margin-top:9px;padding:8px 10px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.35}
+.nurse-slot-lock-banner svg{flex:none;color:var(--muted)}
+.nurse-slot-lock-banner b{color:var(--ink)}
 @media (max-width:360px){
-  .nurse-give-btn,.nurse-more-btn{min-height:34px;padding:0 8px;font-size:11.5px}
+  .nurse-give-btn,.nurse-more-btn,.nurse-locked-btn{min-height:34px;padding:0 8px;font-size:11.5px}
 }
 .nurse-rcard-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px dashed var(--line)}
 .nurse-giveall-btn{font-weight:750}
@@ -42317,10 +42705,86 @@ html.ws-nurse .nav.nurse-nav button.on{
 .mar-dash{color:var(--faint)}
 .mar-cell{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;min-height:36px;padding:4px 6px;border-radius:10px;border:1px solid transparent;font-size:12px;line-height:1.15;gap:1px}
 .mar-cell b{font-weight:750}
-.mar-cell em{font-style:normal;font-size:10px;opacity:.85;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nurse-mar-head{align-items:center;margin-bottom:10px;gap:8px}
+.nurse-mar-title{min-width:0;flex:1 1 auto}
+.nurse-mar-add{flex:none;white-space:nowrap}
+.mar-cell em{font-style:normal;font-size:10px;opacity:.85;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){
+  html.ws-nurse .card.nurse-mar-card{padding:12px}
+  html.ws-nurse .mar-table-wrap{overflow-x:visible}
+  html.ws-nurse .mar-table,
+  html.ws-nurse .mar-table tbody{display:flex;flex-direction:column;gap:8px;width:100%}
+  html.ws-nurse .mar-table thead{display:none}
+  html.ws-nurse .mar-table tr{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-template-areas:
+      "drug drug drug act"
+      "s1   s2   s3   s4";
+    gap:7px 6px;
+    padding:10px;
+    border-radius:13px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+  }
+  html.ws-nurse .mar-table tr.is-paused{opacity:.72}
+  html.ws-nurse .mar-table td{padding:0;border:0;text-align:center}
+  html.ws-nurse .mar-table td.mar-drug{grid-area:drug;min-width:0;text-align:left;align-self:center;overflow-wrap:anywhere}
+  html.ws-nurse .mar-table td.mar-act{grid-area:act;justify-self:end;align-self:start}
+  html.ws-nurse .mar-table td.mar-slot{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0}
+  html.ws-nurse .mar-table td.mar-slot::before{
+    content:attr(data-slot-lbl);
+    font-size:9.5px;
+    font-weight:750;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--muted);
+    line-height:1.1;
+  }
+  html.ws-nurse .mar-table td.mar-custom-cell{grid-column:1 / -1;text-align:left;padding-top:2px}
+  html.ws-nurse .mar-drug b{font-size:14px;line-height:1.25}
+  html.ws-nurse .mar-drug .tiny{font-size:12px;line-height:1.3;margin-top:1px}
+  html.ws-nurse .mar-cell{min-width:0;width:100%;max-width:none;min-height:36px;padding:4px 4px;border-radius:10px;font-size:11.5px;line-height:1.15}
+  html.ws-nurse .mar-cell b{font-size:11.5px;font-variant-numeric:tabular-nums}
+  html.ws-nurse .mar-dash{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:36px;border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--faint);font-size:12px}
+  html.ws-nurse .nurse-mar-card .med-more{min-width:34px;width:34px;min-height:32px;padding:0;font-size:16px}
+}
 .mar-cell.due{background:color-mix(in srgb,var(--teal) 10%,var(--panel2));border:1px dashed color-mix(in srgb,var(--teal) 45%,transparent);color:var(--teal)}
 .mar-cell.due.npo{background:var(--danger-bg);border-color:color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger)}
-.mar-cell.given{background:var(--ok-bg);color:var(--ok)}
+html.ws-nurse .mar-cell.locked{background:color-mix(in srgb,var(--panel2) 82%,var(--panel));border:1px solid var(--line);color:var(--muted);cursor:not-allowed}
+html.ws-nurse .mar-cell.locked b{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-weight:650}
+html.ws-nurse .mar-cell.locked svg{flex:none;opacity:.82}
+.mar-cell.given{background:#16a34a;border-color:#15803d;color:#ffffff}
+html.ws-nurse .mar-cell.given{background:#16a34a!important;border-color:#15803d!important;color:#ffffff!important}
+html.ws-nurse .mar-cell.given:active{background:#15803d!important}
+.mar-cell.given b{display:inline-flex;align-items:center;justify-content:center;gap:2px}
+html.ws-nurse .nurse-sos-btn.is-given,
+html.ws-nurse .nurse-custom-chip.is-given,
+html.ws-nurse button.btn.is-given-btn,
+html.ws-nurse .is-given-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  background:#16a34a!important;
+  background-image:none!important;
+  border:1px solid #15803d!important;
+  color:#ffffff!important;
+  box-shadow:none!important;
+}
+html.ws-nurse .nurse-sos-btn.is-given:active,
+html.ws-nurse .nurse-custom-chip.is-given:active,
+html.ws-nurse button.btn.is-given-btn:active,
+html.ws-nurse .is-given-btn:active{
+  background:#15803d!important;
+  border-color:#166534!important;
+}
+@media (hover:hover){
+  html.ws-nurse .nurse-sos-btn.is-given:hover,
+  html.ws-nurse .nurse-custom-chip.is-given:hover,
+  html.ws-nurse button.btn.is-given-btn:hover,
+  html.ws-nurse .is-given-btn:hover{background:#15803d!important}
+}
 .mar-cell.held,.mar-cell.missed{background:var(--warn-bg);color:var(--warn)}
 .mar-cell.refused{background:var(--danger-bg);color:var(--danger)}
 .mar-cell.muted{color:var(--faint)}
@@ -42385,6 +42849,21 @@ html.ws-nurse button.btn.is-undo:active{
   background:#1e293b!important;
   border-color:#1e293b!important;
 }
+html.ws-nurse .is-undo.is-undo-given,
+html.ws-nurse button.btn.is-undo.is-undo-given,
+html.ws-nurse button.mar-cell.is-undo.is-undo-given{
+  background:#16a34a!important;
+  border-color:#15803d!important;
+  color:#ffffff!important;
+}
+html.ws-nurse .is-undo.is-undo-given:active,
+html.ws-nurse button.btn.is-undo.is-undo-given:active{
+  background:#15803d!important;
+  border-color:#15803d!important;
+}
+html.ws-nurse .is-undo.is-undo-given::after{
+  background:rgba(255,255,255,.55);
+}
 html.ws-nurse .is-undo::after{
   content:"";
   position:absolute;
@@ -42400,7 +42879,22 @@ html.ws-nurse .is-undo::after{
 }
 @keyframes nurseUndoDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){
-  html.ws-nurse .is-undo::after{animation:none!important}
+  html.ws-nurse .is-undo.is-undo-given,
+html.ws-nurse button.btn.is-undo.is-undo-given,
+html.ws-nurse button.mar-cell.is-undo.is-undo-given{
+  background:#16a34a!important;
+  border-color:#15803d!important;
+  color:#ffffff!important;
+}
+html.ws-nurse .is-undo.is-undo-given:active,
+html.ws-nurse button.btn.is-undo.is-undo-given:active{
+  background:#15803d!important;
+  border-color:#15803d!important;
+}
+html.ws-nurse .is-undo.is-undo-given::after{
+  background:rgba(255,255,255,.55);
+}
+html.ws-nurse .is-undo::after{animation:none!important}
 }
 html.ws-nurse .sheet.nurse-med-popover{
   padding:0!important;
@@ -42434,6 +42928,10 @@ html.ws-nurse .sheet.nurse-med-popover .box.nurse-med-pop-box{
 }
 html.ws-nurse .sheet.nurse-ex-popover .box.nurse-ex-pop-box{
   width:min(296px,calc(100vw - 24px))!important;
+}
+html.ws-nurse .sheet.nurse-ex-edit-popover .box.nurse-ex-edit-box{
+  width:min(246px,calc(100vw - 24px))!important;
+  padding:10px!important;
 }
 html.ws-nurse .sheet.nurse-med-popover.sheet-enter .box.nurse-med-pop-box{
   animation:nurseMedPopIn .20s cubic-bezier(.16,1,.3,1) both!important;
@@ -42482,6 +42980,71 @@ html.ws-nurse .sheet.nurse-med-popover.sheet-leave .box.nurse-med-pop-box{
   color:var(--warn,#b45309);
   font-size:10.5px;
   font-weight:700;
+}
+.nurse-med-pop-state.is-given{background:var(--ok-bg,#dcfce7);color:var(--ok,#15803d)}
+.nurse-med-pop-state.is-refused{background:var(--danger-bg,#fee2e2);color:var(--danger,#b91c1c)}
+.nurse-ex-status-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+}
+.nurse-ex-act{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:36px;
+  padding:6px 10px;
+  border:1px solid var(--line,#e2e8f0);
+  border-radius:10px;
+  background:var(--panel2,#f8fafc);
+  color:var(--ink,#0f172a);
+  font:inherit;
+  font-size:13px;
+  font-weight:650;
+  box-shadow:none;
+  cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,transform .10s ease;
+}
+.nurse-ex-act:active{transform:scale(.97)}
+.nurse-ex-act:focus-visible,.nurse-ex-reset-btn:focus-visible{
+  outline:2px solid var(--teal,#2563eb);
+  outline-offset:1px;
+}
+.nurse-ex-act .nurse-ex-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.nurse-ex-act.is-given .nurse-ex-dot{background:#16a34a}
+.nurse-ex-act.is-held .nurse-ex-dot,.nurse-ex-act.is-missed .nurse-ex-dot{background:var(--warn,#b45309)}
+.nurse-ex-act.is-refused .nurse-ex-dot{background:var(--danger,#b91c1c)}
+.nurse-ex-act-chk{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.nurse-ex-act.is-given.is-current{background:#16a34a;border-color:#15803d;color:#ffffff}
+.nurse-ex-act.is-held.is-current,.nurse-ex-act.is-missed.is-current{background:var(--warn-bg,#fef3c7);border-color:color-mix(in srgb,var(--warn,#b45309) 40%,var(--line,#e2e8f0));color:var(--warn,#b45309)}
+.nurse-ex-act.is-refused.is-current{background:var(--danger-bg,#fee2e2);border-color:color-mix(in srgb,var(--danger,#b91c1c) 40%,var(--line,#e2e8f0));color:var(--danger,#b91c1c)}
+.nurse-ex-reset-btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  width:100%;
+  min-height:34px;
+  margin-top:7px;
+  padding:6px 10px;
+  border:1px solid var(--line,#e2e8f0);
+  border-radius:10px;
+  background:var(--panel,#ffffff);
+  color:var(--muted,#475569);
+  font:inherit;
+  font-size:12.5px;
+  font-weight:650;
+  box-shadow:none;
+  cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .10s ease;
+}
+.nurse-ex-reset-btn:active{transform:scale(.98);background:var(--panel2,#f8fafc);color:var(--ink,#0f172a)}
+@media (hover:hover){
+  .nurse-ex-act.is-given:not(.is-current):hover{background:var(--ok-bg,#dcfce7);border-color:#86efac;color:#15803d}
+  .nurse-ex-act.is-held:not(.is-current):hover,.nurse-ex-act.is-missed:not(.is-current):hover{background:var(--warn-bg,#fef3c7);border-color:color-mix(in srgb,var(--warn,#b45309) 35%,var(--line,#e2e8f0))}
+  .nurse-ex-act.is-refused:not(.is-current):hover{background:var(--danger-bg,#fee2e2);border-color:color-mix(in srgb,var(--danger,#b91c1c) 35%,var(--line,#e2e8f0))}
+  .nurse-ex-reset-btn:hover{background:var(--panel2,#f8fafc);color:var(--ink,#0f172a)}
 }
 .nurse-med-pop-close{
   flex:none;
@@ -42683,8 +43246,310 @@ html.ws-nurse .nurse-ex-other input{
   html.ws-nurse .nurse-desk-sync.error{border-color:#fecaca;background:#fef2f2}
   html.ws-nurse .nurse-desk-sync.offline b,
   html.ws-nurse .nurse-desk-sync.error b{color:#991b1b}
-  html.ws-nurse .nurse-desk-sync.offline .intern-desk-sync-dot,
+html.ws-nurse .nurse-desk-sync.offline .intern-desk-sync-dot,
   html.ws-nurse .nurse-desk-sync.error .intern-desk-sync-dot{background:#dc2626}
+}
+/* Add Medication sheet polish (nurse role only) */
+html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-med-form-sheet,
+html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-pick-clean{
+  z-index:65;
+  align-items:center;
+  justify-content:center;
+  padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));
+}
+html.ws-nurse .sheet.pick-layer.ws-pick-clean{z-index:75!important}
+html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-med-form-sheet .mask,
+html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-pick-clean .mask{
+  bottom:0;
+}
+html.ws-nurse:not(.ws-resident-tablet).kb-open .sheet.ws-med-form-sheet,
+html.ws-nurse:not(.ws-resident-tablet).kb-open .sheet.ws-pick-clean{
+  align-items:flex-start;
+  padding-top:max(8px,env(safe-area-inset-top,0px));
+}
+html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-med-form-sheet .box.ws-med-form,
+html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-pick-clean .box.ws-med-form{
+  width:100%;
+  max-width:min(440px,calc(100vw - 24px));
+  max-height:min(88dvh,calc(100% - 8px));
+  margin:0;
+  padding:16px;
+  border-radius:20px;
+  transform-origin:50% 50%;
+}
+html.ws-nurse .sheet.ws-med-form-sheet.sheet-enter .box.ws-med-form,
+html.ws-nurse .sheet.ws-pick-clean.sheet-enter .box.ws-med-form{
+  animation:sheetZoomIn .22s cubic-bezier(.16,1,.3,1) both;
+}
+html.ws-nurse .sheet.ws-med-form-sheet.sheet-leave .box.ws-med-form,
+html.ws-nurse .sheet.ws-pick-clean.sheet-leave .box.ws-med-form{
+  animation:sheetZoomOut .17s cubic-bezier(.4,0,1,1) both;
+}
+html.ws-nurse .ws-med-form{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+html.ws-nurse .ws-med-form .med-sec{margin:0}
+html.ws-nurse .ws-med-form .med-sec .tiny{
+  margin:0 0 6px;
+  font-size:10.5px;
+  font-weight:800;
+  letter-spacing:.07em;
+  color:var(--muted);
+}
+html.ws-nurse .ws-med-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+html.ws-nurse .ws-med-head-id{min-width:0;flex:1 1 auto}
+html.ws-nurse .ws-med-head-id b{
+  display:block;
+  font-size:16.5px;
+  font-weight:800;
+  line-height:1.2;
+  letter-spacing:-.02em;
+  color:var(--ink);
+}
+html.ws-nurse .ws-med-ctx{
+  margin:2px 0 0!important;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+html.ws-nurse .ws-med-close{
+  flex:none;
+  width:30px;
+  height:30px;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--panel2);
+  color:var(--muted);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .10s ease;
+}
+html.ws-nurse .ws-med-close:active{transform:scale(.94);color:var(--ink)}
+html.ws-nurse .ws-med-form .obs-med-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,38%);
+  gap:8px;
+}
+html.ws-nurse .ws-med-form .obs-med-grid input{
+  min-height:44px;
+  padding:8px 11px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:var(--panel2);
+  color:var(--ink);
+  font-size:15px;
+  font-weight:600;
+  transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease;
+}
+html.ws-nurse .ws-med-form .obs-med-grid input:focus{
+  outline:none;
+  background:var(--panel);
+  border-color:var(--teal);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 16%,transparent);
+}
+html.ws-nurse .ws-med-form .med-ac-wrap .med-suggest{z-index:20}
+html.ws-nurse .ws-med-dose-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin-top:7px;
+}
+html.ws-nurse .ws-med-dose-chips:empty{display:none;margin:0}
+html.ws-nurse .ws-med-chip{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:28px;
+  padding:3px 10px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--panel2);
+  color:var(--ink);
+  font:inherit;
+  font-size:12px;
+  font-weight:650;
+  cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .10s ease;
+}
+html.ws-nurse .ws-med-chip:active{transform:scale(.96)}
+html.ws-nurse .ws-med-chip.on{
+  background:var(--teal);
+  border-color:var(--teal);
+  color:var(--btn-ink,#fff);
+}
+html.ws-nurse .ws-med-sec-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:6px;
+}
+html.ws-nurse .ws-med-sec-row .tiny{margin:0!important}
+html.ws-nurse .ws-med-taper-link{
+  border:0;
+  background:transparent;
+  padding:0;
+  color:var(--teal);
+  font:inherit;
+  font-size:11.5px;
+  font-weight:700;
+  cursor:pointer;
+}
+html.ws-nurse .ws-custom-freq{display:flex;flex-direction:column;gap:12px}
+html.ws-nurse .ws-custom-grid-card{
+  padding:11px;
+  border-radius:14px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+}
+html.ws-nurse .ws-custom-freq .freq-step-row input{
+  min-height:40px;
+  background:var(--panel)!important;
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+html.ws-nurse .ws-custom-freq .freq-step-row input:focus{
+  background:var(--panel)!important;
+  border-color:var(--teal);
+  outline:none;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 15%,transparent);
+}
+html.ws-nurse .ws-custom-step-bar{
+  display:flex;
+  align-items:center;
+  margin-top:8px;
+}
+html.ws-nurse .ws-custom-freq-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding-top:10px;
+  border-top:1px solid var(--line);
+}
+html.ws-nurse .ws-custom-apply{
+  flex:none;
+  min-width:88px;
+  min-height:40px;
+  border-radius:11px;
+  font-weight:750;
+}
+html.ws-nurse .ws-custom-freq .freq-grid-head .freq-days-lbl{color:#2563eb}
+html.ws-nurse .ws-custom-freq .freq-step-row input[data-fcol="days"]{
+  background:#eff6ff!important;
+  border-color:#bfdbfe;
+}
+html.ws-nurse .ws-custom-freq .freq-step-row input:focus{
+  border-color:#2563eb!important;
+  box-shadow:0 0 0 3px rgba(37,99,235,.16)!important;
+}
+html.ws-nurse .ws-med-pills{
+  display:grid;
+  gap:6px;
+}
+html.ws-nurse .ws-med-pills-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+html.ws-nurse .ws-med-pills-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.ws-nurse .ws-med-pill{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  min-width:0;
+  min-height:36px;
+  padding:4px 6px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel2);
+  color:var(--ink);
+  font:inherit;
+  font-size:12.5px;
+  font-weight:680;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .10s ease;
+}
+html.ws-nurse .ws-med-pill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.ws-nurse .ws-med-pill .caret{font-size:10px;opacity:.75;flex:none}
+html.ws-nurse .ws-med-pill:active{transform:scale(.96)}
+html.ws-nurse .ws-med-pill.on{
+  background:var(--teal);
+  border-color:var(--teal);
+  color:var(--btn-ink,#fff);
+}
+html.ws-nurse .ws-med-freq-note{
+  margin-top:6px;
+  padding:6px 9px;
+  border-radius:9px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  font-size:12px;
+  font-weight:600;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+html.ws-nurse .ws-med-freq-note[hidden]{display:none}
+html.ws-nurse .ws-med-foot{padding-top:2px}
+html.ws-nurse .ws-med-submit{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:10px;
+  min-height:46px!important;
+  padding:0 15px!important;
+  border-radius:13px!important;
+  font-size:14.5px!important;
+  font-weight:750!important;
+}
+html.ws-nurse .ws-med-submit small{
+  font-size:12px;
+  font-weight:650;
+  opacity:.9;
+  padding:2px 8px;
+  border-radius:999px;
+  background:rgba(255,255,255,.18);
+  white-space:nowrap;
+}
+html.ws-nurse .ws-med-submit small:empty{display:none}
+html.ws-nurse .ws-med-pill.on,
+html.ws-nurse .ws-med-chip.on{
+  background:#2563eb!important;
+  border-color:#2563eb!important;
+  color:#ffffff!important;
+}
+html.ws-nurse .ws-med-taper-link{color:#2563eb}
+html.ws-nurse .ws-med-form .obs-med-grid input:focus{
+  border-color:#2563eb!important;
+  box-shadow:0 0 0 3px rgba(37,99,235,.16)!important;
+}
+@media (hover:hover){
+  html.ws-nurse .ws-med-close:hover{background:var(--panel);color:var(--ink)}
+  html.ws-nurse .ws-med-pill:not(.on):hover,html.ws-nurse .ws-med-chip:not(.on):hover{border-color:#93c5fd;background:#eff6ff}
+}
+@media (max-width:360px){
+  html.ws-nurse:not(.ws-resident-tablet) .sheet.ws-med-form-sheet .box.ws-med-form{padding:13px 12px}
+  html.ws-nurse .ws-med-pill{min-height:34px;font-size:11.5px;padding:4px}
+}
+@media (prefers-reduced-motion:reduce){
+  html.ws-nurse .ws-med-close,html.ws-nurse .ws-med-chip,html.ws-nurse .ws-med-pill,html.ws-nurse .ws-med-form .obs-med-grid input{transition:none!important}
+  html.ws-nurse .sheet.ws-med-form-sheet.sheet-enter .box.ws-med-form,
+  html.ws-nurse .sheet.ws-med-form-sheet.sheet-leave .box.ws-med-form{animation:none!important}
 }
 </style>
 <style id="dis-wizard-v1">

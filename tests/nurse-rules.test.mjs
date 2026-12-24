@@ -2568,16 +2568,24 @@ test('Nurse round rows show Given and Not given, and Not given opens anchored re
   assert.equal(exBoxStyle.left, '60px'); // 356 - 296
   assert.equal(exBoxStyle.top, '382px'); // 376 + 6
 
-  // 2. Already-recorded slot opens edit modal with status chips and Reset back to Due
+  // 2. Already-recorded slot in MAR chart opens compact trigger-anchored status popover (no reasons/remarks)
   curStatus = 'refused';
   curRemarks = 'Refused by patient';
   testCtx.nurseOpenExcept('p1', 'o1', 'am', mockTrigger);
-  assert.equal(testCtx.ui.nuExAnchor, null);
-  assert.ok(testCtx.ui.sheet.includes('nurse-ex-sheet'));
+  assert.equal(testCtx.ui.nuExAnchor.key, 'p1|o1|am');
+  assert.ok(testCtx.ui.sheet.includes('nurse-ex-edit-popover'));
+  assert.ok(testCtx.ui.sheet.includes('nurse-ex-status-grid'));
+  assert.ok(testCtx.ui.sheet.includes("nurseQuickException('p1','o1','am','given','')"));
+  assert.ok(testCtx.ui.sheet.includes("nurseQuickException('p1','o1','am','held','')"));
   assert.ok(testCtx.ui.sheet.includes('Reset back to Due'));
+  assert.ok(!testCtx.ui.sheet.includes('REASON / REMARKS'));
+  assert.ok(!testCtx.ui.sheet.includes('Remarks (optional)'));
+  assert.ok(!testCtx.ui.sheet.includes('nuExRem'));
+  assert.ok(!testCtx.ui.sheet.includes('Save dose status'));
 
-  // 3. Round card HTML uses Given and Not given (not Give / ⋯)
-  assert.match(html, /class="btn sm nurse-give-btn" onclick="nurseTapGive\('\$\{p\.id\}','\$\{o\.id\}','\$\{it\.slot\}',false\)">Given<\/button><button type="button" class="btn ghost sm nurse-more-btn" data-med-except="\$\{esc\(p\.id\)\}\|\$\{esc\(o\.id\)\}\|\$\{esc\(it\.slot\)\}"[^>]*>Not given<\/button>/);
+  // 3. Round card HTML uses Give and Not given, and MAR cells pass `this` + data-med-except for anchoring
+  assert.match(html, /class="btn sm nurse-give-btn" onclick="nurseTapGive\('\$\{p\.id\}','\$\{o\.id\}','\$\{it\.slot\}',false\)">Give<\/button><button type="button" class="btn ghost sm nurse-more-btn" data-med-except="\$\{esc\(p\.id\)\}\|\$\{esc\(o\.id\)\}\|\$\{esc\(it\.slot\)\}"[^>]*>Not given<\/button>/);
+  assert.match(html, /data-med-except="\$\{esc\(pid\)\}\|\$\{esc\(o\.id\)\}\|\$\{esc\(slotKey\)\}"[^>]*onclick="nurseOpenExcept\('\$\{pid\}','\$\{o\.id\}','\$\{slotKey\}',this\)"/);
   assert.match(html, /function r151After\(\)[\s\S]{0,220}nursePlaceExceptMenu\(\)/);
 });
 
@@ -2643,6 +2651,7 @@ test('Nurse undo turns the primary action button into Undo for 5 seconds and rem
   const snips = [
     html.match(/const esc=s=>[^\n]+/)?.[0],
     html.match(/const NURSE_UNDO_ICO=[^\n]+/)?.[0],
+    html.match(/const NURSE_TICK_ICO=[^\n]+/)?.[0],
     html.match(/function nursePushUndo\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
     html.match(/function nurseActiveUndo\(\)\{[\s\S]*?\n\}/)?.[0],
     html.match(/function nurseUndoDelayMs\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
@@ -2723,12 +2732,12 @@ test('Nurse undo turns the primary action button into Undo for 5 seconds and rem
     },
   }, 'am', false);
   assert.ok(slotCard.includes('Inj thiamine'));
-  assert.ok(slotCard.includes('class="btn sm nurse-give-btn is-undo"'));
+  assert.ok(slotCard.includes('class="btn sm nurse-give-btn is-undo is-undo-given"'));
   assert.ok(slotCard.includes('onclick="nursePerformUndo()"'));
-  assert.ok(slotCard.includes('✓ Given'));
+  assert.ok(slotCard.includes('Given</span>'));
   assert.ok(slotCard.indexOf('Inj thiamine') < slotCard.indexOf('Inj diclofenac'), 'Row order must stay preserved during 5s undo window');
 
-  // 3. Give SOS button itself becomes Undo
+  // 3. Give SOS button itself becomes green Undo with tick, and stays green with tick after 5s
   testCtx.nursePushUndo('Given SOS Inj nedol:phenargan', [{ id: 'dsos', order: testCtx.S.orders[2] }], { kind: 'sos', pid: 'p1', oid: 'o3', slotKey: 'sos', actionStatus: 'given' });
   const sosCard = testCtx.nurseRoundCardHtml({
     p: { id: 'p1', name: 'Ranjay Sundi' },
@@ -2743,10 +2752,10 @@ test('Nurse undo turns the primary action button into Undo for 5 seconds and rem
       hasAlert: false,
     },
   }, 'am', false);
-  assert.ok(sosCard.includes('class="nurse-sos-btn is-undo"'));
+  assert.ok(sosCard.includes('class="nurse-sos-btn is-undo is-undo-given"'));
   assert.ok(!sosCard.includes('>Give SOS<'));
 
-  // 4. Give all button itself becomes Undo (N)
+  // 4. Give all button itself becomes green Undo (N) with tick
   testCtx.nursePushUndo('Given 2 doses', [{ id: 'd1', order: testCtx.S.orders[0] }, { id: 'd2', order: testCtx.S.orders[1] }], { kind: 'giveall', pid: 'p1' });
   const giveAllCard = testCtx.nurseRoundCardHtml({
     p: { id: 'p1', name: 'Ranjay Sundi' },
@@ -2761,13 +2770,691 @@ test('Nurse undo turns the primary action button into Undo for 5 seconds and rem
       hasAlert: false,
     },
   }, 'am', false);
-  assert.ok(giveAllCard.includes('nurse-giveall-btn is-undo'));
+  assert.ok(giveAllCard.includes('nurse-giveall-btn is-undo is-undo-given'));
   assert.ok(giveAllCard.includes('Undo (2)'));
 
-  // 5. Expires after 5000ms
+  // 5. Expires after 5000ms and completed/SOS-given buttons render green with tick
   nowTs += 5000;
   assert.equal(testCtx.nurseActiveUndo(), null);
   scheduledFn();
   assert.equal(testCtx.ui.nuUndo, null);
   assert.equal(renderCalls, 1);
+
+  testCtx.prnStats = () => ({ last: { at: '2026-12-24T10:00:00Z' }, today: 1 });
+  const doneCard = testCtx.nurseRoundCardHtml({
+    p: { id: 'p1', name: 'Ranjay Sundi' },
+    b: { no: 'D-01' },
+    safety: {},
+    round: {
+      dueItems: [],
+      doneItems: [{ id: 'd1', order: testCtx.S.orders[0], slot: 'am', status: 'given', dose: { givenAt: '2026-12-24T04:30:00Z' }, npoOralWarn: false }],
+      sosOrders: [{ order: testCtx.S.orders[2] }],
+      customOrders: [],
+      pausedOrders: [],
+      hasAlert: false,
+    },
+  }, 'am', true);
+  assert.ok(doneCard.includes('class="mar-cell given"'));
+  assert.ok(doneCard.includes('class="nurse-sos-btn is-given"'));
+  assert.ok(doneCard.includes('<span>Given</span>'));
+  assert.match(html, /html\.ws-nurse \.mar-cell\.given\{background:#16a34a!important;border-color:#15803d!important;color:#ffffff!important\}/);
+  assert.match(html, /html\.ws-nurse \.is-undo\.is-undo-given/);
+});
+
+test('Nurse Scheduled Medications MAR chart adapts cleanly to narrow mobile widths without horizontal overflow', () => {
+  assert.match(html, /@media \(max-width:520px\)\{[\s\S]*html\.ws-nurse \.mar-table tr\{[\s\S]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(html, /html\.ws-nurse \.mar-table td\.mar-slot::before\{[\s\S]*content:attr\(data-slot-lbl\)/);
+  assert.match(html, /class="mar-slot" data-slot-lbl="\$\{esc\(\(NURSE_SLOT_META\[sk\]&&NURSE_SLOT_META\[sk\]\.shortLabel\)\|\|sk\)\}"/);
+  assert.match(html, /\.nurse-mar-add\{flex:none;white-space:nowrap\}/);
+});
+
+test('Nurse header hides display name from greeting and renders generic nurse profile avatar', () => {
+  const fnMatch = html.match(/function nurseShell\(inner\)\{[\s\S]*?\n\}/);
+  assert.ok(fnMatch, 'nurseShell must exist in index.html');
+  const testCtx = {
+    esc: (s) => String(s ?? ''),
+    user: () => ({ id: 'n1', username: 'sister', displayName: 'Sister', role: 'nurse' }),
+    route: { page: 'home', id: null },
+    patient: () => null,
+    bedObj: () => null,
+    statusClass: () => 'live',
+    statusLabel: () => 'Live',
+    statusDot: () => '<span class="dot"></span>',
+    greet: () => 'Good morning',
+    homeSyncSlot: () => '<span id="home-sync"></span>',
+    nurseNavHtml: () => '<nav></nav>',
+    stampSheetEnter: (s) => s,
+    pickOverlay: () => '',
+    confirmOverlay: () => '',
+    busyVeil: () => '',
+    BACK_ICON: '',
+    ui: {},
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(fnMatch[0], testCtx);
+
+  const out = testCtx.nurseShell('<div>Body</div>');
+  assert.ok(out.includes('nurse-home-avatar'));
+  assert.ok(out.includes('nurseBgGrad') && out.includes('#ef4444') && out.includes('#0ea5e9') && out.includes('#fcd5b5'), 'Nurse avatar SVG should render multi-colour nurse portrait');
+  assert.ok(out.includes('<b>Good morning</b>'));
+  assert.ok(!out.includes('Sister'), 'Nurse display name must not appear in home header greeting');
+  assert.ok(!out.includes('photoFace('), 'Nurse home header should use generic nurse avatar instead of personal photo/initials');
+});
+
+test('Nurse bottom navigation renames Patients tab to Charts with chart icon', () => {
+  const navMatch = html.match(/function nurseNavHtml\(\)\{[\s\S]*?\n\}/);
+  assert.ok(navMatch, 'nurseNavHtml must exist in index.html');
+  assert.ok(html.includes('medchart:'), 'WS_ICON_DETAILS must define medchart icon');
+  const testCtx = {
+    route: { page: 'patients', id: null },
+    nurseIstDay: () => '2026-12-24',
+    nurseRoundStats: () => ({ dueCur: 5 }),
+    ico: (name) => `<i data-ico="${name}"></i>`,
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(navMatch[0], testCtx);
+  const navOut = testCtx.nurseNavHtml();
+  assert.ok(navOut.includes('data-ico="medchart"'));
+  assert.ok(navOut.includes('<span class="lbl">Charts</span>'));
+  assert.ok(!navOut.includes('<span class="lbl">Patients</span>'));
+});
+
+test('IST slot time restriction blocks premature dose entry in morning while keeping same-day open/catch-up and SOS unrestricted', () => {
+  const { nurseSlotTimeWindow } = ctx;
+  assert.equal(typeof nurseSlotTimeWindow, 'function');
+
+  // 1. Morning 08:30 IST on 2026-12-24: AM open; Noon/Eve/HS locked
+  const amNow = Date.parse('2026-12-24T08:30:00+05:30');
+  assert.equal(nurseSlotTimeWindow('am', '2026-12-24', amNow).allowed, true);
+  const pmEarly = nurseSlotTimeWindow('pm', '2026-12-24', amNow);
+  assert.equal(pmEarly.allowed, false);
+  assert.equal(pmEarly.reason, 'too-early');
+  assert.equal(pmEarly.unlockLabel, '12:00 PM');
+  assert.equal(pmEarly.message, 'Noon dose opens at 12:00 PM IST');
+
+  const eveEarly = nurseSlotTimeWindow('eve', '2026-12-24', amNow);
+  assert.equal(eveEarly.allowed, false);
+  assert.equal(eveEarly.reason, 'too-early');
+  assert.equal(eveEarly.unlockLabel, '5:00 PM');
+  assert.equal(eveEarly.message, 'Evening dose opens at 5:00 PM IST');
+
+  const hsEarly = nurseSlotTimeWindow('hs', '2026-12-24', amNow);
+  assert.equal(hsEarly.allowed, false);
+  assert.equal(hsEarly.unlockLabel, '9:00 PM');
+
+  // Unscheduled SOS / custom always allowed
+  assert.equal(nurseSlotTimeWindow('sos', '2026-12-24', amNow).allowed, true);
+  assert.equal(nurseSlotTimeWindow('custom', '2026-12-24', amNow).allowed, true);
+
+  // 2. Exact boundary minute transitions in IST (Noon 12:00, Eve 17:00, HS 21:00)
+  assert.equal(nurseSlotTimeWindow('pm', '2026-12-24', Date.parse('2026-12-24T11:59:00+05:30')).minutesUntil, 1);
+  assert.equal(nurseSlotTimeWindow('pm', '2026-12-24', Date.parse('2026-12-24T12:00:00+05:30')).allowed, true);
+  assert.equal(nurseSlotTimeWindow('eve', '2026-12-24', Date.parse('2026-12-24T16:59:00+05:30')).minutesUntil, 1);
+  assert.equal(nurseSlotTimeWindow('eve', '2026-12-24', Date.parse('2026-12-24T17:00:00+05:30')).allowed, true);
+  assert.equal(nurseSlotTimeWindow('hs', '2026-12-24', Date.parse('2026-12-24T20:59:00+05:30')).minutesUntil, 1);
+  assert.equal(nurseSlotTimeWindow('hs', '2026-12-24', Date.parse('2026-12-24T21:00:00+05:30')).allowed, true);
+
+  // 3. Late same-day catch-up allowed; future dates blocked; past dates allowed
+  assert.equal(nurseSlotTimeWindow('am', '2026-12-24', Date.parse('2026-12-24T21:30:00+05:30')).allowed, true);
+  assert.equal(nurseSlotTimeWindow('eve', '2026-12-24', Date.parse('2026-12-24T23:30:00+05:30')).allowed, true);
+  assert.equal(nurseSlotTimeWindow('am', '2026-12-25', Date.parse('2026-12-24T21:30:00+05:30')).reason, 'future-day');
+  assert.equal(nurseSlotTimeWindow('hs', '2026-12-23', amNow).allowed, true);
+
+  // 4. Integrated UI, Give all filtering & write guards running real code at 09:00 IST
+  const fakeMs = Date.parse('2026-12-24T09:00:00+05:30');
+  class MockDate extends Date {
+    constructor(...args) { super(args.length ? args[0] : fakeMs); }
+    static now() { return fakeMs; }
+    static parse(s) { return Date.parse(s); }
+    static UTC(...a) { return Date.UTC(...a); }
+  }
+  const snips = [
+    m[1],
+    html.match(/const NURSE_EXCEPT_REASONS=[^\n]+/)?.[0],
+    html.match(/const NURSE_EXCEPT_REASON_STATUS=[^\n]+/)?.[0],
+    html.match(/const NURSE_STATUS_META=[^\n]+/)?.[0],
+    html.match(/const NURSE_UNDO_ICO=[^\n]+/)?.[0],
+    html.match(/const NURSE_TICK_ICO=[^\n]+/)?.[0],
+    html.match(/const NURSE_LOCK_ICO=[^\n]+/)?.[0],
+    html.match(/function nurseGuardSlotAction\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseApplyDoseChange\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseTapGive\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseTapSos\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseQuickException\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseOpenExcept\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseOpenGiveAll\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseConfirmGiveAll\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseSlotPillHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseSosDoseText\(o\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseRoundCardHtml\(entry,slot,showDone\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'All nurse time-guard UI & action helpers must be extractable from index.html');
+
+  const toasts = [];
+  const queued = [];
+  const testCtx = {
+    Date: MockDate,
+    Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Error,
+    NURSE_EXCEPT_REASONS: [],
+    NURSE_EXCEPT_REASON_STATUS: {},
+    esc: (s) => String(s ?? ''),
+    uid: (p) => `${p}_test_${queued.length + 1}`,
+    now: () => '2026-12-24T03:30:00Z',
+    needMedWrite: () => true,
+    patient: (pid) => testCtx.S.patients.find((x) => x.id === pid),
+    bedObj: () => ({ no: 'D-01' }),
+    bedNoOf: () => 'D-01',
+    r17Ops: () => [],
+    nurseSafetyFor: () => ({ npo: false, tags: [] }),
+    nurseActiveSlot: () => testCtx.ui.nuSlot || 'am',
+    nurseFormatSlotQty: () => '',
+    nursePatientHeaderHtml: () => '<div>Head</div>',
+    nurseSafetyChipsHtml: () => '',
+    freqShort: (f) => f,
+    freqCustomOf: () => '',
+    prnLabel: () => 'SOS',
+    prnStats: () => ({ last: null, today: 0 }),
+    rel: () => '',
+    stamp: () => '09:00',
+    toast: (msg, kind) => { toasts.push({ msg, kind }); },
+    qDose: (d) => { queued.push(d); },
+    ev: () => {},
+    dismissOverlay: () => { testCtx.ui.sheet = ''; },
+    nursePushUndo: () => {},
+    nurseSnapshotDose: (d) => (d ? Object.assign({}, d) : null),
+    nurseActiveUndo: () => null,
+    nurseUndoDelayMs: () => 0,
+    save: () => {},
+    render: () => {},
+    nurseSyncTrigger: () => {},
+    S: {
+      userId: 'n1',
+      patients: [{ id: 'p1', name: 'Ranjay Sundi', status: 'admitted' }],
+      orders: [
+        { id: 'o1', pid: 'p1', drug: 'Inj thiamine', dose: '100mg', route: 'IM', freq: 'BD', start: '2026-12-23', status: 'active' },
+        { id: 'o2', pid: 'p1', drug: 'Inj lorazepam', dose: '1amp', route: 'IV', freq: 'TDS + SOS', start: '2026-12-23', status: 'active' },
+      ],
+      doses: [],
+    },
+    ui: { nuSlot: 'all', sheet: '' },
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(snips.join('\n'), testCtx);
+
+  // Round built at 09:00 IST on All tab has 2 unlocked AM items and 3 locked Noon/Eve/HS items
+  const round = testCtx.nurseBuildPatientRound(testCtx.S.patients[0], { no: 'D-01' }, testCtx.S.orders, testCtx.S.doses, [], {}, { today: '2026-12-24', slot: 'all' });
+  const unlocked = round.dueItems.filter((it) => !it.slotLocked);
+  const locked = round.dueItems.filter((it) => it.slotLocked);
+  assert.equal(unlocked.length, 2);
+  assert.equal(locked.length, 3);
+
+  // Round card counts only unlocked items in Give all (2) and renders locked indicator on Eve rows
+  const allCard = testCtx.nurseRoundCardHtml({ p: testCtx.S.patients[0], b: { no: 'D-01' }, safety: {}, round }, 'all', false);
+  assert.ok(allCard.includes('Give all (2)'), 'Give all must only include currently unlocked slots');
+  assert.ok(allCard.includes('nurse-locked-btn') && allCard.includes('Opens 5:00 PM'));
+
+  const eveRound = testCtx.nurseBuildPatientRound(testCtx.S.patients[0], { no: 'D-01' }, testCtx.S.orders, testCtx.S.doses, [], {}, { today: '2026-12-24', slot: 'eve' });
+  const eveCard = testCtx.nurseRoundCardHtml({ p: testCtx.S.patients[0], b: { no: 'D-01' }, safety: {}, round: eveRound }, 'eve', false);
+  assert.ok(!eveCard.includes('Give all ('), 'Future-slot round must not show Give all button');
+  assert.ok(!eveCard.includes('>Give<'), 'Future-slot round must not render active Give buttons');
+
+  // MAR table cells lock Eve at 09:00 IST while leaving AM Due
+  const amPill = testCtx.nurseSlotPillHtml(testCtx.S.orders[0], 'p1', 'am', '2026-12-24', {});
+  const evePill = testCtx.nurseSlotPillHtml(testCtx.S.orders[0], 'p1', 'eve', '2026-12-24', {});
+  assert.ok(amPill.includes('mar-cell due'));
+  assert.ok(evePill.includes('mar-cell locked') && evePill.includes('5 PM'));
+
+  // Action guards block premature Give, Not given, and forced Give all selection, while allowing AM and SOS
+  testCtx.nurseTapGive('p1', 'o1', 'eve', false);
+  assert.equal(testCtx.S.doses.length, 0);
+  assert.match(toasts[toasts.length - 1].msg, /Evening dose opens at 5:00 PM IST/);
+
+  testCtx.nurseQuickException('p1', 'o1', 'eve', 'held', 'Held');
+  testCtx.nurseOpenExcept('p1', 'o1', 'eve', null);
+  assert.equal(testCtx.S.doses.length, 0);
+  assert.equal(testCtx.ui.sheet, '');
+
+  testCtx.nurseOpenGiveAll('p1');
+  assert.deepEqual(Object.keys(testCtx.ui.nuGiveAllSel).sort(), ['o1|am', 'o2|am']);
+  testCtx.ui.nuGiveAllSel['o1|eve'] = true; // simulated stale/tampered selection
+  testCtx.nurseConfirmGiveAll('p1');
+  assert.equal(testCtx.S.doses.some((d) => d.id.endsWith('_eve')), false);
+  assert.equal(testCtx.S.doses.filter((d) => d.status === 'given').length, 2);
+
+  // Unscheduled SOS works in the morning
+  testCtx.nurseTapSos('p1', 'o2', false);
+  assert.equal(testCtx.S.doses.some((d) => d.id.startsWith('d_test_') && d.status === 'given'), true);
+});
+
+test('Add drug modal provides clean header, inline 1-tap route/frequency/dose pills, state reset, and empty validation', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const WS_MED_QUICK_ROUTES=[^\n]+/)?.[0],
+    html.match(/const WS_MED_QUICK_FREQS=[^\n]+/)?.[0],
+    html.match(/function wsMedDoseChipsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedPickDose\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedSyncSheetUi\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedSyncSheetExtras\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedQuickPick\([\s\S]*?\n\}/)?.[0],
+    html.match(/function medSheetHtml\(pid\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function openMedForm\(pid\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function addMed\(pid\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'All Add Drug modal helpers must be extractable from index.html');
+
+  const toasts = [];
+  let focusedId = '';
+  const domVals = { md: '', mds: '', mroute: 'PO', mfreq: 'OD' };
+  const testCtx = {
+    Math, Array, Object, String, Number, Boolean, Date,
+    MED_ROUTES: [['PO', 'PO'], ['IM', 'IM'], ['IV', 'IV'], ['SC', 'SC'], ['inhale', 'Inhale']],
+    MED_FREQS: [['OD', 'OD'], ['BD', 'BD'], ['TDS', 'TDS'], ['HS', 'HS']],
+    S: { userId: 'n1', orders: [] },
+    ui: { fields: { mroute: 'IV', mfreq: 'HS' } },
+    needMedWrite: () => true,
+    patient: () => ({ id: 'p1', name: 'Bitu Chauhan' }),
+    bedNoOf: () => 'D-02',
+    val: (id) => (testCtx.ui.fields[id] != null ? String(testCtx.ui.fields[id]) : domVals[id] || ''),
+    labelOf: (rows, v) => ((rows || []).find((r) => r[0] === v) || [])[1] || '—',
+    freqLabel: (f) => (f === '1-0-1' ? 'Morning 1 · Night 1' : f),
+    freqIsCustom: (f) => !['OD', 'BD', 'TDS', 'QID', 'HS', 'SOS', 'STAT'].includes(f),
+    findMedEntryForDose: (d) => (/olanzapine/i.test(d) ? { name: 'Tab. Olanzapine', route: 'PO', doses: ['2.5mg', '5mg', '10mg'] } : null),
+    medInputsGridHtml: (cfg) => `<input id="${cfg.drugId}" value="${cfg.drugVal}" /><input id="${cfg.doseId}" value="${cfg.doseVal}" />`,
+    setMedPickerSilent: (id, v) => { testCtx.ui.fields[id] = v; domVals[id] = v; },
+    syncMedInputsFromWrap: () => {},
+    medDupOf: () => null,
+    medLineTxt: (x) => x.drug,
+    uid: () => 'o_new',
+    now: () => '2026-12-24T06:30:00Z',
+    ev: () => {},
+    qOrder: () => {},
+    qStatSlot: () => {},
+    runWhenReady: (_k, _key, fn) => true,
+    flushPending: () => Promise.resolve(),
+    save: () => {},
+    render: () => {},
+    setBusy: () => {},
+    toast: (msg, kind) => { toasts.push({ msg, kind }); },
+    document: {
+      getElementById: (id) => {
+        if (id === 'md' || id === 'mds') return { value: domVals[id] || '', focus: () => { focusedId = id; }, closest: () => null };
+        return null;
+      },
+    },
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(snips.join('\n'), testCtx);
+
+  // 1. openMedForm resets stale route/frequency and renders clean contextual header + inline pills
+  testCtx.openMedForm('p1');
+  assert.equal(testCtx.ui.fields.mroute, undefined);
+  assert.equal(testCtx.ui.fields.mfreq, undefined);
+  assert.ok(testCtx.ui.sheet.includes('Add medication'));
+  assert.ok(testCtx.ui.sheet.includes('D-02 · Bitu Chauhan'));
+  assert.ok(testCtx.ui.sheet.includes('ws-med-close'));
+  assert.ok(testCtx.ui.sheet.includes("wsMedQuickPick('mroute','IM')"));
+  assert.ok(testCtx.ui.sheet.includes("wsMedQuickPick('mfreq','BD')"));
+  assert.ok(!testCtx.ui.sheet.includes('Taper / custom'), 'Avoid duplicate taper link alongside Custom button');
+  assert.ok(testCtx.ui.sheet.includes('Custom'));
+
+  // 2. Empty drug shows helpful prompt & focuses drug input
+  testCtx.addMed('p1');
+  assert.equal(focusedId, 'md');
+  assert.equal(toasts[toasts.length - 1].msg, 'Enter a drug name');
+
+  // 3. Dose quick chips appear when drug matches catalog & 1-tap picks apply cleanly
+  const chipsHtml = testCtx.wsMedDoseChipsHtml('Tab. Olanzapine', '10mg');
+  assert.ok(chipsHtml.includes("wsMedPickDose('10mg')"));
+  assert.ok(chipsHtml.includes('ws-med-chip on'));
+
+  testCtx.wsMedQuickPick('mroute', 'IM');
+  testCtx.wsMedQuickPick('mfreq', 'BD');
+  assert.equal(testCtx.ui.fields.mroute, 'IM');
+  assert.equal(testCtx.ui.fields.mfreq, 'BD');
+  assert.ok(testCtx.ui.sheet.includes('IM · BD'));
+
+  testCtx.ui.fields.md = 'Inj. Thiamine';
+  testCtx.ui.fields.mds = '100mg';
+  testCtx.addMed('p1');
+  assert.equal(testCtx.S.orders.length, 1);
+  assert.deepEqual(
+    { drug: testCtx.S.orders[0].drug, dose: testCtx.S.orders[0].dose, route: testCtx.S.orders[0].route, freq: testCtx.S.orders[0].freq },
+    { drug: 'Inj. Thiamine', dose: '100mg', route: 'IM', freq: 'BD' }
+  );
+  assert.match(html, /html\.ws-nurse:not\(\.ws-resident-tablet\) \.sheet\.ws-med-form-sheet/);
+
+  // 4. Custom frequency popup opened from Add drug omits duplicate OD/BD/TDS/QID/HS & shows open taper grid + other schedules
+  const freqSnips = [
+    m[1],
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const escAttr=s=>[^\n]+/)?.[0],
+    `const MED_FREQ_CUSTOM_MAX=400;`,
+    `const MED_FREQ_REGULAR=[["OD","OD"],["ODCM","ODCM"],["BD","BD"],["TDS","TDS"],["QID","QID"],["HS","HS"],["weekly","Weekly"],["monthly","Monthly"]];`,
+    `const MED_FREQ_ADDONS=[["SOS","SOS"],["PRN","PRN"],["STAT","STAT"]];`,
+    html.match(/function freqParts\(f\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function freqCompose\(p\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function freqLabel\(f\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function freqGridTokenNorm\(v\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function freqGridParse\(raw\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function freqEmptyGridRow\(\)\{[^\n]+\}/)?.[0],
+    html.match(/function freqGridHasAny\(rows\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function freqGridAnalyze\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqPickDraftInit\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqGridRowsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqGridHintsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqPickState\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqCustomPickHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function pickOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function openPick\(id\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(freqSnips.every(Boolean), 'Custom frequency modal helpers must be extractable from index.html');
+  const freqCtx = {
+    Math, Array, Object, String, Number, Boolean, RegExp,
+    ui: {
+      fields: { mfreq: 'BD' },
+      pickDefs: { mfreq: { rows: [['OD', 'OD'], ['ODCM', 'ODCM'], ['BD', 'BD'], ['TDS', 'TDS'], ['QID', 'QID'], ['HS', 'HS'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], title: 'Custom frequency', freq: true, customOnly: true } },
+    },
+    val: (id) => (freqCtx.ui.fields[id] || ''),
+    snapshotMedInputs: () => {},
+    render: () => {},
+    toast: () => {},
+    freqPickHtml: () => 'OLD_FULL_MENU',
+    pickGridCols: () => 2,
+    freqIsCustom: (f) => !['OD', 'BD', 'TDS', 'QID', 'HS', 'SOS', 'STAT'].includes(f),
+  };
+  vm.createContext(freqCtx);
+  vm.runInContext(freqSnips.join('\n'), freqCtx);
+
+  freqCtx.openPick('mfreq');
+  const custOverlay = freqCtx.pickOverlay();
+  assert.equal(freqCtx.ui.pick.draft.cust, true, 'Custom frequency popup should open directly to taper/dose grid');
+  assert.ok(custOverlay.includes('wsCustomFreqPick'));
+  assert.ok(custOverlay.includes('ws-custom-grid-card'));
+  assert.ok(custOverlay.includes('freqCustSteps'));
+  assert.ok(custOverlay.includes('OTHER SCHEDULES'));
+  assert.ok(custOverlay.includes('>Weekly<') && custOverlay.includes('>Monthly<') && custOverlay.includes('>ODCM<') && custOverlay.includes('>PRN<'));
+  assert.ok(!custOverlay.includes('TAPER / DOSE GRID'));
+  assert.ok(!custOverlay.includes('Morn · Noon · Night · Days'));
+  assert.ok(!custOverlay.includes('data-freq-add'));
+  assert.ok(!custOverlay.includes('OLD_FULL_MENU'));
+  assert.ok(!custOverlay.includes('Regular schedule'));
+  assert.ok(!custOverlay.includes('Additional instructions'));
+});
+
+test('Sync status shows Synced instead of Synced just now and defaults to Online', () => {
+  const snips = [
+    html.match(/function liveOutboxCount\(\)[^\n]+/)?.[0],
+    html.match(/function failedOutboxCount\(\)[^\n]+/)?.[0],
+    html.match(/function statusLabel\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function statusChip\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function homeSyncText\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function r146T\(x\)\{[^\n]+\}/)?.[0],
+    html.match(/function r146Ago\(t\)\{[^\n]+\}/)?.[0],
+    html.match(/function r146SyncedAt\(\)\{[^\n]+\}/)?.[0],
+    html.match(/function r146SyncText\(\)\{[^\n]+\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'Sync status helpers must be extractable from index.html');
+
+  let nowTs = Date.parse('2026-12-24T06:50:00Z');
+  class MockDate extends Date {
+    constructor(...args) { super(args.length ? args[0] : nowTs); }
+    static now() { return nowTs; }
+    static parse(s) { return Date.parse(s); }
+  }
+  const syncCtx = {
+    Date: MockDate,
+    Math,
+    navigator: { onLine: true },
+    cloudStatus: 'live',
+    liveReady: true,
+    sessionTok: 'tok',
+    r146LastSync: 0,
+    Sync: { state: 'CONNECTED', lastRealtime: null },
+    myOutbox: () => [],
+    statusClass: () => 'live',
+    statusDot: () => '<span class="dot live"></span>',
+    esc: (s) => String(s ?? ''),
+  };
+  vm.createContext(syncCtx);
+  vm.runInContext(snips.join('\n'), syncCtx);
+
+  // 1. Default connected state before sync timestamp is Online
+  assert.equal(syncCtx.statusLabel(), 'Online');
+  assert.equal(syncCtx.homeSyncText(), 'Online');
+  assert.equal(syncCtx.r146SyncText(), 'Online');
+
+  // 2. Right after sync (< 60s), shows "Synced" (never "Synced just now")
+  syncCtx.r146LastSync = nowTs - 5000;
+  assert.equal(syncCtx.r146SyncText(), 'Synced');
+  assert.equal(syncCtx.homeSyncText(), 'Synced');
+  assert.ok(!syncCtx.homeSyncText().includes('just now'));
+
+  // 3. After >= 60s, shows elapsed sync age cleanly
+  syncCtx.r146LastSync = nowTs - 120000;
+  assert.equal(syncCtx.homeSyncText(), 'Synced 2 min ago');
+});
+
+test('Nurse Round slot selector shows only AM, Noon, Eve, and HS tabs without All option', () => {
+  const roundFn = html.match(/function nurseRoundView\(\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(roundFn, 'nurseRoundView must exist in index.html');
+  assert.match(roundFn, /const slotTabs=\[\["am","AM"\],\["pm","Noon"\],\["eve","Eve"\],\["hs","HS"\]\];/);
+  assert.doesNotMatch(roundFn, /\["all","All"\]/);
+  assert.match(html, /\.nurse-slot-tabs\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+
+  const activeFn = html.match(/function nurseActiveSlot\(\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(activeFn);
+  const slotCtx = {
+    ui: { nuSlot: 'all' },
+    NURSE_SLOT_KEYS: ['am', 'pm', 'eve', 'hs'],
+    nurseIstSlotNow: () => 'pm',
+  };
+  vm.createContext(slotCtx);
+  vm.runInContext(activeFn, slotCtx);
+  assert.equal(slotCtx.nurseActiveSlot(), 'pm');
+});
+
+test('Nurse patient card header places bed, name, age/sex, and Chart button in row 1 and full-width diagnosis in row 2', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/function nurseAgeSexText\(p\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nursePatientHeaderHtml\(p,b,opts\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'Patient header helpers must be extractable from index.html');
+
+  const hdrCtx = { String };
+  vm.createContext(hdrCtx);
+  vm.runInContext(snips.join('\n'), hdrCtx);
+
+  const out = hdrCtx.nursePatientHeaderHtml(
+    { id: 'p1', name: 'Ranjay Sundi', age: 25, sex: 'm', diagnosis: 'Alcohol induced delirium' },
+    { no: 'D-01' },
+    { actionHtml: '<button type="button" class="nurse-chart-go">Chart ›</button>', metaExtra: 'UHID-1 · Ward day 3' }
+  );
+
+  const row1End = out.indexOf('</div>\n    <p class="nurse-rcard-dx">');
+  assert.ok(out.includes('class="nurse-rcard-row1"'));
+  assert.ok(out.indexOf('class="nurse-bedno"') > out.indexOf('class="nurse-rcard-row1"'));
+  assert.ok(out.indexOf('class="nurse-agepill"') > out.indexOf('class="nurse-bedno"'));
+  assert.ok(out.indexOf('class="nurse-chart-go"') > out.indexOf('class="nurse-agepill"'));
+  assert.ok(row1End > out.indexOf('class="nurse-chart-go"'), 'Row 1 must close cleanly before diagnosis row');
+  assert.ok(out.indexOf('class="nurse-rcard-dx"') > row1End, 'Diagnosis sits on dedicated second row spanning full width');
+  assert.match(html, /\.nurse-rcard-head\{display:flex;flex-direction:column;/);
+  assert.match(html, /\.nurse-rcard-dx\{margin:0;width:100%;/);
+});
+
+test('Non-nurse roles preserve legacy sync copy, unrestricted charting, Add drug modal, pickers, and MAR edit sheet', () => {
+  // 1. Sync status for non-nurse returns Live / Ready / Synced just now
+  const syncSnips = [
+    html.match(/function liveOutboxCount\(\)[^\n]+/)?.[0],
+    html.match(/function failedOutboxCount\(\)[^\n]+/)?.[0],
+    html.match(/function statusLabel\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function statusChip\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function homeSyncText\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function r146T\(x\)\{[^\n]+\}/)?.[0],
+    html.match(/function r146Ago\(t\)\{[^\n]+\}/)?.[0],
+    html.match(/function r146SyncedAt\(\)\{[^\n]+\}/)?.[0],
+    html.match(/function r146SyncText\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(syncSnips.every(Boolean));
+  let nowTs = Date.parse('2026-12-24T06:50:00Z');
+  class MockDateSync extends Date {
+    constructor(...args) { super(args.length ? args[0] : nowTs); }
+    static now() { return nowTs; }
+    static parse(s) { return Date.parse(s); }
+  }
+  const nonNurseSync = {
+    Date: MockDateSync,
+    Math,
+    isNurse: () => false,
+    navigator: { onLine: true },
+    cloudStatus: 'live',
+    liveReady: true,
+    sessionTok: 'tok',
+    r146LastSync: 0,
+    Sync: { state: 'CONNECTED', lastRealtime: null },
+    myOutbox: () => [],
+    statusClass: () => 'live',
+    statusDot: () => '<span class="dot live"></span>',
+    esc: (s) => String(s ?? ''),
+  };
+  vm.createContext(nonNurseSync);
+  vm.runInContext(syncSnips.join('\n'), nonNurseSync);
+  assert.equal(nonNurseSync.statusLabel(), 'Live');
+  assert.equal(nonNurseSync.r146SyncText(), 'Live');
+  assert.equal(nonNurseSync.homeSyncText(), 'Live');
+  nonNurseSync.r146LastSync = nowTs - 5000;
+  assert.equal(nonNurseSync.r146SyncText(), 'Synced just now');
+  assert.equal(nonNurseSync.homeSyncText(), 'Synced just now');
+  nonNurseSync.cloudStatus = 'idle';
+  nonNurseSync.Sync.state = 'IDLE';
+  nonNurseSync.liveReady = false;
+  nonNurseSync.sessionTok = '';
+  assert.equal(nonNurseSync.statusLabel(), 'Ready');
+
+  // 2. Slot time guards & nurseOpenExcept completed-dose modal for non-nurse
+  const fakeMs = Date.parse('2026-12-24T09:00:00+05:30');
+  class MockDateMar extends Date {
+    constructor(...args) { super(args.length ? args[0] : fakeMs); }
+    static now() { return fakeMs; }
+    static parse(s) { return Date.parse(s); }
+    static UTC(...a) { return Date.UTC(...a); }
+  }
+  const marSnips = [
+    m[1],
+    html.match(/const NURSE_EXCEPT_REASONS=[^\n]+/)?.[0],
+    html.match(/const NURSE_EXCEPT_REASON_STATUS=[^\n]+/)?.[0],
+    html.match(/const NURSE_STATUS_META=[^\n]+/)?.[0],
+    html.match(/const NURSE_UNDO_ICO=[^\n]+/)?.[0],
+    html.match(/const NURSE_TICK_ICO=[^\n]+/)?.[0],
+    html.match(/const NURSE_LOCK_ICO=[^\n]+/)?.[0],
+    html.match(/function nurseGuardSlotAction\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseApplyDoseChange\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseTapGive\([\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseOpenExcept\([\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(marSnips.every(Boolean));
+  const marToasts = [];
+  const marCtx = {
+    Date: MockDateMar,
+    Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Error,
+    isNurse: () => false,
+    esc: (s) => String(s ?? ''),
+    uid: () => 'd_res_1',
+    now: () => '2026-12-24T03:30:00Z',
+    needMedWrite: () => true,
+    patient: (pid) => marCtx.S.patients.find((x) => x.id === pid),
+    bedNoOf: () => 'D-01',
+    r17Ops: () => [],
+    nurseSafetyFor: () => ({ npo: false }),
+    nurseOralNpoCheck: () => false,
+    nurseCaptureRect: () => null,
+    prnLabel: () => 'SOS',
+    toast: (msg) => marToasts.push(msg),
+    qDose: () => {},
+    ev: () => {},
+    dismissOverlay: () => { marCtx.ui.sheet = ''; },
+    nursePushUndo: () => {},
+    nurseSnapshotDose: (d) => (d ? Object.assign({}, d) : null),
+    save: () => {},
+    render: () => {},
+    nurseSyncTrigger: () => {},
+    S: {
+      userId: 'res_1',
+      patients: [{ id: 'p1', name: 'Ranjay Sundi', status: 'admitted' }],
+      orders: [{ id: 'o1', pid: 'p1', drug: 'Inj thiamine', dose: '100mg', route: 'IM', freq: 'BD', start: '2026-12-23', status: 'active' }],
+      doses: [],
+    },
+    ui: { sheet: '' },
+  };
+  vm.createContext(marCtx);
+  vm.runInContext(marSnips.join('\n'), marCtx);
+
+  assert.equal(marCtx.nurseGuardSlotAction('eve', '2026-12-24'), true);
+  assert.equal(marToasts.length, 0);
+  marCtx.nurseTapGive('p1', 'o1', 'eve', false);
+  assert.equal(marCtx.S.doses.some((d) => d.id.endsWith('_eve') && d.status === 'given'), true, 'Resident/admin must remain unrestricted by nurse time guard');
+  marCtx.nurseOpenExcept('p1', 'o1', 'eve', null);
+  assert.ok(marCtx.ui.sheet.includes('nurse-ex-sheet'), 'Non-nurse keeps legacy dose edit sheet');
+  assert.ok(!marCtx.ui.sheet.includes('nurse-ex-edit-popover'), 'Non-nurse must not receive nurse compact dose popover');
+
+  // 3. Add drug modal & custom frequency / route pickers for non-nurse
+  const formSnips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const WS_MED_QUICK_ROUTES=[^\n]+/)?.[0],
+    html.match(/const WS_MED_QUICK_FREQS=[^\n]+/)?.[0],
+    html.match(/function medInputsGridHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function legacyMedSheetHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function medSheetHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqPickDraftInit\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqEmptyGridRow\(\)\{[^\n]+\}/)?.[0],
+    html.match(/function openPick\(id\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function pickOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(formSnips.every(Boolean));
+  const formCtx = {
+    Math, Array, Object, String, Number, Boolean, RegExp,
+    isNurse: () => false,
+    MED_ROUTES: [['PO', 'PO'], ['IM', 'IM']],
+    MED_FREQS: [['OD', 'OD'], ['BD', 'BD']],
+    ui: {
+      fields: { md: '', mds: '', mroute: 'PO', mfreq: 'BD' },
+      pickDefs: { mfreq: { rows: [['OD', 'OD'], ['BD', 'BD']], title: 'Frequency', freq: true, customOnly: true }, mroute: { rows: [['PO', 'PO'], ['IM', 'IM']], title: 'Route', cleanSheet: true } },
+    },
+    val: (id) => formCtx.ui.fields[id] || '',
+    picker: (id, rows, cur, title) => {
+      formCtx.ui.pickDefs[id] = { rows, title, freq: id.includes('freq') };
+      return `<button id="${id}" data-val="${cur}">${title}</button>`;
+    },
+    snapshotMedInputs: () => {},
+    freqParts: () => ({ reg: 'BD', custom: '', cust: false, other: [] }),
+    freqCustomOf: () => '',
+    freqCustomPickHtml: () => 'NURSE_CUSTOM',
+    freqPickHtml: () => 'OLD_FULL_MENU',
+    pickGridCols: () => 2,
+    toast: () => {},
+    render: () => {},
+  };
+  vm.createContext(formCtx);
+  vm.runInContext(formSnips.join('\n'), formCtx);
+
+  const legacyMedHtml = formCtx.medSheetHtml('p1');
+  assert.ok(legacyMedHtml.includes('<b>Medication</b>'));
+  assert.ok(legacyMedHtml.includes('placeholder="Drug"') && legacyMedHtml.includes('placeholder="Dose"'));
+  assert.ok(!legacyMedHtml.includes('ws-med-dose-chips'));
+  assert.ok(!legacyMedHtml.includes('Add medication'));
+
+  formCtx.openPick('mfreq');
+  assert.equal(formCtx.ui.pick.customOnly, false);
+  const resFreqOverlay = formCtx.pickOverlay();
+  assert.ok(resFreqOverlay.includes('OLD_FULL_MENU') && !resFreqOverlay.includes('wsCustomFreqPick'));
+
+  formCtx.openPick('mroute');
+  assert.equal(formCtx.ui.pick.cleanSheet, false);
+  assert.ok(!formCtx.pickOverlay().includes('ws-pick-clean'));
+
+  // 4. Clinical snapView and CSS stay free of global nurse leaks
+  const snapFn = html.match(/function snapView\(\)\{[\s\S]*?\n\}\nfunction nurse/)?.[0] || html.match(/function snapView\(\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(snapFn && !snapFn.includes('mar-pill locked') && !snapFn.includes('nurseGuardSlotAction'));
+  assert.doesNotMatch(html, /(?:^|\n)\.mar-pill\.locked\{/);
+  assert.doesNotMatch(html, /(?:^|\n)\.sheet\.nurse-med-popover\{/);
 });
