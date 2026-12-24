@@ -2385,3 +2385,389 @@ test('BDFT More entry opens 2 options for residents, 3 options for admins (with 
   assert.match(html, /Prepare tomorrow’s bed distribution[\s\S]{0,180}bdftOpenGenerate\(\)/);
   assert.match(html, /class="ws-prepare-bdft-link" onclick="bdftOpenGenerate\(\)"/);
 });
+
+test('Nurse medication action popover uses Temporarily withdraw, compact anchored positioning, and nurse theme', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/function r146Q\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseMedPopIco\(k\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseCaptureRect\(el\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nursePlacePopover\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nursePlaceMedMenu\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function r146MedMenu\(oid,triggerEl\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function holdMed\(id\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'Nurse med popover helpers must be extractable from index.html');
+
+  let nurseFlag = true;
+  let rendered = 0;
+  let popBoxStyle = {};
+  let popBox = {
+    offsetWidth: 264,
+    offsetHeight: 184,
+    style: popBoxStyle,
+  };
+  let sheetNode = {
+    classList: { contains: (c) => c === 'nurse-med-popover' },
+    querySelector: (sel) => (sel === '.nurse-med-pop-box' ? popBox : null),
+  };
+  let triggerRect = { left: 310, top: 240, right: 356, bottom: 274, width: 46, height: 34 };
+  const testCtx = {
+    Math,
+    String,
+    Object,
+    S: {
+      orders: [
+        { id: 'o-act', drug: 'Inj. Thiamine', dose: '100mg', route: 'IM', freq: 'BD', status: 'active', stop: null },
+        { id: 'o-held', drug: 'Tab. Lorazepam', dose: '2mg', route: 'PO', freq: 'HS', status: 'held', stop: null },
+      ],
+    },
+    ui: {},
+    isNurse: () => nurseFlag,
+    canWriteMeds: () => true,
+    needMedWrite: () => true,
+    freqShort: (f) => f,
+    render: () => { rendered++; },
+    window: { innerWidth: 390, innerHeight: 844 },
+    document: {
+      documentElement: { clientWidth: 390, clientHeight: 844 },
+      getElementById: (id) => (id === 'r146MedSheet' ? sheetNode : null),
+      querySelectorAll: () => [],
+    },
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(snips.join('\n'), testCtx);
+
+  const mockTrigger = {
+    closest: () => mockTrigger,
+    getBoundingClientRect: () => triggerRect,
+  };
+
+  // 1. Nurse active med: compact popover + Temporarily withdraw (no Pause)
+  testCtx.r146MedMenu('o-act', mockTrigger);
+  assert.equal(rendered, 1);
+  assert.ok(testCtx.ui.sheet.includes('nurse-med-popover'));
+  assert.ok(testCtx.ui.sheet.includes('nurse-med-pop-box'));
+  assert.ok(testCtx.ui.sheet.includes('Temporarily withdraw'));
+  assert.ok(!testCtx.ui.sheet.includes('>Pause<'));
+  assert.ok(testCtx.ui.sheet.includes('>Edit<'));
+  assert.ok(testCtx.ui.sheet.includes('>Stop<'));
+  assert.equal(testCtx.ui.nuMedAnchor.oid, 'o-act');
+
+  // 2. Positioning places popover aligned below trigger when room below, and flips above near bottom
+  testCtx.nursePlaceMedMenu();
+  assert.equal(popBoxStyle.left, '92px'); // 356 - 264
+  assert.equal(popBoxStyle.top, '280px'); // 274 + 6
+  assert.match(popBoxStyle.transformOrigin, /^\d+px 0px$/);
+
+  triggerRect = { left: 310, top: 730, right: 356, bottom: 764, width: 46, height: 34 };
+  testCtx.r146MedMenu('o-act', mockTrigger);
+  testCtx.nursePlaceMedMenu();
+  assert.equal(popBoxStyle.top, '540px'); // 730 - 184 - 6
+  assert.match(popBoxStyle.transformOrigin, /^\d+px 184px$/);
+
+  // 3. Narrow viewport clamping
+  testCtx.window.innerWidth = 300;
+  testCtx.document.documentElement.clientWidth = 300;
+  popBox.offsetWidth = 264;
+  triggerRect = { left: 10, top: 120, right: 56, bottom: 154, width: 46, height: 34 };
+  testCtx.r146MedMenu('o-act', mockTrigger);
+  testCtx.nursePlaceMedMenu();
+  assert.equal(popBoxStyle.left, '12px');
+
+  // 4. Held order in nurse role shows Temporarily withdrawn + Resume
+  testCtx.r146MedMenu('o-held', mockTrigger);
+  assert.ok(testCtx.ui.sheet.includes('Temporarily withdrawn'));
+  assert.ok(testCtx.ui.sheet.includes('>Resume<'));
+
+  // 5. holdMed confirm copy in nurse vs non-nurse role
+  testCtx.holdMed('o-act');
+  assert.equal(testCtx.ui.confirm.title, 'Temporarily withdraw medication');
+  assert.equal(testCtx.ui.confirm.ok, 'Temporarily withdraw');
+
+  nurseFlag = false;
+  testCtx.r146MedMenu('o-act', mockTrigger);
+  assert.ok(!testCtx.ui.sheet.includes('nurse-med-popover'));
+  assert.ok(testCtx.ui.sheet.includes('>Pause<'));
+  testCtx.holdMed('o-act');
+  assert.equal(testCtx.ui.confirm.title, 'Pause medication');
+  assert.equal(testCtx.ui.confirm.ok, 'Pause');
+
+  // 6. Nurse MAR & SOS trigger buttons pass `this` and `data-med-more`, and r151After invokes nursePlaceMedMenu
+  assert.match(html, /data-med-more="\$\{esc\(o\.id\)\}" aria-label="Manage \$\{esc\(o\.drug\)\}" onclick="r146MedMenu\('\$\{o\.id\}',this\)"/);
+  assert.match(html, /function r151After\(\)[\s\S]{0,200}nursePlaceMedMenu\(\)/);
+  assert.match(html, /html\.ws-nurse \.sheet\.nurse-med-popover \.box\.nurse-med-pop-box/);
+});
+
+test('Nurse round rows show Given and Not given, and Not given opens anchored reason-selection popup', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const NURSE_EXCEPT_REASONS=[^\n]+/)?.[0],
+    html.match(/const NURSE_EXCEPT_REASON_STATUS=[^\n]+/)?.[0],
+    html.match(/function nurseCaptureRect\(el\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nursePlacePopover\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nursePlaceExceptMenu\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseOpenExcept\(pid,oid,slotKey,triggerEl\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'Nurse exception popup helpers must be extractable from index.html');
+
+  let curStatus = 'pending';
+  let curRemarks = '';
+  let exBoxStyle = {};
+  const exBox = { offsetWidth: 296, offsetHeight: 248, style: exBoxStyle };
+  const exSheet = {
+    classList: { contains: (c) => c === 'nurse-med-popover' || c === 'nurse-ex-popover' },
+    querySelector: (sel) => (sel === '.nurse-ex-pop-box' ? exBox : null),
+  };
+  const testCtx = {
+    Math,
+    String,
+    Object,
+    Date,
+    NURSE_SLOT_META: { am: { label: 'Morning', shortLabel: 'AM' } },
+    S: {
+      patients: [{ id: 'p1', name: 'Ranjay Sundi', status: 'admitted' }],
+      orders: [{ id: 'o1', pid: 'p1', drug: 'Inj thiamine', dose: '1amp', route: 'IM', freq: 'BD' }],
+      doses: [],
+    },
+    ui: {},
+    patient: (pid) => testCtx.S.patients.find((p) => p.id === pid),
+    bedNoOf: () => 'D-01',
+    needMedWrite: () => true,
+    nurseIstDay: () => '2026-12-24',
+    r17Ops: () => [],
+    nurseFindSlotDose: () => ({ status: curStatus, dose: curStatus === 'pending' ? null : { remarks: curRemarks } }),
+    render: () => {},
+    window: { innerWidth: 390, innerHeight: 844 },
+    document: {
+      documentElement: { clientWidth: 390, clientHeight: 844 },
+      getElementById: (id) => (id === 'nurseExSheet' ? exSheet : null),
+      querySelectorAll: () => [],
+    },
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(snips.join('\n'), testCtx);
+
+  const mockTrigger = {
+    closest: () => mockTrigger,
+    getBoundingClientRect: () => ({ left: 268, top: 340, right: 356, bottom: 376, width: 88, height: 36 }),
+  };
+
+  // 1. Pending slot opens anchored Not given reason selector popup
+  testCtx.nurseOpenExcept('p1', 'o1', 'am', mockTrigger);
+  assert.ok(testCtx.ui.sheet.includes('nurse-ex-popover'));
+  assert.ok(testCtx.ui.sheet.includes('Not given'));
+  assert.ok(testCtx.ui.sheet.includes('SELECT REASON'));
+  assert.ok(testCtx.ui.sheet.includes('NPO / Pre-ECT'));
+  assert.ok(testCtx.ui.sheet.includes("nurseQuickException('p1','o1','am','refused','Refused by patient')"));
+  assert.ok(testCtx.ui.sheet.includes("nurseQuickException('p1','o1','am','missed','Asleep')"));
+  assert.ok(testCtx.ui.sheet.includes('Other reason'));
+  assert.equal(testCtx.ui.nuExAnchor.key, 'p1|o1|am');
+
+  testCtx.nursePlaceExceptMenu();
+  assert.equal(exBoxStyle.left, '60px'); // 356 - 296
+  assert.equal(exBoxStyle.top, '382px'); // 376 + 6
+
+  // 2. Already-recorded slot opens edit modal with status chips and Reset back to Due
+  curStatus = 'refused';
+  curRemarks = 'Refused by patient';
+  testCtx.nurseOpenExcept('p1', 'o1', 'am', mockTrigger);
+  assert.equal(testCtx.ui.nuExAnchor, null);
+  assert.ok(testCtx.ui.sheet.includes('nurse-ex-sheet'));
+  assert.ok(testCtx.ui.sheet.includes('Reset back to Due'));
+
+  // 3. Round card HTML uses Given and Not given (not Give / ⋯)
+  assert.match(html, /class="btn sm nurse-give-btn" onclick="nurseTapGive\('\$\{p\.id\}','\$\{o\.id\}','\$\{it\.slot\}',false\)">Given<\/button><button type="button" class="btn ghost sm nurse-more-btn" data-med-except="\$\{esc\(p\.id\)\}\|\$\{esc\(o\.id\)\}\|\$\{esc\(it\.slot\)\}"[^>]*>Not given<\/button>/);
+  assert.match(html, /function r151After\(\)[\s\S]{0,220}nursePlaceExceptMenu\(\)/);
+});
+
+test('Nurse round card arranges SOS medications in a dedicated structured section without trailing dash placeholders', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/function nurseSosDoseText\(o\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseRoundCardHtml\(entry,slot,showDone\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'nurseRoundCardHtml and nurseSosDoseText must be extractable from index.html');
+
+  const testCtx = {
+    esc: null,
+    NURSE_SLOT_META: { am: { label: 'Morning', shortLabel: 'AM' } },
+    NURSE_STATUS_META: { pending: { lbl: 'Due', short: 'Due', cls: 'pending' }, given: { lbl: 'Given', short: '✓', cls: 'given' } },
+    prnStats: () => ({ last: null, today: 0 }),
+    prnLabel: () => 'SOS',
+    nurseOralNpoCheck: () => false,
+    nursePatientHeaderHtml: () => '<div>Head</div>',
+    nurseSafetyChipsHtml: () => '',
+    nurseFormatSlotQty: () => '',
+    freqShort: (f) => f,
+    freqCustomOf: () => '',
+    rel: () => '1h ago',
+    stamp: () => '10:00',
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(snips.join('\n'), testCtx);
+
+  const card = testCtx.nurseRoundCardHtml({
+    p: { id: 'p1', name: 'Ranjay Sundi' },
+    b: { no: 'D-01' },
+    safety: {},
+    round: {
+      dueItems: [
+        { order: { id: 'o1', drug: 'Inj thiamine', dose: '1amp', route: 'IM', freq: 'BD' }, slot: 'am', status: 'pending', npoOralWarn: false },
+        { order: { id: 'o2', drug: 'Inj diclofenac', dose: '—', route: 'IM', freq: 'BD' }, slot: 'am', status: 'pending', npoOralWarn: false },
+      ],
+      doneItems: [],
+      sosOrders: [
+        { order: { id: 'o3', drug: 'Inj nedol:phenargan', dose: '1:1', route: 'IM', freq: 'OD + SOS' } },
+        { order: { id: 'o4', drug: 'Inj. Lorazepam', dose: '—', route: 'IV', freq: 'TDS + SOS' } },
+      ],
+      customOrders: [],
+      pausedOrders: [],
+      hasAlert: false,
+    },
+  }, 'am', false);
+
+  assert.ok(card.includes('nurse-rcard-foot'));
+  assert.ok(card.includes('Give all (2)'));
+  assert.ok(card.includes('nurse-sos-block'));
+  assert.ok(card.includes('SOS / AS NEEDED'));
+  assert.ok(card.includes('<span class="nurse-sos-count">2</span>'));
+  assert.ok(card.includes('Inj nedol:phenargan'));
+  assert.ok(card.includes('1:1 · IM'));
+  assert.ok(card.includes('Inj. Lorazepam'));
+  assert.ok(!card.includes('Inj. Lorazepam —'), 'Empty/dash dose must not render trailing dash on SOS row');
+  assert.ok(card.includes('Give SOS'));
+});
+
+test('Nurse undo turns the primary action button into Undo for 5 seconds and removes popup undo toast', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const NURSE_UNDO_ICO=[^\n]+/)?.[0],
+    html.match(/function nursePushUndo\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseActiveUndo\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseUndoDelayMs\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseUndoToastHtml\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseSosDoseText\(o\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseRoundCardHtml\(entry,slot,showDone\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'Nurse inline undo helpers must be extractable from index.html');
+
+  let scheduledDelay = null;
+  let scheduledFn = null;
+  let nowTs = 100000;
+  let renderCalls = 0;
+  const fakeDate = function (...args) { return args.length ? new Date(...args) : new Date(nowTs); };
+  fakeDate.now = () => nowTs;
+
+  const testCtx = {
+    Date: fakeDate,
+    Math,
+    Map,
+    Set,
+    Array,
+    String,
+    Object,
+    setTimeout: (fn, ms) => { scheduledFn = fn; scheduledDelay = ms; return 42; },
+    clearTimeout: () => {},
+    ui: {},
+    S: {
+      orders: [
+        { id: 'o1', pid: 'p1', drug: 'Inj thiamine', dose: '1amp', route: 'IM', freq: 'BD' },
+        { id: 'o2', pid: 'p1', drug: 'Inj diclofenac', dose: '—', route: 'IM', freq: 'BD' },
+        { id: 'o3', pid: 'p1', drug: 'Inj nedol:phenargan', dose: '1:1', route: 'IM', freq: 'OD + SOS' },
+      ],
+    },
+    NURSE_SLOT_META: { am: { label: 'Morning', shortLabel: 'AM' } },
+    NURSE_STATUS_META: {
+      pending: { lbl: 'Due', short: 'Due', cls: 'pending' },
+      given: { lbl: 'Given', short: '✓', cls: 'given' },
+      refused: { lbl: 'Refused', short: 'Ref', cls: 'refused' },
+    },
+    prnStats: () => ({ last: null, today: 0 }),
+    prnLabel: () => 'SOS',
+    nurseOralNpoCheck: () => false,
+    nursePatientHeaderHtml: () => '<div>Head</div>',
+    nurseSafetyChipsHtml: () => '',
+    nurseFormatSlotQty: () => '',
+    freqShort: (f) => f,
+    freqCustomOf: () => '',
+    rel: () => '1h ago',
+    stamp: () => '10:00',
+    render: () => { renderCalls++; },
+  };
+  vm.createContext(testCtx);
+  vm.runInContext(snips.join('\n'), testCtx);
+
+  // 1. Popup undo toast is removed
+  testCtx.nursePushUndo('Given Inj thiamine', [{ id: 'd1', order: testCtx.S.orders[0] }], { kind: 'slot', pid: 'p1', oid: 'o1', slotKey: 'am', actionStatus: 'given' });
+  assert.equal(scheduledDelay, 5000);
+  assert.equal(testCtx.nurseUndoToastHtml(), '');
+  assert.ok(!html.match(/nurseShell[\s\S]*nurseUndoToastHtml\(\)/));
+
+  // 2. Primary Given button on the row becomes Undo while the row stays in place
+  const slotCard = testCtx.nurseRoundCardHtml({
+    p: { id: 'p1', name: 'Ranjay Sundi' },
+    b: { no: 'D-01' },
+    safety: {},
+    round: {
+      dueItems: [
+        { id: 'd2', order: testCtx.S.orders[1], slot: 'am', status: 'pending', npoOralWarn: false },
+      ],
+      doneItems: [
+        { id: 'd1', order: testCtx.S.orders[0], slot: 'am', status: 'given', npoOralWarn: false },
+      ],
+      sosOrders: [{ order: testCtx.S.orders[2] }],
+      customOrders: [],
+      pausedOrders: [],
+      hasAlert: false,
+    },
+  }, 'am', false);
+  assert.ok(slotCard.includes('Inj thiamine'));
+  assert.ok(slotCard.includes('class="btn sm nurse-give-btn is-undo"'));
+  assert.ok(slotCard.includes('onclick="nursePerformUndo()"'));
+  assert.ok(slotCard.includes('✓ Given'));
+  assert.ok(slotCard.indexOf('Inj thiamine') < slotCard.indexOf('Inj diclofenac'), 'Row order must stay preserved during 5s undo window');
+
+  // 3. Give SOS button itself becomes Undo
+  testCtx.nursePushUndo('Given SOS Inj nedol:phenargan', [{ id: 'dsos', order: testCtx.S.orders[2] }], { kind: 'sos', pid: 'p1', oid: 'o3', slotKey: 'sos', actionStatus: 'given' });
+  const sosCard = testCtx.nurseRoundCardHtml({
+    p: { id: 'p1', name: 'Ranjay Sundi' },
+    b: { no: 'D-01' },
+    safety: {},
+    round: {
+      dueItems: [{ id: 'd2', order: testCtx.S.orders[1], slot: 'am', status: 'pending', npoOralWarn: false }],
+      doneItems: [],
+      sosOrders: [{ order: testCtx.S.orders[2] }],
+      customOrders: [],
+      pausedOrders: [],
+      hasAlert: false,
+    },
+  }, 'am', false);
+  assert.ok(sosCard.includes('class="nurse-sos-btn is-undo"'));
+  assert.ok(!sosCard.includes('>Give SOS<'));
+
+  // 4. Give all button itself becomes Undo (N)
+  testCtx.nursePushUndo('Given 2 doses', [{ id: 'd1', order: testCtx.S.orders[0] }, { id: 'd2', order: testCtx.S.orders[1] }], { kind: 'giveall', pid: 'p1' });
+  const giveAllCard = testCtx.nurseRoundCardHtml({
+    p: { id: 'p1', name: 'Ranjay Sundi' },
+    b: { no: 'D-01' },
+    safety: {},
+    round: {
+      dueItems: [],
+      doneItems: [],
+      sosOrders: [],
+      customOrders: [],
+      pausedOrders: [],
+      hasAlert: false,
+    },
+  }, 'am', false);
+  assert.ok(giveAllCard.includes('nurse-giveall-btn is-undo'));
+  assert.ok(giveAllCard.includes('Undo (2)'));
+
+  // 5. Expires after 5000ms
+  nowTs += 5000;
+  assert.equal(testCtx.nurseActiveUndo(), null);
+  scheduledFn();
+  assert.equal(testCtx.ui.nuUndo, null);
+  assert.equal(renderCalls, 1);
+});
