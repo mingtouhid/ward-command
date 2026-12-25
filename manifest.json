@@ -1,7 +1,7 @@
 {
   "id": ".",
-  "name": "Ward Sync",
-  "short_name": "Ward Sync",
+  "name": "PsychOasis",
+  "short_name": "PsychOasis",
   "description": "Psychiatry ward board for residents — beds, snapshots, handover, ECT.",
   "start_url": "./",
   "scope": "./",
@@ -40,6 +40,6 @@
       "purpose": "maskable"
     }
   ],
-  "version": "1.3.24",
-  "build": "Ward Sync home hero observation tile"
+  "version": "2.5",
+  "build": "psychoasis-pwa-2.5"
 }

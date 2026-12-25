@@ -1,4 +1,4 @@
-const VERSION = "ward-sync-pwa-r2.0.0-122";
+const VERSION = "psychoasis-pwa-2.5";
 // R1.3.134: the on-device scanner engine lives in its own cache, filled and verified by the page; never deleted on update.
 const OCR_CACHE = "ocr-assets-v7";
 const PRECACHE = [
@@ -59,8 +59,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; }
-  catch (e) { data = { body: event.data ? event.data.text() : "New Ward Command notification." }; }
-  const title = data.title || "Ward Command";
+  catch (e) { data = { body: event.data ? event.data.text() : "New PsychOasis notification." }; }
+  const title = data.title || "PsychOasis";
   const inner = data.data && typeof data.data === "object" ? data.data : {};
   const priority = String(data.priority || inner.priority || "normal").toLowerCase();
   const providedTag = data.tag || data.dedupe_key || inner.dedupe_key || data.event_id || inner.notification_id;
@@ -134,6 +134,7 @@ self.addEventListener("notificationclick", (event) => {
     roster_id: data.roster_id || null,
     roster_type: data.roster_type || null,
     roster_version: data.roster_version || null,
+    popup_id: data.popup_id || null,
     metadata: data.metadata || null
   };
   event.waitUntil((async () => {

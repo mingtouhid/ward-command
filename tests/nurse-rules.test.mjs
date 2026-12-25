@@ -1266,6 +1266,12 @@ test('Wide-screen persistent primary navigation panel and navigation mapping fix
   assert.ok(!desktopMenu.includes('BDFT Settings'), 'BDFT Settings label must not appear on More menu');
   assert.ok(desktopMenu.includes('askLogout()'));
   assert.equal((desktopMenu.match(/class="ws-more-item-btn is-selected"/g) || []).length, 1);
+  const groupTitles = [...desktopMenu.matchAll(/<div class="ws-more-group-title">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+  assert.ok(groupTitles.length >= 5, 'Desktop menu must render section group titles');
+  for (const gt of groupTitles) {
+    assert.ok(!gt.includes('<svg') && !gt.includes('ws-icon'), `Section title must not render an icon: ${gt}`);
+  }
+  assert.match(html, /\.ws-more-item-btn\s+\.ws-more-item-ico\s*\{[^}]*border-radius:\s*9px/);
 
   // Portrait More panel does not duplicate Home/Patients since portrait rail handles them
   wideDesktop = false;
@@ -2055,7 +2061,7 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   const escSnip = html.match(/const esc=s=>[^\n]+/)?.[0];
   const bdftRulesMatch = html.match(/\/\* BDFT_RULES_START[\s\S]*?\/\* BDFT_RULES_END \*\//);
   const warningHtmlMatch = html.match(/function bdftBedLegend\(hasConsecutive\)\{[\s\S]*?(?=function getAvatarClass\()/);
-  assert.ok(escSnip && bdftRulesMatch && warningHtmlMatch, 'BDFT rule helpers and warning renderer must extract cleanly');
+  assert.ok(escSnip && bdftRulesMatch && warningHtmlMatch, 'BDFT rule helpers and legend must extract cleanly');
 
   const bdftCtx = {
     S: { beds: [] },
@@ -2064,7 +2070,7 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   vm.createContext(bdftCtx);
   vm.runInContext(
     escSnip + '\n' + bdftRulesMatch[0] + '\n' + warningHtmlMatch[0] +
-    '\nObject.assign(this, { bdftCanonBed, parseBedCode, bdftAreBedsConsecutive, createsConsecutiveConflict, bdftFindConsecutiveConflictsInList, bdftCollectDistributionConflicts, bdftConsecSummaryText, bdftDistributeBatchOrphans, bdftBedLegend, bdftRowFireHtml, bdftConsecWarningHtml });',
+    '\nObject.assign(this, { bdftCanonBed, parseBedCode, bdftAreBedsConsecutive, createsConsecutiveConflict, bdftFindConsecutiveConflictsInList, bdftCollectDistributionConflicts, bdftConsecSummaryText, bdftDistributeBatchOrphans, bdftBedLegend });',
     bdftCtx
   );
 
@@ -2112,64 +2118,54 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
   const cSkew = bdftCtx.bdftCollectDistributionConflicts({ tiers: { '2nd Year': batchSkew }, orphans: [] }, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
   assert.equal(cSkew.totalPairs, 0, 'When min-load doctor conflicts with M-02, assign M-02 to conflict-free batch doctor instead');
 
-  // 5. Truly inevitable conflict flags beds and renders Mandatory Consecutive Bed Warning (no explanation text) + resident row fire animation
-  const batchInev = {
-    'Dr A': [{ code: 'M-01', originalOwner: 'A' }, { code: 'F-15', originalOwner: 'A' }],
-    'Dr B': [{ code: 'M-03', originalOwner: 'B' }, { code: 'F-17', originalOwner: 'B' }]
-  };
-  bdftCtx.bdftDistributeBatchOrphans(['Dr A', 'Dr B'], batchInev, [{ code: 'M-02', originalOwner: 'C' }], { 'Dr A': 'A', 'Dr B': 'B' });
-  const inevDist = { tiers: { '2nd Year': batchInev }, orphans: [] };
-  const cInev = bdftCtx.bdftCollectDistributionConflicts(inevDist, { 'Dr A': 'A', 'Dr B': 'B' }, ['2nd Year']);
-  assert.ok(cInev.totalPairs >= 1, 'Inevitable conflict across all available batch residents must be reported');
-  const warnHtml = bdftCtx.bdftConsecWarningHtml(cInev, { readonly: false });
-  assert.ok(warnHtml.includes('Mandatory Consecutive Bed Warning'));
-  assert.ok(!warnHtml.includes('bdft-consec-fire'), 'Fire animation belongs in the resident row, not statically in the warning box');
-  assert.ok(warnHtml.includes('bdft-consec-content'), 'Warning box must render readable text content layer');
-  assert.ok(!warnHtml.includes('bdft-consec-warn-sub') && !warnHtml.includes('Reassign if avoidable'), 'Explanation text must be removed from warning box');
-
-  const rowFireHtml = bdftCtx.bdftRowFireHtml();
-  assert.ok(rowFireHtml.includes('bdft-row-fire') && rowFireHtml.includes('bdft-fire-svg') && rowFireHtml.includes('bdft-rember'), 'Resident conflict row must render layered SVG fire waves and rising embers');
-  assert.match(html, /doctor-row\$\{docConsec\?' has-consecutive-conflict':''\}">\s*\$\{docConsec\?bdftRowFireHtml\(\):""\}/);
-  assert.match(html, /doctor-row\$\{docConsec\?' has-consecutive-conflict':''\}" data-doctor="\$\{esc\(doc\)\}" data-year="\$\{esc\(y\)\}">\s*\$\{docConsec\?bdftRowFireHtml\(\):""\}/);
+  // 5. Legacy row fire & inline warning banner are removed in favor of grenade explosion popup
+  assert.ok(!html.includes('bdft-row-fire') && !html.includes('bdftRowFireHtml'), 'Old row fire animation must be removed');
+  assert.ok(!html.includes('Mandatory Consecutive Bed Warning'), 'Old inline warning banner must be removed');
   assert.ok(bdftCtx.bdftBedLegend(true).includes('consecutive-conflict'));
-  assert.equal(bdftCtx.bdftConsecWarningHtml(cSkew), '');
 
-  // 6. Verify red highlight, 1s detailed warning-box explosion animation, sound trigger & mandatory save confirmation wiring in index.html
+  // 6. Verify red highlight, grenade explosion from conflicted row revealing red glowing Consecutive bed popup (Ignore / Undo)
   assert.match(html, /\.bed-tag\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /\.pill\.consecutive-conflict,[\s\S]*?!important/);
   assert.match(html, /fn:"bdftFinalise"/, 'Finalising with consecutive beds opens mandatory confirmation warning');
   assert.match(html, /fn:"bdftSaveEdits"/, 'Saving edited board with consecutive beds opens mandatory confirmation warning');
 
   const blastMatch = html.match(/function bdftPlayExplosionSound\(\)\{[\s\S]*?(?=function bdftTransferBed\()/);
-  assert.ok(blastMatch, 'bdftPlayExplosionSound and bdftTriggerConsecExplosion must exist in index.html');
-  assert.match(html, /if\(genConflicts\.totalPairs>0\)\{\s*bdftTriggerConsecExplosion\(Array\.from\(genConflicts\.byDoctor\.keys\(\)\)\)/);
-  assert.match(html, /if\(moveConsec\.conflictSet\.has\(bdftCanonBed\(code\)\)\) blastKey=target\.year\+"\\x1f"\+target\.name;[\s\S]*?if\(blastKey\) bdftTriggerConsecExplosion\(\[blastKey\]\)/);
+  assert.ok(blastMatch, 'bdftPlayExplosionSound, bdftTriggerConsecExplosion, and grenade popup helpers must exist in index.html');
+  assert.match(html, /if\(genConflicts\.totalPairs>0\)\{\s*bdftTriggerConsecExplosion\(Array\.from\(genConflicts\.byDoctor\.keys\(\)\), genConflicts\)/);
+  assert.match(html, /if\(moveConsec\.conflictSet\.has\(bdftCanonBed\(code\)\)\)[\s\S]*?if\(blastKey\) bdftTriggerConsecExplosion\(\[blastKey\], blastConsec\)/);
 
-  const timers = [];
-  const warnClasses = new Set();
-  const appendedBlasts = [];
-  const mockWarn = {
-    offsetWidth: 320,
-    classList: {
-      add: c => warnClasses.add(c),
-      remove: c => warnClasses.delete(c)
-    },
-    appendChild: el => appendedBlasts.push(el)
+  const mockRow = {
+    getAttribute: (k) => (k === 'data-year' ? '2nd Year' : k === 'data-doctor' ? 'Dr. Amatya' : ''),
+    getBoundingClientRect: () => ({ left: 40, top: 260, width: 300, height: 60 })
+  };
+  const mockCard = {
+    querySelector: () => mockRow,
+    querySelectorAll: () => [mockRow]
   };
   let oscCount = 0;
   let noiseCount = 0;
-  const mockCard = {
-    querySelector: sel => (sel === '.bdft-consec-warn' ? mockWarn : null),
-    querySelectorAll: sel => {
-      if (sel === '.bdft-warn-blast') return appendedBlasts.map(b => ({ remove: () => { const i = appendedBlasts.indexOf(b); if (i !== -1) appendedBlasts.splice(i, 1); } }));
-      if (sel === '.bdft-consec-warn.is-exploding') return warnClasses.has('is-exploding') ? [mockWarn] : [];
-      return [];
-    }
-  };
+  let renderCalls = 0;
+  let heavyArgs = null;
   const fxCtx = vm.createContext({
-    Set, Array, Math, Promise,
-    AppState: { _bdftExplosionTimer: null },
+    Set, Array, Math, String, Object,
+    esc: s => String(s ?? ''),
+    ui: { bdftConsecPopup: null, bdftWizConsecAck: false, _sheetEnter: false },
+    AppState: {
+      undoStack: [{ tiers: { '2nd Year': { 'Dr. Amatya': [{ code: 'M-01' }], 'Dr Ravi': [{ code: 'M-02' }] } }, orphans: [] }],
+      distribution: { tiers: { '2nd Year': { 'Dr. Amatya': [{ code: 'M-01' }, { code: 'M-02' }], 'Dr Ravi': [] } }, orphans: [] },
+      selectedBed: null
+    },
+    abbreviations: { 'Dr. Amatya': 'AMA', 'Dr Ravi': 'RAV' },
+    YEAR_ORDER: ['2nd Year'],
+    bdftCanonBed: bdftCtx.bdftCanonBed,
+    bdftFindConsecutiveConflictsInList: bdftCtx.bdftFindConsecutiveConflictsInList,
+    bdftCollectDistributionConflicts: bdftCtx.bdftCollectDistributionConflicts,
+    bdftBedKind: () => 'reassigned',
+    bdftRenderInteractiveDistribution: () => {},
+    toast: () => {},
+    render: () => { renderCalls++; },
     Feedback: {
+      heavy: pat => { heavyArgs = pat; },
       vibrate: () => {},
       ctx: () => ({
         currentTime: 0,
@@ -2183,22 +2179,95 @@ test('BDFT consecutive-bed avoidance rule, inevitable mandatory warnings, and re
         createBiquadFilter: () => ({ type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: dest => dest })
       })
     },
-    window: { AudioContext: function() {} },
+    window: { AudioContext: function() {}, innerWidth: 390, innerHeight: 844 },
     document: {
-      getElementById: id => (id === 'distribution-card' ? mockCard : null),
-      createElement: () => ({ className: '', setAttribute() {}, innerHTML: '' })
+      getElementById: id => (id === 'distribution-card' ? mockCard : null)
+    }
+  });
+  vm.runInContext(blastMatch[0] + '\nObject.assign(this, { bdftPlayExplosionSound, bdftTriggerConsecExplosion, bdftConsecPopupOverlay, bdftConsecPopupIgnore, bdftConsecPopupUndo });', fxCtx);
+  fxCtx.bdftTriggerConsecExplosion(['2nd Year\x1fDr. Amatya']);
+  assert.ok(oscCount >= 5 && noiseCount === 1, 'Consecutive bed triggers explosion audio');
+  assert.deepEqual(Array.from(heavyArgs), [130, 35, 280, 45, 190, 35, 110], 'Consecutive bed warning triggers heavy haptic explosion pattern');
+  assert.equal(renderCalls, 1);
+  assert.equal(fxCtx.ui.bdftConsecPopup?.bx, 190);
+  assert.equal(fxCtx.ui.bdftConsecPopup?.by, 290);
+
+  // Verify Feedback.heavy protects heavy haptic window from tap cancellation & triggers iOS switch fallback
+  const fbMatch = html.match(/const Feedback=\{[\s\S]*?\n\};/);
+  assert.ok(fbMatch, 'Feedback object must exist');
+  const vibrated = [];
+  let iosClicks = 0;
+  const fbCtx = vm.createContext({
+    Date, Math,
+    document: {
+      body: { appendChild: () => {} },
+      createElement: () => ({ setAttribute: () => {}, appendChild: () => {}, click: () => { iosClicks++; }, style: {} })
     },
-    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    window: {},
+    navigator: { vibrate: p => vibrated.push(p) },
+    feedbackPrefs: () => ({ haptic: true, sound: false }),
+    setTimeout: () => 0,
     clearTimeout: () => {}
   });
-  vm.runInContext(blastMatch[0] + '\nObject.assign(this, { bdftPlayExplosionSound, bdftTriggerConsecExplosion });', fxCtx);
-  fxCtx.bdftTriggerConsecExplosion(['2nd Year\x1fDr. Amatya']);
-  assert.ok(oscCount >= 5 && noiseCount === 1, 'Consecutive bed assignment triggers detailed multi-layer Web Audio explosion sound');
-  assert.ok(warnClasses.has('is-exploding') && appendedBlasts.length === 1, 'Detailed explosion attaches inside the warning box immediately');
-  assert.ok(appendedBlasts[0].innerHTML.includes('bdft-wblast-plume') && appendedBlasts[0].innerHTML.includes('bdft-wblast-smoke') && appendedBlasts[0].innerHTML.includes('bdft-wblast-ray'), 'Warning box explosion includes plumes, smoke, rays, and sparks');
-  assert.equal(timers[0]?.ms, 1000, 'Explosion effect is scheduled to last exactly 1000ms (1 second)');
-  timers[0].fn();
-  assert.ok(!warnClasses.has('is-exploding') && appendedBlasts.length === 0, 'Warning box explosion cleans up completely after 1 second');
+  vm.runInContext(fbMatch[0] + '\nthis.Feedback = Feedback;', fbCtx);
+  fbCtx.Feedback.heavy([130, 35, 280, 45, 190, 35, 110]);
+  fbCtx.Feedback.tap({ classList: { contains: () => false } });
+  assert.equal(vibrated.length, 1, 'Gentle tap must not cancel active heavy explosion haptic');
+  fbCtx.navigator.vibrate = null;
+  fbCtx.Feedback.heavy();
+  assert.equal(iosClicks, 1, 'iOS Safari fallback triggers hidden Taptic switch click when navigator.vibrate is absent');
+
+  const popHtml = fxCtx.bdftConsecPopupOverlay();
+  assert.ok(popHtml.includes('bdft-grenade-sheet') && popHtml.includes('bdft-explosion-canvas') && popHtml.includes('bdft-consec-popup-box'));
+  assert.ok(!popHtml.includes('data-burst-id='), 'Canvas must not pre-set data-burst-id so bdftAfterRender triggers bdftStartGrenadeCanvas');
+  assert.ok(popHtml.includes('Consecutive bed'));
+  assert.ok(popHtml.includes('circle cx="9.2" cy="10.2"') && popHtml.includes('M10 17.8v2.7'), 'Popup badge renders skull icon');
+  assert.ok(popHtml.includes('Dr. Amatya</b>, 2nd Year:'));
+  assert.ok(popHtml.includes('M-01 &amp; M-02') || popHtml.includes('M-01 & M-02'));
+  assert.ok(popHtml.indexOf('>Ignore<') < popHtml.indexOf('>Undo<'), 'Ignore must appear on the left and Undo on the right');
+  assert.match(html, /\.sheet\.mid\.bdft-grenade-sheet \.box\.bdft-consec-popup-box,[\s\S]*?#app\.app:not\(\.__ws_never\) \.sheet\.mid\.bdft-grenade-sheet \.box\.bdft-consec-popup-box\{[\s\S]*?background:transparent!important;[\s\S]*?animation:bdftGrenadeCardReveal[\s\S]*?1\.05s/, 'Popup card must beat Minimal theme box override, stay transparent, and reveal after >1s');
+
+  // Exercise realistic canvas explosion & 1s+ shrapnel animation frames
+  const rafQueue = [];
+  const gradMock = { addColorStop() {} };
+  const ctx2d = {
+    setTransform() {}, clearRect() {}, save() {}, restore() {},
+    translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, arc() {}, fill() {}, stroke() {},
+    moveTo() {}, lineTo() {}, fillRect() {},
+    createRadialGradient: () => gradMock
+  };
+  const mockCanvas = {
+    width: 0, height: 0, dataset: {},
+    getContext: () => ctx2d
+  };
+  const cvsCtx = vm.createContext({
+    Math, Array, Set, String, Object, Number,
+    requestAnimationFrame: fn => { rafQueue.push(fn); return rafQueue.length; },
+    window: { innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, matchMedia: () => ({ matches: false }) },
+    document: { getElementById: () => mockCard },
+    ui: { bdftConsecPopup: fxCtx.ui.bdftConsecPopup }
+  });
+  vm.runInContext(blastMatch[0] + '\nthis.bdftStartGrenadeCanvas = bdftStartGrenadeCanvas;', cvsCtx);
+  cvsCtx.bdftStartGrenadeCanvas(mockCanvas, 190, 290);
+  // Step through grenade toss (80ms) -> detonation (250ms) -> flying fragments past 1s (1150ms)
+  rafQueue.shift()(1000);
+  rafQueue.shift()(1080);
+  rafQueue.shift()(1250);
+  rafQueue.shift()(2150);
+  assert.ok(rafQueue.length >= 1, 'Fragments and cinders keep animating smoothly past 1 second');
+
+  // Undo restores previous board cleanly and closes popup
+  fxCtx.bdftConsecPopupUndo();
+  assert.equal(fxCtx.ui.bdftConsecPopup, null);
+  assert.equal(fxCtx.AppState.distribution.tiers['2nd Year']['Dr. Amatya'].length, 1);
+
+  // Ignore dismisses popup while marking acknowledgement
+  fxCtx.bdftTriggerConsecExplosion(['2nd Year\x1fDr. Amatya'], { items: [{ doctor: 'Dr. Amatya', year: '2nd Year', pairsText: ['M-01 & M-02'] }] });
+  assert.ok(fxCtx.ui.bdftConsecPopup);
+  fxCtx.bdftConsecPopupIgnore();
+  assert.equal(fxCtx.ui.bdftConsecPopup, null);
+  assert.equal(fxCtx.ui.bdftWizConsecAck, true);
 });
 
 test('Minimal theme contrast & portal styling rules remain intact in light and dark modes', () => {
@@ -3457,4 +3526,64 @@ test('Non-nurse roles preserve legacy sync copy, unrestricted charting, Add drug
   assert.ok(snapFn && !snapFn.includes('mar-pill locked') && !snapFn.includes('nurseGuardSlotAction'));
   assert.doesNotMatch(html, /(?:^|\n)\.mar-pill\.locked\{/);
   assert.doesNotMatch(html, /(?:^|\n)\.sheet\.nurse-med-popover\{/);
+});
+
+test('Pack A Clinical Duotone icon suite covers all More items & subitems while excluding bottom navigation icons', () => {
+  const spriteMatch = html.match(/<svg id="ward-sync-icon-sprite"[\s\S]*?<\/svg>/);
+  assert.ok(spriteMatch, '#ward-sync-icon-sprite must exist');
+  const sprite = spriteMatch[0];
+  const iconPackMatch = html.match(/const WS_ICON_PATHS=\{[\s\S]*?function navIco\(name\)\{[^\n]+\}/);
+  assert.ok(iconPackMatch, 'WS_ICON_PATHS through navIco must extract cleanly');
+
+  const ctx = vm.createContext({ Object, String });
+  vm.runInContext(
+    iconPackMatch[0] + '\nObject.assign(this, { WS_ICON_PACK_IDS, ico, navIco });',
+    ctx
+  );
+
+  // Every key mapped in WS_ICON_PACK_IDS points to an existing <symbol id="icon-...">
+  for (const [key, symId] of Object.entries(ctx.WS_ICON_PACK_IDS)) {
+    assert.ok(sprite.includes(`id="icon-${symId}"`), `Missing sprite symbol #icon-${symId} for key ${key}`);
+  }
+
+  // Unique icons for previously duplicated or missing More items & subitems
+  const wardSym = ctx.WS_ICON_PACK_IDS.ward;
+  const fixedSym = ctx.WS_ICON_PACK_IDS.fixedbeds;
+  const bdftSetupSym = ctx.WS_ICON_PACK_IDS.bdftSetup;
+  const pgSym = ctx.WS_ICON_PACK_IDS.pgrosters;
+  const facSym = ctx.WS_ICON_PACK_IDS.facultyrosters;
+  const rosSym = ctx.WS_ICON_PACK_IDS.rosters;
+  assert.equal(new Set([wardSym, fixedSym, bdftSetupSym, ctx.WS_ICON_PACK_IDS.setup]).size, 4, 'Ward Settings, Fixed Beds, BDFT Settings, and setup gear must use 4 distinct icons');
+  assert.equal(new Set([pgSym, facSym, rosSym]).size, 3, 'PG Rosters, Faculty Rosters, and Duty Rosters must use 3 distinct icons');
+  assert.notEqual(ctx.WS_ICON_PACK_IDS.myorders, ctx.WS_ICON_PACK_IDS.tasks, 'My Advices must use a dedicated icon distinct from Task Board');
+
+  // Subitems exist cleanly
+  for (const subKey of ['bdftSee', 'bdftMake', 'bdftSetup', 'wardInfo', 'wardStructure', 'wardUnits', 'wardBeds', 'wardMapping', 'wardPrefs', 'wardFlagged', 'appStyle', 'appPalette', 'appDensity', 'appFeedback', 'rosterMine', 'rosterAll']) {
+    assert.ok(ctx.ico(subKey).includes(`#icon-${ctx.WS_ICON_PACK_IDS[subKey]}`), `Subitem key ${subKey} must render Pack A symbol`);
+  }
+
+  // Bottom navigation icons remain untouched & excluded from More rewrites
+  assert.equal(ctx.WS_ICON_PACK_IDS.home, 'nav-home');
+  assert.equal(ctx.WS_ICON_PACK_IDS.patients, 'nav-patients');
+  assert.equal(ctx.WS_ICON_PACK_IDS.more, 'nav-more');
+  assert.equal(ctx.WS_ICON_PACK_IDS.ireports, 'intern-reports');
+  assert.ok(html.includes('const IV_ICO_R=navIco("ireports");'), 'Intern bottom nav Reports icon must preserve untouched bottom-nav glyph');
+  assert.ok(sprite.includes('<symbol id="icon-nav-home" viewBox="0 0 24 24">\n    <!-- Duotone house body -->'), 'Home bottom nav icon must remain unchanged');
+  assert.ok(sprite.includes('<symbol id="icon-nav-patients" viewBox="0 0 24 24">\n    <!-- Duotone patient silhouettes -->'), 'Patients bottom nav icon must remain unchanged');
+  assert.ok(sprite.includes('<symbol id="icon-nav-more" viewBox="0 0 24 24">\n    <!-- Duotone capsule halo -->'), 'More bottom nav icon must remain unchanged');
+
+  // Every Pack A More/subitem symbol declares stroke="none" on fill/dot elements to prevent parent SVG stroke inheritance artifacts
+  const moreSymIds = new Set(
+    Object.entries(ctx.WS_ICON_PACK_IDS)
+      .filter(([k]) => !['home', 'patients', 'more', 'chevronRight', 'chevronDown', 'ireports'].includes(k))
+      .map(([, v]) => v)
+  );
+  for (const sid of moreSymIds) {
+    const m = sprite.match(new RegExp(`<symbol id="icon-${sid}"[\\s\\S]*?<\\/symbol>`));
+    assert.ok(m, `Symbol #icon-${sid} must be present`);
+    const fillEls = [...m[0].matchAll(/<(?:path|rect|circle|ellipse|polygon)\b[^>]*fill="currentColor"[^>]*>/g)].map((x) => x[0]);
+    for (const el of fillEls) {
+      assert.ok(el.includes('stroke="none"') || el.includes('stroke="currentColor"'), `Fill shape in #icon-${sid} must set explicit stroke="none" or stroke="currentColor": ${el}`);
+    }
+  }
 });

@@ -195,9 +195,34 @@ Deno.serve(async (req) => {
     if (session && event.actor_id && event.actor_id !== session.resident_id) {
       return json({ ok: false, error: "Session is not authorized to dispatch this event" }, 403);
     }
+    if (event.event_type === "announcement" || event.recipient_scope === "announcement_targets") {
+      if (!session) {
+        return json({ ok: false, error: "Admin session is required to dispatch announcement notifications" }, 403);
+      }
+      const { data: caller, error: callerError } = await admin
+        .from("residents")
+        .select("id,role,active")
+        .eq("id", session.resident_id)
+        .eq("active", true)
+        .maybeSingle();
+      if (callerError) throw callerError;
+      if (!caller || String(caller.role || "").toLowerCase() !== "admin") {
+        return json({ ok: false, error: "Admin permission required to dispatch announcements" }, 403);
+      }
+    }
 
     let recipientIds: string[] = [];
-    if (event.recipient_scope === "admins") {
+    if (event.recipient_scope === "announcement_targets") {
+      const { data, error } = await admin.from("residents").select("id,role").eq("active", true);
+      if (error) throw error;
+      const rawRoles = Array.isArray(event.metadata?.target_roles)
+        ? event.metadata.target_roles.map((r: unknown) => String(r || "").trim().toLowerCase()).filter(Boolean)
+        : ["admin", "resident", "consultant", "intern", "nurse", "office_admin"];
+      const allowedRoles = new Set(rawRoles);
+      recipientIds = (data ?? [])
+        .filter((r) => allowedRoles.has(String(r.role || "").toLowerCase()))
+        .map((r) => r.id);
+    } else if (event.recipient_scope === "admins") {
       const { data, error } = await admin.from("residents").select("id,role").eq("active", true);
       if (error) throw error;
       recipientIds = (data ?? []).filter((r) => String(r.role || "").toLowerCase() === "admin").map((r) => r.id);
@@ -213,9 +238,14 @@ Deno.serve(async (req) => {
         .filter((r) => eligibleRoles.has(String(r.role || "").toLowerCase()))
         .map((r) => r.id);
     } else if (event.recipient_scope === "active_team") {
-      const { data, error } = await admin.from("residents").select("id").eq("active", true);
+      const { data, error } = await admin.from("residents").select("id,role").eq("active", true);
       if (error) throw error;
-      recipientIds = (data ?? []).map((r) => r.id);
+      // Active clinical team: residents, consultants and resident-permission admins.
+      // Exclude interns (separate restricted workspace) and office_admin (non-clinical).
+      const eligibleRoles = new Set(["resident", "consultant", "admin"]);
+      recipientIds = (data ?? [])
+        .filter((r) => eligibleRoles.has(String(r.role || "").toLowerCase()))
+        .map((r) => r.id);
     } else if (event.recipient_scope === "task_assignees") {
       if (!event.task_id) return json({ ok: false, error: "Task notification has no task_id" }, 400);
       const { data: task, error } = await admin.from("tasks").select("assigned_to").eq("id", event.task_id).maybeSingle();
@@ -226,15 +256,18 @@ Deno.serve(async (req) => {
       const { data: handover, error } = await admin.from("handovers").select("from_id,to_id").eq("id", event.handover_id).maybeSingle();
       if (error) throw error;
       if (handover?.to_id && handover.to_id !== handover.from_id) {
-        const { data: recipient } = await admin.from("residents").select("id").eq("id", handover.to_id).eq("active", true).maybeSingle();
-        if (recipient) recipientIds = [recipient.id];
+        const { data: recipient } = await admin.from("residents").select("id,role").eq("id", handover.to_id).eq("active", true).maybeSingle();
+        const directHandoverRoles = new Set(["resident", "consultant", "admin"]);
+        if (recipient && directHandoverRoles.has(String(recipient.role || "").toLowerCase())) {
+          recipientIds = [recipient.id];
+        }
       } else if (handover && !handover.to_id) {
         // R1.6: shift-targeted handover. Whoever signs in for that shift takes it, so tell every active
         // resident/admin (not interns, not view-only consultants) except the sender.
         const { data, error: teamError } = await admin.from("residents").select("id,role").eq("active", true);
         if (teamError) throw teamError;
         recipientIds = (data ?? [])
-          .filter((r) => r.id !== handover.from_id && r.role !== "intern" && r.role !== "consultant")
+          .filter((r) => r.id !== handover.from_id && ["resident", "admin"].includes(String(r.role || "").toLowerCase()))
           .map((r) => r.id);
       }
     }
@@ -256,6 +289,7 @@ Deno.serve(async (req) => {
       if (event.category === "handovers") return pref.handovers;
       if (event.category === "tasks") return pref.tasks;
       if (event.category === "ect") return pref.ect;
+      if (event.category === "announcements") return true; // admin announcements are not suppressed by clinical category filters
       if (event.category === "archive") return true; // failure alerts are not optional
       return true;
     });
@@ -354,6 +388,7 @@ Deno.serve(async (req) => {
           roster_id: event.metadata?.roster_id || "",
           roster_type: event.metadata?.roster_type || "",
           roster_version: String(event.metadata?.roster_version || ""),
+          popup_id: String(event.metadata?.popup_id || ""),
         },
       });
       try {
@@ -407,6 +442,7 @@ Deno.serve(async (req) => {
       roster_id: String(event.metadata?.roster_id || ""),
       roster_type: String(event.metadata?.roster_type || ""),
       roster_version: String(event.metadata?.roster_version || ""),
+      popup_id: String(event.metadata?.popup_id || ""),
       url: String(event.target_url || "/"),
     };
 
