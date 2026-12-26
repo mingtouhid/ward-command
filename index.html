@@ -9531,6 +9531,9 @@ function applyNavState(st){
   syncRoute();
   const destSub=nav.stack.length?nav.stack[nav.stack.length-1].sub:nav.rootSub;
   navApplySub(route.page,destSub);
+  if(typeof bdftAbandonUnpublishedDraft==="function"&&(route.page!=="bdft"||(typeof bdftResolveMode==="function"&&bdftResolveMode()!=="generate"))){
+    bdftAbandonUnpublishedDraft();
+  }
   return true;
 }
 
@@ -9646,6 +9649,9 @@ function navLeaveCleanup(nextPage){
   ui.confirm=null;
   ui.wchatMsgId=null;
   ui.wchatDeleteConfirm=false;
+  if(nextPage!=="bdft" && typeof bdftAbandonUnpublishedDraft==="function"){
+    bdftAbandonUnpublishedDraft();
+  }
   ui.bdftConsecPopup=null;
   ui.bdftAdminSheet=false;
   ui.bdftResidentModal=null;
@@ -9790,6 +9796,9 @@ function back(){
     syncRoute();
     const destSub=nav.stack.length?nav.stack[nav.stack.length-1].sub:nav.rootSub;
     navApplySub(route.page,destSub);
+    if(typeof bdftAbandonUnpublishedDraft==="function"&&(route.page!=="bdft"||(typeof bdftResolveMode==="function"&&bdftResolveMode()!=="generate"))){
+      bdftAbandonUnpublishedDraft();
+    }
     navCommitRewind(1,false);
     render({force:1,nav:1});
     return;
@@ -9800,6 +9809,7 @@ function back(){
     navDir="back";navAnim=true;
     syncRoute();
     navApplySub("home",nav.rootSub);
+    if(typeof bdftAbandonUnpublishedDraft==="function") bdftAbandonUnpublishedDraft();
     navCommitRewind(1,false);
     render({force:1,nav:1});
   }
@@ -10190,7 +10200,8 @@ async function doCloudPull(opts){
   S.events=evCollapse(Object.values(byId));
   try{await r17PullStatus()}catch(e){}
   localStorage.setItem(KEY,JSON.stringify(S));
-  if(sessionTok&&canWrite()&&!isIntern()&&!isConsultant()){
+  const inBdftWork=(typeof route!=="undefined"&&route&&route.page==="bdft"&&typeof bdftResolveMode==="function"&&bdftResolveMode()==="generate")||!!(typeof ui!=="undefined"&&ui&&ui.bdftEditMode)||!!(typeof AppState!=="undefined"&&AppState&&(AppState._bdftWizDraftActive||AppState._bdftEditDirty));
+  if(sessionTok&&canWrite()&&!isIntern()&&!isConsultant()&&!inBdftWork){
     Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   }
   if(stillUnsent.length){
@@ -22742,6 +22753,7 @@ function confirmYes(){
   if(c.fn==="removeAdvice") return removeAdviceNow(c.id);
   if(c.fn==="bdftFinalise") return bdftFinaliseAndSave(true);
   if(c.fn==="bdftSaveEdits") return bdftSaveCurrentEdits(true);
+  if(c.fn==="bdftDelete") return bdftDeleteCurrentNow(c.id);
   if(c.fn==="deletePopup") return typeof wsAdminDeletePopupNow==="function"?wsAdminDeletePopupNow(c.id):null;
   render();
   };
@@ -25344,26 +25356,80 @@ let _wsPopupChan=null, _wsPopupRtTimer=null, _wsPopupFlushTimer=null, _wsPopupSe
 function wsPopupDismissStorageKey(){
   return "ws-popup-dismissed-v1:"+(S&&S.userId?String(S.userId):"anon");
 }
+function wsPopupDismissMetaStorageKey(){
+  return "ws-popup-dismiss-meta-v1:"+(S&&S.userId?String(S.userId):"anon");
+}
+function wsPopupReadDismissMeta(){
+  const map={};
+  try{
+    const raw=localStorage.getItem(wsPopupDismissMetaStorageKey());
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)){
+        Object.keys(parsed).forEach(k=>{
+          const v=parsed[k];
+          if(k&&v&&typeof v==="object") map[String(k)]={at:Number(v.at)||0,updatedAt:v.updatedAt!=null?String(v.updatedAt):"",pending:!!v.pending};
+        });
+      }
+    }
+  }catch(e){}
+  return map;
+}
+function wsPopupWriteDismissMeta(map){
+  try{
+    const entries=Object.entries(map||{}).filter(([k,v])=>k&&v&&typeof v==="object").slice(-80);
+    const out={};
+    entries.forEach(([k,v])=>{out[k]=v;});
+    localStorage.setItem(wsPopupDismissMetaStorageKey(),JSON.stringify(out));
+  }catch(e){}
+}
 function wsPopupLocalDismissedSet(){
   const out=new Set(_wsPopupSessionDismissed);
   try{
     const raw=localStorage.getItem(wsPopupDismissStorageKey());
     if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr))arr.forEach(id=>id&&out.add(String(id)));}
   }catch(e){}
+  const meta=wsPopupReadDismissMeta();
+  Object.keys(meta).forEach(id=>id&&out.add(String(id)));
   return out;
 }
-function wsPopupMarkLocalDismissed(id,clear=false){
+function wsPopupMarkLocalDismissed(id,clear=false,meta=null){
   if(!id) return;
   const k=String(id);
   const s=wsPopupLocalDismissedSet();
+  const map=wsPopupReadDismissMeta();
   if(clear){
     _wsPopupSessionDismissed.delete(k);
     s.delete(k);
+    delete map[k];
   }else{
     _wsPopupSessionDismissed.add(k);
     s.add(k);
+    const prev=map[k]||{};
+    const nextPending=(meta&&Object.prototype.hasOwnProperty.call(meta,"pending"))?!!meta.pending:!!prev.pending;
+    const nextUpdatedAt=(meta&&meta.updatedAt!=null)?String(meta.updatedAt):(prev.updatedAt||"");
+    map[k]={at:(meta&&Number(meta.at))||prev.at||Date.now(),updatedAt:nextUpdatedAt,pending:nextPending};
   }
   try{localStorage.setItem(wsPopupDismissStorageKey(),JSON.stringify(Array.from(s).slice(-80)));}catch(e){}
+  wsPopupWriteDismissMeta(map);
+}
+function wsPopupSyncDismissRpc(id,meta){
+  if(!sb||!sessionTok||!id) return Promise.resolve({ok:false});
+  const k=String(id);
+  return Promise.resolve(
+    sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:k,p_dismiss:true})
+  ).then(res=>{
+    if(res&&res.error) throw res.error;
+    wsPopupMarkLocalDismissed(k,false,{pending:false,updatedAt:meta&&meta.updatedAt!=null?meta.updatedAt:undefined});
+    return {ok:true,data:res&&res.data};
+  }).catch(()=>({ok:false}));
+}
+async function wsPopupFlushPendingDismissals(){
+  if(!sb||!sessionTok) return;
+  const map=wsPopupReadDismissMeta();
+  const pendingIds=Object.keys(map).filter(k=>map[k]&&map[k].pending);
+  if(!pendingIds.length) return;
+  await Promise.all(pendingIds.map(id=>wsPopupSyncDismissRpc(id,map[id])));
 }
 function wsPopupReset(){
   if(_wsPopupChan&&sb){try{sb.removeChannel(_wsPopupChan)}catch(e){}}
@@ -25480,8 +25546,8 @@ function wsMaybePresentQueuedPopup(){
   }
   ui.wsPopupActiveId=next.id;
   if(sb&&sessionTok&&!next.seen_at){
-    sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:next.id,p_dismiss:false}).then(()=>{
-      next.seen_at=new Date().toISOString();
+    Promise.resolve(sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:next.id,p_dismiss:false})).then(res=>{
+      if(!res||!res.error) next.seen_at=new Date().toISOString();
     }).catch(()=>{});
   }
   render({force:1});
@@ -25502,8 +25568,8 @@ function wsOpenPopupById(id){
   ui.wsPopupPreview=null;
   ui.wsPopupActiveId=found.id;
   if(sb&&sessionTok&&!found.seen_at){
-    sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:found.id,p_dismiss:false}).then(()=>{
-      found.seen_at=new Date().toISOString();
+    Promise.resolve(sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:found.id,p_dismiss:false})).then(res=>{
+      if(!res||!res.error) found.seen_at=new Date().toISOString();
     }).catch(()=>{});
   }
   render({force:1});
@@ -25515,20 +25581,22 @@ function wsDismissPopup(runAction=false,opts={}){
   if(!activeItem&&activeId){
     activeItem=(ui.wsPopupItems||[]).find(x=>String(x.id)===String(activeId))||(ui.wsPopupAdminItems||[]).find(x=>String(x.id)===String(activeId))||null;
   }
+  const targetId=activeItem?activeItem.id:(activeId||null);
+  const isPreview=!!(prevPreview||(activeItem&&activeItem._isPreview));
   ui.wsPopupPreview=null;
   ui.wsPopupActiveId=null;
-  if(activeItem&&!activeItem._isPreview){
-    wsPopupMarkLocalDismissed(activeItem.id,false);
-    activeItem.dismissed_at=activeItem.dismissed_at||new Date().toISOString();
-    if(sb&&sessionTok){
-      sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:activeItem.id,p_dismiss:true}).catch(()=>{});
-    }
+  if(targetId&&!isPreview){
+    const meta={pending:true,updatedAt:(activeItem&&activeItem.updated_at)||""};
+    wsPopupMarkLocalDismissed(targetId,false,meta);
+    if(activeItem) activeItem.dismissed_at=activeItem.dismissed_at||new Date().toISOString();
+    (ui.wsPopupItems||[]).forEach(x=>{if(x&&String(x.id)===String(targetId)&&!x.dismissed_at)x.dismissed_at=new Date().toISOString();});
+    wsPopupSyncDismissRpc(targetId,meta);
   }
   if(!opts.silent){
     render({force:1});
     if(runAction&&activeItem&&activeItem.cta_action){
-      setTimeout(()=>wsPopupRunAction(activeItem.cta_action,!!activeItem._isPreview), 40);
-    }else if(!activeItem||!activeItem._isPreview){
+      setTimeout(()=>wsPopupRunAction(activeItem.cta_action,isPreview), 40);
+    }else if(!isPreview){
       clearTimeout(_wsPopupFlushTimer);
       _wsPopupFlushTimer=setTimeout(()=>wsMaybePresentQueuedPopup(), 260);
     }
@@ -25635,21 +25703,44 @@ async function wsLoadPopups(opts={}){
   if(ui.wsPopupLoading) return;
   ui.wsPopupLoading=true;
   try{
+    await wsPopupFlushPendingDismissals();
     const {data,error}=await sb.rpc("ward_popup_inbox",{p_session_token:sessionTok});
     if(error) throw error;
     const rows=(data&&Array.isArray(data.items))?data.items:[];
+    const metaMap=wsPopupReadDismissMeta();
+    const localSet=wsPopupLocalDismissedSet();
+    rows.forEach(r=>{
+      if(!r||!r.id) return;
+      const k=String(r.id);
+      const lm=metaMap[k];
+      if(r.dismissed_at){
+        wsPopupMarkLocalDismissed(k,false,{pending:false,updatedAt:r.updated_at||""});
+      }else if(lm&&lm.pending){
+        r.dismissed_at=r.dismissed_at||new Date(lm.at||Date.now()).toISOString();
+        wsPopupSyncDismissRpc(k,lm);
+      }else if(lm&&lm.updatedAt&&r.updated_at&&String(r.updated_at)!==String(lm.updatedAt)){
+        wsPopupMarkLocalDismissed(k,true);
+      }else if(lm||_wsPopupSessionDismissed.has(k)||localSet.has(k)){
+        r.dismissed_at=r.dismissed_at||new Date((lm&&lm.at)||Date.now()).toISOString();
+      }
+    });
     const sig=JSON.stringify(rows.map(r=>[r.id,r.updated_at,r.active,r.is_live,r.dismissed_at]));
     const changed=sig!==ui._wsPopupSig;
     ui._wsPopupSig=sig;
     ui.wsPopupItems=rows;
     ui.wsPopupLoadedAt=Date.now();
-    rows.forEach(r=>{
-      if(r&&r.dismissed_at) wsPopupMarkLocalDismissed(r.id,false);
-      else if(r&&!r.dismissed_at) wsPopupMarkLocalDismissed(r.id,true);
-    });
     if(opts.openId){
       const match=rows.find(r=>String(r.id)===String(opts.openId));
-      if(match){ui.wsPopupActiveId=match.id;render({force:1});return;}
+      if(match){
+        ui.wsPopupActiveId=match.id;
+        if(sb&&sessionTok&&!match.seen_at){
+          Promise.resolve(sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:match.id,p_dismiss:false})).then(res=>{
+            if(!res||!res.error) match.seen_at=new Date().toISOString();
+          }).catch(()=>{});
+        }
+        render({force:1});
+        return;
+      }
     }
     if(wsMaybePresentQueuedPopup()) return;
     if(changed) render({bg:1});
@@ -26299,13 +26390,33 @@ function notifFlush(){
 }
 function notifCaptureLaunch(){
   let raw=null;
+  let stripSearch=false;
+  let stripAnnHash=false;
   try{
-    const q=new URLSearchParams(location.search).get("wn");
-    if(q) raw=JSON.parse(decodeURIComponent(q));
+    if(typeof location!=="undefined"&&location.search){
+      const sp=new URLSearchParams(location.search);
+      const q=sp.get("wn");
+      if(q){
+        raw=JSON.parse(decodeURIComponent(q));
+        stripSearch=true;
+      }
+    }
   }catch(e){raw=null}
   if(!raw){
-    const parsed=notifParseUrl(location.hash);
-    if(parsed&&parsed.page&&parsed.page!=="home") raw={url:location.hash, page:parsed.page, routeId:parsed.id};
+    const parsed=notifParseUrl(typeof location!=="undefined"?location.hash:"");
+    if(parsed&&parsed.page&&parsed.page!=="home"){
+      raw={url:location.hash, page:parsed.page, routeId:parsed.id};
+      if(parsed.page==="announcements") stripAnnHash=true;
+    }
+  }
+  if((stripSearch||stripAnnHash)&&typeof history!=="undefined"&&typeof history.replaceState==="function"&&typeof location!=="undefined"){
+    try{
+      const sp=new URLSearchParams(location.search||"");
+      if(stripSearch) sp.delete("wn");
+      const qs=sp.toString();
+      const nextHash=stripAnnHash?(typeof navHash==="function"?navHash():"#/home"):(location.hash||"");
+      history.replaceState(history.state,"",(location.pathname||"/")+(qs?"?"+qs:"")+nextHash);
+    }catch(e){}
   }
   if(raw) notifQueue(raw);
 }
@@ -33253,6 +33364,10 @@ function morphNode(from,to,ctx){
     if(from.__src===src) return from; // unchanged modal: leave its DOM (scroll, focus, typed text, open dropdown) alone
     morphAttrs(from,to); morphChildren(from,to,ctx); from.__src=src; return from;
   }
+  if(from.id==="bdft-root"&&to.id==="bdft-root"&&from.firstChild){
+    morphAttrs(from,to);
+    return from;
+  }
   if(from.hasAttribute("data-ws-medical-banner")&&to.hasAttribute("data-ws-medical-banner")){
     morphAttrs(from,to);
     wsEnsureMedicalBanner(from);
@@ -33311,7 +33426,7 @@ function patchApp(el,html,o){
 /* ===== R1.3.139: delete / restore saved MSE and lab reports · Intern role · Vitals ===== */
 function isIntern(){return roleOf()==="intern"} // R2.0.10: preserve intern workspace routing
 function canDeleteRecords(){const r=roleOf();return !!S.userId&&(r==="resident"||r==="admin")&&!isIntern()&&!(typeof isViewerLogin==="function"&&isViewerLogin())}
-const INTERN_RPCS=new Set(["ward_login","ward_intern_read_state","ward_intern_save_lab_report","ward_save_vitals","ward_intern_save_scale","ward_complete_intern_task","ward_undo_intern_task","ward_link_intern_report_task"]); // R1.3.143 scales · R1.7 intern tasks only
+const INTERN_RPCS=new Set(["ward_login","ward_intern_read_state","ward_intern_save_lab_report","ward_save_vitals","ward_intern_save_scale","ward_complete_intern_task","ward_undo_intern_task","ward_link_intern_report_task","ward_popup_inbox","ward_popup_dismiss"]); // R1.3.143 scales · R1.7 intern tasks + admin popups
 // Client-side guard: while an intern is signed in, only the four intern RPCs leave the device. The server enforces the same
 // (an intern token exists only in ward_intern_sessions, which no other ward_* function accepts).
 function internGuardRpc(c){
@@ -34579,7 +34694,7 @@ function nurseEventPatient(e, patients, beds, lastBedLookup){
 /* NURSE_RULES_END */
 
 /* ---- Nursing Staff workspace (R2.0.25): Medication Round + MAR ---- */
-const NURSE_RPCS=new Set(["ward_login","ward_nurse_read_state","ward_record_medication_dose","ward_upsert_medication_order","ward_edit_med_order","ward_write_activity_log"]);
+const NURSE_RPCS=new Set(["ward_login","ward_nurse_read_state","ward_record_medication_dose","ward_upsert_medication_order","ward_edit_med_order","ward_write_activity_log","ward_popup_inbox","ward_popup_dismiss"]);
 const NURSE_EXCEPT_REASONS=["NPO / Pre-ECT","Asleep","Refused by patient","Sedated / side effect","Held by doctor","Out of stock","BP / Pulse low"];
 const NURSE_EXCEPT_REASON_STATUS={"NPO / Pre-ECT":"held","Asleep":"missed","Refused by patient":"refused","Sedated / side effect":"held","Held by doctor":"held","Out of stock":"missed","BP / Pulse low":"held"};
 const NURSE_STATUS_META={pending:{lbl:"Due",short:"Due",cls:"pending"},given:{lbl:"Given",short:"✓",cls:"given"},held:{lbl:"Held",short:"Held",cls:"held"},refused:{lbl:"Refused",short:"Ref",cls:"refused"},missed:{lbl:"Missed",short:"Miss",cls:"missed"}};
@@ -36485,7 +36600,12 @@ const AppState = {
   distribution: null,
   selectedBed: null,
   draggedBed: null,
-  isWorkingDayActive: false
+  isWorkingDayActive: false,
+  _bdftWizDraftActive: false,
+  _bdftEditDirty: false,
+  _bdftRemoteCurrent: null,
+  _bdftRemoteMeta: null,
+  _bdftPreGenDist: undefined
 };
 
 function deepClone(obj){return JSON.parse(JSON.stringify(obj))}
@@ -36754,8 +36874,18 @@ function bdftFindResident(wardRes, nameOrShort){
   return found || null;
 }
 
+function bdftIsBoardAdjustmentActive(){
+  const inGenRoute = (typeof route !== "undefined" && route && route.page === "bdft" && typeof bdftResolveMode === "function" && bdftResolveMode() === "generate");
+  const step = typeof bdftWizCurrentStep === "function" ? bdftWizCurrentStep() : Number((typeof ui !== "undefined" && ui && ui.bdftWizStep) || 1);
+  return !!(typeof ui !== "undefined" && ui && ui.bdftEditMode) ||
+    !!(AppState && (AppState._bdftWizDraftActive || AppState._bdftEditDirty)) ||
+    (inGenRoute && step >= 3) ||
+    (Array.isArray(AppState && AppState.undoStack) && AppState.undoStack.length > 0);
+}
+
 async function bdftLoadFromSupabase(quiet){
   if(!sb || !sessionTok) return { ok: false, reason: "offline" };
+  if(quiet && bdftIsBoardAdjustmentActive()) return { ok: false, skipped: "editing" };
   if(bdftSupabasePullPromise) return bdftSupabasePullPromise;
   const startSeq = bdftLocalEditSeq;
   bdftSupabasePullPromise = (async () => {
@@ -36763,11 +36893,14 @@ async function bdftLoadFromSupabase(quiet){
       const data = await bdftRpc("ward_bdft_state");
       if(!data || !data.ok) return { ok: false };
       if(bdftLocalEditSeq !== startSeq) return { ok: false, stale: true };
+      const boardBusy = bdftIsBoardAdjustmentActive();
+      const inWizard = (typeof route !== "undefined" && route && route.page === "bdft" && typeof bdftResolveMode === "function" && bdftResolveMode() === "generate");
+      if(quiet && boardBusy) return { ok: false, skipped: "editing" };
       ui.bdftState = data;
-      
+
       ensureConfiguration();
 
-      if(Array.isArray(data.people) && data.people.length > 0){
+      if(!boardBusy && Array.isArray(data.people) && data.people.length > 0){
         bdftApplyPeopleMeta(data.people);
 
         const bMap = new Map();
@@ -36827,7 +36960,7 @@ async function bdftLoadFromSupabase(quiet){
 
       if(data.current && Array.isArray(data.current.rows) && data.current.rows.length > 0){
         const cur = data.current;
-        AppState.bdftEditMeta = {
+        const incomingMeta = {
           id: cur.id,
           version: Number(cur.version) || 1,
           createdBy: cur.createdBy || cur.created_by || cur.makerId || cur.maker_id || null,
@@ -36882,23 +37015,40 @@ async function bdftLoadFromSupabase(quiet){
           }
         });
 
-        const incoming = { dateStr: curDate, tiers: tiers, orphans: orphans };
-        const localOff = AppState.distribution && bdftDayOffset(AppState.distribution.dateStr);
-        const incomingOff = bdftDayOffset(curDate);
-        const keepLocal = AppState.distribution && AppState.distribution.tiers && (localOff===0||localOff===1) && (incomingOff==null || incomingOff<localOff);
-        if(!keepLocal){
-          AppState.distribution = incoming;
-          AppState.isWorkingDayActive = true;
-          saveWorkingSnapshotToLocal({
-            id: cur.id,
-            dateStr: curDate,
-            distribution: AppState.distribution
-          });
+        const incoming = { dateStr: curDate, planDateIso: cur.planDate || "", tiers: tiers, orphans: orphans };
+        AppState._bdftRemoteCurrent = deepClone(incoming);
+        AppState._bdftRemoteMeta = incomingMeta;
+
+        if(!boardBusy && !inWizard){
+          AppState.bdftEditMeta = incomingMeta;
+          const localOff = AppState.distribution && bdftDayOffset(AppState.distribution.planDateIso || AppState.distribution.dateStr);
+          const incomingOff = bdftDayOffset(cur.planDate || curDate);
+          const keepLocal = AppState.distribution && AppState.distribution.tiers && (localOff===0||localOff===1) && (incomingOff==null || incomingOff<localOff);
+          if(!keepLocal){
+            AppState.distribution = incoming;
+            AppState.isWorkingDayActive = true;
+            saveWorkingSnapshotToLocal({
+              id: cur.id,
+              dateStr: curDate,
+              planDateIso: cur.planDate || "",
+              distribution: AppState.distribution
+            });
+          }
+        }
+      }else{
+        AppState._bdftRemoteCurrent = null;
+        AppState._bdftRemoteMeta = null;
+        if(!boardBusy && !inWizard){
+          AppState.bdftEditMeta = null;
+          AppState.distribution = null;
+          AppState.isWorkingDayActive = false;
+          AppState.bedsAssigned = 0;
+          try{ localStorage.removeItem(BDFT_WORKING_SNAPSHOT_KEY); }catch(e){}
         }
       }
 
       if(!quiet) toast("BDFT synchronized with Supabase", "ok");
-      render();
+      if(!boardBusy && !(quiet && inWizard)) render();
       return { ok: true };
     } catch(e) {
       if(!quiet) console.warn("Supabase BDFT sync error:", e);
@@ -37060,6 +37210,25 @@ function isEveningDuty(){
   return false;
 }
 
+function bdftAbandonUnpublishedDraft(){
+  if(typeof AppState==="undefined"||!AppState) return;
+  if(AppState._bdftWizDraftActive||AppState._bdftEditDirty){
+    if(AppState._bdftRemoteCurrent){
+      AppState.distribution=typeof deepClone==="function"?deepClone(AppState._bdftRemoteCurrent):AppState._bdftRemoteCurrent;
+      AppState.isWorkingDayActive=true;
+    }else if(AppState._bdftPreGenDist!==undefined){
+      AppState.distribution=AppState._bdftPreGenDist;
+    }
+    if(AppState._bdftRemoteMeta) AppState.bdftEditMeta=AppState._bdftRemoteMeta;
+  }
+  AppState._bdftWizDraftActive=false;
+  AppState._bdftEditDirty=false;
+  AppState._bdftPreGenDist=undefined;
+  AppState.undoStack=[];
+  AppState.selectedBed=null;
+  AppState.draggedBed=null;
+}
+
 function canAccessBdft(){
   return canAdmin() || (canWrite() && !isIntern() && !isConsultant());
 }
@@ -37083,9 +37252,10 @@ function bdftResolveMode(requested){
 
 function bdftOpenMenu(){
   bdftInit();
-  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
+  if(typeof bdftAbandonUnpublishedDraft==="function") bdftAbandonUnpublishedDraft();
   ui.bdftEditMode=false;
   ui.bdftMode=bdftCanMake() ? "menu" : "readonly";
+  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   go("bdft");
 }
 
@@ -37117,7 +37287,16 @@ function bdftCloseAdminSheet(){
 function bdftOpenGenerate(){
   if(!bdftCanMake()){ bdftOpenReadOnly(); return; }
   bdftInit();
-  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
+  if(typeof AppState!=="undefined"&&AppState){
+    if(AppState._bdftPreGenDist===undefined && !AppState._bdftWizDraftActive){
+      AppState._bdftPreGenDist=(AppState.distribution&&AppState.distribution.tiers&&typeof deepClone==="function")?deepClone(AppState.distribution):(AppState.distribution||null);
+    }
+    AppState._bdftWizDraftActive=false;
+    AppState._bdftEditDirty=false;
+    AppState.undoStack=[];
+    AppState.selectedBed=null;
+    AppState.draggedBed=null;
+  }
   ui.bdftEditMode=false;
   ui.bdftMode="generate";
   ui.bdftWizStep=1;
@@ -37129,6 +37308,7 @@ function bdftOpenGenerate(){
   ui._bdftWizInputsDirty=true;
   const live=occupied().map(b=>b.no);
   AppState.selectedOccupiedBeds=live.slice();
+  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   go("bdft");
 }
 
@@ -37139,17 +37319,19 @@ function bdftOpenSetup(){
     return;
   }
   bdftInit();
-  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
+  if(typeof bdftAbandonUnpublishedDraft==="function") bdftAbandonUnpublishedDraft();
   ui.bdftEditMode=false;
   ui.bdftMode="setup";
+  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   go("bdft");
 }
 
 function bdftOpenReadOnly(){
   bdftInit();
-  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
+  if(typeof bdftAbandonUnpublishedDraft==="function") bdftAbandonUnpublishedDraft();
   ui.bdftEditMode=false;
   ui.bdftMode="readonly";
+  if(sb && sessionTok) Promise.resolve(bdftLoadFromSupabase(true)).catch(()=>{});
   go("bdft");
 }
 
@@ -37231,6 +37413,8 @@ function bdftParseDate(str){
 }
 
 function bdftDayOffset(dateStr){
+  if(!dateStr) return null;
+  if(typeof dateStr==="object") dateStr=dateStr.planDateIso||dateStr.dateStr||"";
   if(!dateStr) return null;
   if(String(dateStr).trim().toLowerCase()==="tomorrow") return 1;
   const distDate=bdftParseDate(String(dateStr));
@@ -37325,19 +37509,28 @@ function bdftView(){
     <div id="bdft-root"></div>`;
 }
 
-function bdftMount(){
+function bdftMount(mountOpts){
   const root=document.getElementById("bdft-root");
   if(!root) return;
   // Skip rebuilding the content area while any BDFT overlay is open — the overlay
   // is rendered in the shell layer above #bdft-root; rebuilding root here would
   // reset scroll/focus and can swallow the next tap event.
   if(ui.bdftResidentModal||ui.bdftBedPickerModal||ui.bdftAdminSheet||ui.bdftOccupiedModal||ui.bdftUnavailableModal||ui.bdftConsecPopup) return;
-  root.innerHTML="";
   const mode=bdftResolveMode();
+  const step=typeof bdftWizCurrentStep==="function"?bdftWizCurrentStep():(Number(ui.bdftWizStep)||1);
+  const sig=mode==="generate"
+    ? ("generate:"+(ui.bdftEditMode?"edit":"wiz")+":"+step+":"+(ui.bdftWizManualBeds?"1":"0"))
+    : mode;
+  if(mountOpts&&mountOpts.bg&&root.firstChild&&root.dataset&&root.dataset.bdftSig===sig&&mode==="generate") return;
+  const prevScrollTop=root.scrollTop||0;
+  const prevSig=root.dataset?root.dataset.bdftSig:"";
+  root.innerHTML="";
+  if(root.dataset) root.dataset.bdftSig=sig;
   if(mode==="menu") bdftMountMenu(root);
   else if(mode==="readonly") bdftMountReadOnly(root);
   else if(mode==="setup") bdftMountSetup(root);
   else bdftMountGenerate(root);
+  if(prevScrollTop&&prevSig===sig) root.scrollTop=prevScrollTop;
 }
 
 function bdftMountMenu(root){
@@ -37394,16 +37587,92 @@ function bdftCanEditCurrent(){
   const maker=meta.createdBy;
   return !!(canWrite()&&me&&maker&&String(me)===String(maker)&&meta.id&&String(cur.id)===String(meta.id)&&cur.status==="current"&&Array.isArray(meta.rows)&&meta.rows.length);
 }
+function bdftCanDeleteCurrent(){
+  return !!(typeof sb!=="undefined"&&sb&&typeof sessionTok!=="undefined"&&sessionTok&&bdftCanEditCurrent());
+}
+function bdftClearCurrentLocalState(){
+  ui.bdftEditMode=false;
+  if(typeof AppState!=="undefined"&&AppState){
+    AppState._bdftWizDraftActive=false;
+    AppState._bdftEditDirty=false;
+    AppState._bdftPreGenDist=undefined;
+    AppState._bdftRemoteCurrent=null;
+    AppState._bdftRemoteMeta=null;
+    AppState.bdftEditMeta=null;
+    AppState.distribution=null;
+    AppState.isWorkingDayActive=false;
+    AppState.bedsAssigned=0;
+    AppState.undoStack=[];
+    AppState.selectedBed=null;
+    AppState.draggedBed=null;
+  }
+  try{localStorage.removeItem(BDFT_WORKING_SNAPSHOT_KEY)}catch(e){}
+}
+function bdftConfirmDeleteCurrent(){
+  if(!(sb&&sessionTok)){toast("Sign in to delete the current BDFT.","bad");return}
+  if(!bdftCanDeleteCurrent()){toast("Only the maker can delete the current BDFT.","bad");return}
+  const meta=AppState.bdftEditMeta||{};
+  const dist=AppState.distribution||{};
+  const dateLabel=dist.dateStr||"tomorrow";
+  ui.confirm={
+    fn:"bdftDelete",
+    id:meta.id||null,
+    title:"Delete published BDFT?",
+    ok:"Delete BDFT",
+    danger:true,
+    body:"Delete the current published BDFT for "+dateLabel+"? It will be removed for all staff until a new BDFT is published."
+  };
+  render({force:1});
+}
+async function bdftDeleteCurrentNow(distId){
+  if(!(sb&&sessionTok)){toast("Sign in again before deleting this BDFT.","bad");return}
+  const metaId=distId||(AppState.bdftEditMeta&&AppState.bdftEditMeta.id)||null;
+  setBusy(true,"Deleting BDFT…");
+  try{
+    if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
+    const {data,error}=await sb.rpc("ward_bdft_delete",{p_token:sessionTok,p_id:metaId});
+    if(error) throw error;
+    if(!data||data.ok!==true) throw new Error((data&&data.message)||"Could not delete BDFT.");
+    const wasEdit=!!ui.bdftEditMode;
+    bdftClearCurrentLocalState();
+    if(data.state) ui.bdftState=data.state;
+    if(wasEdit) bdftCollapseWizardToReadOnly();
+    if(typeof ui!=="undefined"&&ui&&Array.isArray(ui.notifyInbox)){
+      ui.notifyInbox=ui.notifyInbox.filter(n=>!(n&&n.event_type==="bdft"&&n.metadata&&String(n.metadata.distribution_id||"")===String(metaId||"")));
+    }
+    toast("Published BDFT deleted.","ok");
+    if(typeof loadNotificationInbox==="function") loadNotificationInbox().catch(()=>{});
+    render({force:true,forceLeave:true});
+  }catch(e){
+    toast("Could not delete BDFT: "+(e.message||String(e)),"bad");
+  }finally{
+    setBusy(false);
+  }
+}
 async function bdftStartCurrentEdit(){
   if(!(sb&&sessionTok)){toast("Sign in to edit the current BDFT.","bad");return}
   const loaded=await bdftLoadFromSupabase(true);
   if(!loaded||!loaded.ok||!bdftCanEditCurrent()){toast("Only the maker can edit the current BDFT. Reload the board.","bad");return}
   if(!AppState.distribution||!AppState.distribution.tiers){toast("Current distribution could not be loaded.","bad");return}
+  AppState._bdftWizDraftActive=false;
+  AppState._bdftEditDirty=false;
+  AppState.undoStack=[];
+  AppState.selectedBed=null;
+  AppState.draggedBed=null;
+  if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
   ui.bdftEditMode=true;ui.bdftMode="generate";ui.bdftWizStep=3;ui.bdftWizConsecAck=false;ui.bdftReassignModal=null;go("bdft");
 }
 function bdftCollapseWizardToReadOnly(){
   ui.bdftEditMode=false;
   ui.bdftMode="readonly";
+  if(typeof AppState!=="undefined"&&AppState){
+    AppState._bdftWizDraftActive=false;
+    AppState._bdftEditDirty=false;
+    AppState._bdftPreGenDist=undefined;
+    AppState.undoStack=[];
+    AppState.selectedBed=null;
+    AppState.draggedBed=null;
+  }
   if(typeof nav!=="undefined"&&nav&&Array.isArray(nav.stack)&&nav.stack.length){
     let cut=nav.stack.length;
     while(cut>0&&nav.stack[cut-1].page==="bdft"&&nav.stack[cut-1].sub&&nav.stack[cut-1].sub.bdftMode==="generate"){
@@ -37422,6 +37691,7 @@ function bdftCollapseWizardToReadOnly(){
   }
 }
 function bdftCancelCurrentEdit(){
+  if(typeof bdftAbandonUnpublishedDraft==="function") bdftAbandonUnpublishedDraft();
   if(typeof navPopSubStepTo==="function"&&typeof route!=="undefined"&&route.page==="bdft"&&navPopSubStepTo("bdft",s=>!!(s&&s.bdftMode==="readonly"))){
     bdftLoadFromSupabase(true).finally(()=>render({force:true,forceLeave:true,nav:1}));
     return;
@@ -37474,14 +37744,14 @@ async function bdftSaveCurrentEdits(skipConsecConfirm){
       saved++;
       version=Number(result.data&&result.data.state&&result.data.state.current&&result.data.state.current.version)||version+1;
     }
+    bdftCollapseWizardToReadOnly();
     const fresh=await bdftLoadFromSupabase(true);
     if(!fresh||!fresh.ok)throw new Error("Changes were sent, but the latest board could not be reloaded.");
-    bdftCollapseWizardToReadOnly();
     toast(saved?"BDFT changes saved. No new notification was sent.":"No changes to save.","ok");
     render({force:true,forceLeave:true});
   }catch(e){
-    try{await bdftLoadFromSupabase(true)}catch(_){}
     bdftCollapseWizardToReadOnly();
+    try{await bdftLoadFromSupabase(true)}catch(_){}
     toast((saved?"Some changes were saved; the latest board was reloaded. ":"No changes were saved. ")+(e.message||String(e)),"bad");
     render({force:true,forceLeave:true});
   }finally{setBusy(false)}
@@ -37507,7 +37777,7 @@ function bdftMountReadOnly(root){
         <div class="tiny muted">Department of Psychiatry, AMCH</div>
         ${bdftBedLegend(conflicts.totalPairs>0)}
       </div>
-      ${bdftCanEditCurrent()?'<button type="button" class="btn sm" onclick="bdftStartCurrentEdit()">Edit</button>':""}
+      ${bdftCanEditCurrent()?`<div class="bdft-board-actions" style="display:flex;align-items:center;gap:6px;flex:none;"><button type="button" class="btn sm" onclick="bdftStartCurrentEdit()">Edit</button>${bdftCanDeleteCurrent()?`<button type="button" class="btn ghost sm" style="color:var(--danger,#e11d48);border-color:color-mix(in srgb,var(--danger,#e11d48) 38%,var(--line));" onclick="bdftConfirmDeleteCurrent()">Delete</button>`:""}</div>`:""}
     </div>
     <div class="distribution-grid">`;
 
@@ -37646,21 +37916,12 @@ function bdftWizGo(targetStep){
     else if(next<prev&&typeof navPopSubStepTo==="function") navPopSubStepTo("bdft",s=>!!(s&&s.bdftMode==="generate"&&Number(s.bdftWizStep||1)<=next));
   }
   const root=document.getElementById("bdft-root");
-  if(next===3){
-    if(!AppState.distribution||ui._bdftWizInputsDirty){
-      ui._bdftWizInputsDirty=false;
-      if(root) bdftMountGenerate(root);
-      bdftCalculateDistribution({quiet:true});
-      const statsEl=document.getElementById("bdft-wiz-step3-kpis");
-      if(statsEl) statsEl.innerHTML=bdftWizStep3KpisHtml();
-      return;
-    }
-  }
-  if(next===4 && (!AppState.distribution||ui._bdftWizInputsDirty)){
+  if(root){
+    bdftMountGenerate(root);
+  }else if((next===3||next===4)&&(!AppState.distribution||ui._bdftWizInputsDirty)){
     ui._bdftWizInputsDirty=false;
     bdftCalculateDistribution({quiet:true});
   }
-  if(root) bdftMountGenerate(root);
   try{const sc=wsMainScroller(); if(sc) sc.scrollTop=0;}catch(e){}
 }
 function bdftWizBackStep(){
@@ -37782,6 +38043,9 @@ function bdftUndoMove(){
   if(prev&&prev.tiers){
     AppState.distribution=prev;
     AppState.selectedBed=null;
+    if(ui&&ui.bdftEditMode) AppState._bdftEditDirty=true;
+    else AppState._bdftWizDraftActive=true;
+    if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
     bdftRenderInteractiveDistribution();
     const statsEl=document.getElementById("bdft-wiz-step3-kpis");
     if(statsEl) statsEl.innerHTML=bdftWizStep3KpisHtml();
@@ -37908,11 +38172,13 @@ function bdftWizStep2Html(){
 }
 function bdftWizStep3Html(){
   const editing=!!ui.bdftEditMode;
+  const canDel=editing&&typeof bdftCanDeleteCurrent==="function"&&bdftCanDeleteCurrent();
   return `<div class="card bdft-wiz-s3-bar" id="bdft-wiz-step3-kpis">${bdftWizStep3KpisHtml()}</div>
   <div id="bdft-distribution-output"></div>
-  <div class="bdft-wiz-foot bdft-wiz-foot-slim">
+  <div class="bdft-wiz-foot bdft-wiz-foot-slim${canDel?" is-publish":""}">
     ${editing
       ? `<button type="button" class="btn ghost" onclick="bdftCancelCurrentEdit()">Cancel</button>
+         ${canDel?`<button type="button" class="btn ghost" style="color:var(--danger,#e11d48);border-color:color-mix(in srgb,var(--danger,#e11d48) 38%,var(--line));" onclick="bdftConfirmDeleteCurrent()">Delete</button>`:""}
          <button type="button" class="btn bdft-wiz-next" onclick="bdftSaveCurrentEdits()">✓ Save changes</button>`
       : `<button type="button" class="btn ghost" onclick="bdftWizGo(2)">← Back</button>
          <button type="button" class="btn bdft-wiz-next" onclick="bdftWizGo(4)">Continue</button>`
@@ -37982,23 +38248,34 @@ function bdftMountGenerate(root){
   const tomorrow=new Date(); tomorrow.setDate(tomorrow.getDate()+1);
   const step=bdftWizCurrentStep();
   let html=editing?"":bdftWizStepperHtml(step);
-  if(!editing && step===1) html+=bdftWizStep1Html(tomorrow);
-  else if(!editing && step===2) html+=bdftWizStep2Html(tomorrow);
-  else if(step===3){
-    if(!editing && (!AppState.distribution||ui._bdftWizInputsDirty)){
-      ui._bdftWizInputsDirty=false;
-      bdftCalculateDistribution({quiet:true});
-    }
-    html+=bdftWizStep3Html();
-  }else{
-    if(!AppState.distribution||ui._bdftWizInputsDirty){
-      ui._bdftWizInputsDirty=false;
-      bdftCalculateDistribution({quiet:true});
-    }
-    html+=bdftWizStep4Html();
+  if(!editing && step===1){
+    html+=bdftWizStep1Html(tomorrow);
+    root.innerHTML=html;
+    return;
   }
+  if(!editing && step===2){
+    html+=bdftWizStep2Html(tomorrow);
+    root.innerHTML=html;
+    return;
+  }
+  if(step===3){
+    const needCalc=!editing && (!AppState.distribution||ui._bdftWizInputsDirty);
+    html+=bdftWizStep3Html();
+    root.innerHTML=html;
+    if(needCalc){
+      ui._bdftWizInputsDirty=false;
+      bdftCalculateDistribution({quiet:true});
+    }else if(AppState.distribution){
+      bdftRenderInteractiveDistribution();
+    }
+    return;
+  }
+  if(!AppState.distribution||ui._bdftWizInputsDirty){
+    ui._bdftWizInputsDirty=false;
+    bdftCalculateDistribution({quiet:true});
+  }
+  html+=bdftWizStep4Html();
   root.innerHTML=html;
-  if(step===3 && AppState.distribution) bdftRenderInteractiveDistribution();
 }
 
 function bdftBedKind(b, holderShort, holderName){
@@ -38090,9 +38367,21 @@ function bdftCalculateDistribution(opts){
     });
   }
 
-  const tomorrow=new Date(); tomorrow.setDate(tomorrow.getDate()+1);
+  const planDateIso=(typeof bdftIstTomorrow==="function")?bdftIstTomorrow():"";
+  let tomorrow;
+  if(planDateIso && /^\d{4}-\d{2}-\d{2}$/.test(planDateIso)){
+    const [yy,mm,dd]=planDateIso.split("-").map(Number);
+    tomorrow=new Date(yy,mm-1,dd);
+  }else{
+    tomorrow=new Date(); tomorrow.setDate(tomorrow.getDate()+1);
+  }
   const dateStr=tomorrow.toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
-  AppState.distribution={dateStr,tiers,orphans:globalOrphans};
+  if(!AppState._bdftWizDraftActive && AppState._bdftPreGenDist===undefined){
+    AppState._bdftPreGenDist=AppState.distribution||null;
+  }
+  AppState.distribution={dateStr,planDateIso,tiers,orphans:globalOrphans};
+  AppState._bdftWizDraftActive=true;
+  if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
   bdftRenderInteractiveDistribution();
   const genConflicts=bdftCollectDistributionConflicts(AppState.distribution,abbreviations,YEAR_ORDER);
   if(genConflicts.totalPairs>0){
@@ -38685,6 +38974,9 @@ function bdftConsecPopupUndo(){
     if(prev&&prev.tiers){
       AppState.distribution=prev;
       AppState.selectedBed=null;
+      if(ui&&ui.bdftEditMode) AppState._bdftEditDirty=true;
+      else AppState._bdftWizDraftActive=true;
+      if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
       if(typeof render==="function") render({force:true,forceLeave:true});
       else bdftRenderInteractiveDistribution();
       toast("Undid consecutive bed assignment","ok");
@@ -38708,6 +39000,9 @@ function bdftConsecPopupUndo(){
     });
     if(moved>0){
       AppState.selectedBed=null;
+      if(ui&&ui.bdftEditMode) AppState._bdftEditDirty=true;
+      else AppState._bdftWizDraftActive=true;
+      if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
       if(typeof render==="function") render({force:true,forceLeave:true});
       else bdftRenderInteractiveDistribution();
       toast("Moved conflicting bed to Orphan Pool","ok");
@@ -38764,6 +39059,9 @@ function bdftTransferBed(code,target){
   AppState.undoStack=AppState.undoStack||[];
   AppState.undoStack.push(undoSnap);
   if(AppState.undoStack.length>25) AppState.undoStack.shift();
+  if(ui&&ui.bdftEditMode) AppState._bdftEditDirty=true;
+  else AppState._bdftWizDraftActive=true;
+  if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
   AppState.selectedBed=null;
   bdftRenderInteractiveDistribution();
   const statsEl=document.getElementById("bdft-wiz-step3-kpis");
@@ -38806,6 +39104,12 @@ function bdftRemoveDoctor(name,year){
   if(!window.confirm("Remove "+name+"? Their beds will move to Orphan Pool.")) return;
   const dist=AppState.distribution;
   if(!dist||!dist.tiers[year]||!dist.tiers[year][name]) return;
+  AppState.undoStack=AppState.undoStack||[];
+  AppState.undoStack.push(deepClone(dist));
+  if(AppState.undoStack.length>25) AppState.undoStack.shift();
+  if(ui&&ui.bdftEditMode) AppState._bdftEditDirty=true;
+  else AppState._bdftWizDraftActive=true;
+  if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
   const beds=dist.tiers[year][name];
   delete dist.tiers[year][name];
   beds.forEach(b=>dist.orphans.push(b));
@@ -38818,6 +39122,12 @@ function bdftRemoveBatch(year){
   if(!window.confirm("Remove entire "+year+" batch?")) return;
   const dist=AppState.distribution;
   if(!dist||!dist.tiers[year]) return;
+  AppState.undoStack=AppState.undoStack||[];
+  AppState.undoStack.push(deepClone(dist));
+  if(AppState.undoStack.length>25) AppState.undoStack.shift();
+  if(ui&&ui.bdftEditMode) AppState._bdftEditDirty=true;
+  else AppState._bdftWizDraftActive=true;
+  if(typeof bdftLocalEditSeq!=="undefined") bdftLocalEditSeq++;
   Object.keys(dist.tiers[year]).forEach(name=>{
     dist.tiers[year][name].forEach(b=>dist.orphans.push(b));
   });
@@ -38907,6 +39217,24 @@ async function bdftFinaliseAndSave(skipConsecConfirm){
         p_rows: rows
       });
       if(error) throw error;
+      AppState._bdftWizDraftActive=false;
+      AppState._bdftEditDirty=false;
+      AppState._bdftPreGenDist=undefined;
+      AppState._bdftRemoteCurrent=deepClone(dist);
+      if(data&&data.ok){
+        if(typeof ui!=="undefined"&&ui) ui.bdftState=data;
+        if(data.current&&Array.isArray(data.current.rows)){
+          const cur=data.current;
+          const nextMeta={
+            id:cur.id,
+            version:Number(cur.version)||1,
+            createdBy:cur.createdBy||cur.created_by||cur.makerId||cur.maker_id||null,
+            rows:cur.rows.map(r=>Object.assign({},r))
+          };
+          AppState.bdftEditMeta=nextMeta;
+          AppState._bdftRemoteMeta=nextMeta;
+        }
+      }
       saveWorkingSnapshotToLocal(snap);
       AppState.isWorkingDayActive=true;
       AppState.archives.unshift(snap);
@@ -39004,15 +39332,19 @@ async function bdftExportPng(explicit){
       const canvas=await window.html2canvas(card,{
         scale:2,
         backgroundColor:themeBg,
-        onclone:isS4?(cdoc)=>{
-          const sh=cdoc.getElementById("bdft-export-sheet");
-          if(!sh) return;
-          sh.style.padding="14px";
-          const hdr=cdoc.createElement("div");
-          hdr.textContent="BDFT · "+((dist&&dist.dateStr)||"Distribution");
-          hdr.style.cssText="font:800 18px system-ui,-apple-system,sans-serif;margin:0 0 10px;color:"+(tAttr==="light"?"#09090b":"#fafafa")+";";
-          sh.insertBefore(hdr,sh.firstChild);
-        }:undefined
+        onclone:(cdoc)=>{
+          if(isS4){
+            const sh=cdoc.getElementById("bdft-export-sheet");
+            if(!sh) return;
+            sh.style.padding="14px";
+            const hdr=cdoc.createElement("div");
+            hdr.textContent="BDFT · "+((dist&&dist.dateStr)||"Distribution");
+            hdr.style.cssText="font:800 18px system-ui,-apple-system,sans-serif;margin:0 0 10px;color:"+(tAttr==="light"?"#09090b":"#fafafa")+";";
+            sh.insertBefore(hdr,sh.firstChild);
+          }else{
+            cdoc.querySelectorAll(".bdft-board-actions").forEach(n=>{n.style.display="none";});
+          }
+        }
       });
       url=canvas.toDataURL("image/png");
     }
@@ -40937,7 +41269,7 @@ function render(opts){
   if(ui._sheetEnter) _html=stampSheetEnter(_html);
   // R1.3.74: skip identical re-renders (realtime pulls, inbox refresh) so the page doesn't flash or replay animations.
   const _rk=routeKey(route.page,route.id);
-  if(!opts.nav && !opts.force && !navAnim && _html===lastRenderHtml && el.firstChild){ui._sheetEnter=false;renderHeld=false;renderSkips++;try{paintHomeSync()}catch(e){}try{ if(route.page==="bdft"||document.getElementById("bdft-root")) bdftMount(); }catch(e){}return}
+  if(!opts.nav && !opts.force && !navAnim && _html===lastRenderHtml && el.firstChild){ui._sheetEnter=false;renderHeld=false;renderSkips++;try{paintHomeSync()}catch(e){}try{ if(route.page==="bdft"||document.getElementById("bdft-root")) bdftMount({bg:true}); }catch(e){}return}
   el.classList.toggle("rerender", !opts.nav && !navAnim && _rk===lastRenderRoute);
   const _sameRoute=(_rk===lastRenderRoute);
   lastRenderHtml=_html; lastRenderRoute=_rk; renderCount++;
@@ -40950,7 +41282,7 @@ function render(opts){
   if(nextMoreMenu && ui._moreMenuScrollTop!=null){
     nextMoreMenu.scrollTop=ui._moreMenuScrollTop;
   }
-  try{ if(route.page==="bdft"||document.getElementById("bdft-root")) bdftMount(); }catch(e){}
+  try{ if(route.page==="bdft"||document.getElementById("bdft-root")) bdftMount({bg:!!opts.bg}); }catch(e){}
   try{ if(typeof bdftAfterRender==="function") bdftAfterRender(); }catch(e){}
   if(sessionTok&&canWrite()&&!isIntern()&&!isConsultant()&&!ui.bdftInitDone) bdftInit();
   ui._sheetEnter=false;

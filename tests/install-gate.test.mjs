@@ -1791,3 +1791,557 @@ test('PsychOasis rebrand and flat Classic accent colours apply cleanly across ap
   assert.ok(!/linear-gradient/i.test(r217Match[1]), 'Patient navigation and filter pills must not use linear-gradient');
   assert.match(html, /violet:\{label:"Violet",day:\["#7C3AED","#7C3AED","#7C3AED"\],night:\["#7C3AED","#7C3AED","#7C3AED"\]\}/);
 });
+
+test('BDFT manual adjustments resist background Supabase pulls, concurrent renders, DOM morphs, and Edit mode pulls', async () => {
+  const rulesMatch = html.match(/\/\* BDFT_RULES_START[\s\S]*?\/\* BDFT_RULES_END \*\//);
+  const bdftStart = html.indexOf('// ==================== BDFT v7.0 NATIVE INTEGRATION ====================');
+  const bdftEnd = html.indexOf('// ==================== BDFT SETTINGS VIEW ====================');
+  const morphMatch = html.match(/function morphSame\(a,b\)\{[\s\S]*?\nfunction morphNode\(from,to,ctx\)\{[\s\S]*?\n\}/);
+  assert.ok(rulesMatch && bdftStart > 0 && bdftEnd > bdftStart && morphMatch, 'BDFT blocks and morphNode must exist');
+
+  // Verify doCloudPull and render guards exist in index.html
+  assert.match(html, /const inBdftWork=[\s\S]{0,300}if\(sessionTok&&canWrite\(\)&&!isIntern\(\)&&!isConsultant\(\)&&!inBdftWork\)/);
+  assert.match(html, /bdftMount\(\{bg:true\}\)/);
+  assert.match(html, /bdftMount\(\{bg:!!opts\.bg\}\)/);
+
+  const storageMap = new Map();
+  let renderCount = 0;
+  let routePage = 'bdft';
+  const rootEl = {
+    id: 'bdft-root',
+    innerHTML: '',
+    firstChild: null,
+    scrollTop: 0,
+    dataset: {},
+    setAttribute() {},
+    getAttribute() { return null; },
+    removeAttribute() {}
+  };
+  const outputEl = { innerHTML: '' };
+  const kpiEl = { innerHTML: '' };
+  const docMap = {
+    'bdft-root': rootEl,
+    'bdft-distribution-output': outputEl,
+    'bdft-wiz-step3-kpis': kpiEl
+  };
+
+  let tomorrowIso = '2026-12-27';
+  const remoteCurrent = {
+    id: 'bdft-20261227-old',
+    planDate: tomorrowIso,
+    status: 'current',
+    version: 3,
+    createdBy: 'r-asha',
+    rows: [
+      { bedId: 'b1', label: 'M-01', ownerId: 'r-asha', holderId: 'r-asha', occupied: true },
+      { bedId: 'b2', label: 'M-02', ownerId: 'r-ravi', holderId: 'r-ravi', occupied: true },
+      { bedId: 'b3', label: 'M-03', ownerId: 'r-asha', holderId: 'r-asha', occupied: true }
+    ]
+  };
+  const remotePayload = {
+    ok: true,
+    me: { id: 'r-asha', role: 'resident', name: 'Dr Asha' },
+    people: [
+      { id: 'r-asha', name: 'Dr Asha', batch: '2nd Year', short: 'ASH', active: true, ord: 0 },
+      { id: 'r-ravi', name: 'Dr Ravi', batch: '2nd Year', short: 'RAV', active: true, ord: 1 }
+    ],
+    owners: [
+      { bedId: 'b1', residentId: 'r-asha' },
+      { bedId: 'b2', residentId: 'r-ravi' },
+      { bedId: 'b3', residentId: 'r-asha' }
+    ],
+    beds: [
+      { id: 'b1', label: 'M-01', occupied: true },
+      { id: 'b2', label: 'M-02', occupied: true },
+      { id: 'b3', label: 'M-03', occupied: true }
+    ],
+    current: remoteCurrent
+  };
+
+  let resolveSlowPull = null;
+  let slowMode = false;
+  const ctx = {
+    Math, Date, Number, String, Boolean, Array, Set, Map, JSON, Object, RegExp, Promise, Error,
+    CSS: { escape: (x) => x },
+    localStorage: {
+      getItem: (k) => storageMap.has(k) ? storageMap.get(k) : null,
+      setItem: (k, v) => storageMap.set(k, String(v))
+    },
+    document: {
+      getElementById: (id) => docMap[id] || { innerHTML: '', textContent: '', classList: { remove() {}, add() {}, toggle() {} }, querySelector: () => null, querySelectorAll: () => [] },
+      activeElement: null
+    },
+    window: { confirm: () => true },
+    S: {
+      userId: 'r-asha',
+      sections: [{ id: 'sec-m', name: 'Male', active: true }],
+      beds: [
+        { id: 'b1', no: 'M-01', sectionId: 'sec-m', active: true, patientId: 'p1' },
+        { id: 'b2', no: 'M-02', sectionId: 'sec-m', active: true, patientId: 'p2' },
+        { id: 'b3', no: 'M-03', sectionId: 'sec-m', active: true, patientId: 'p3' }
+      ],
+      residents: [
+        { id: 'r-asha', username: 'asha', displayName: 'Dr Asha', role: 'resident', active: true, bdft_batch: '2nd Year', bdft_short: 'ASH', bdft_order: 0 },
+        { id: 'r-ravi', username: 'ravi', displayName: 'Dr Ravi', role: 'resident', active: true, bdft_batch: '2nd Year', bdft_short: 'RAV', bdft_order: 1 }
+      ]
+    },
+    sessionTok: 'tok-123',
+    sb: {
+      rpc: async (name) => {
+        if (name === 'ward_bdft_state') {
+          if (slowMode) {
+            return await new Promise((resolve) => { resolveSlowPull = () => resolve({ data: JSON.parse(JSON.stringify(remotePayload)), error: null }); });
+          }
+          return { data: JSON.parse(JSON.stringify(remotePayload)), error: null };
+        }
+        return { data: { ok: true }, error: null };
+      }
+    },
+    route: { get page() { return routePage; }, set page(v) { routePage = v; }, id: null },
+    ui: { bdftInitDone: false, bdftEditMode: false, bdftMode: 'menu', bdftWizStep: 1, bdftWizManualBeds: false, bdftWizSec: 'all', bdftBedSearchQuery: '', _bdftWizInputsDirty: true, bdftConsecPopup: null, bdftWizConsecAck: false },
+    isResidentRosterRole: (r) => r && r.role === 'resident',
+    canAdmin: () => false,
+    canWrite: () => true,
+    isIntern: () => false,
+    isConsultant: () => false,
+    dutyRecord: () => null,
+    currentShift: () => 'evening',
+    occupied: () => ctx.S.beds.slice(),
+    patient: () => null,
+    dmyShow: (iso) => iso.split('-').reverse().join('/'),
+    go: (p) => { routePage = p; ctx.bdftMount(); },
+    render: (opts) => { renderCount++; ctx.bdftMount({ bg: !!(opts && opts.bg) }); },
+    back: () => {},
+    wsMainScroller: () => null,
+    toast: () => {},
+    setBusy: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    bdftCanonicalBatch: (v) => v,
+    bdftGetResidentBatch: (r) => r.bdft_batch || '2nd Year',
+    bdftGetResidentShort: (r) => r.bdft_short || 'DR',
+    bdftGetPatientForBed: () => null,
+    bdftToggleDoctorUnavailable: (docName) => {
+      const i = ctx.AppState.selectedUnavailable.indexOf(docName);
+      if (i >= 0) ctx.AppState.selectedUnavailable.splice(i, 1);
+      else ctx.AppState.selectedUnavailable.push(docName);
+    },
+    bdftToggleBatchUnavailable: () => {}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    rulesMatch[0].replace(/function bdftIstTomorrow\(v\)\{[\s\S]*?\n\}/, `function bdftIstTomorrow(){ return '${tomorrowIso}'; }`) +
+    '\n' + html.slice(bdftStart, bdftEnd) +
+    '\n' + morphMatch[0] +
+    '\nObject.defineProperty(globalThis,"AppState",{get:()=>AppState,configurable:true});' +
+    '\nObject.defineProperty(globalThis,"bdftSupabasePullPromise",{get:()=>bdftSupabasePullPromise,configurable:true});',
+    ctx
+  );
+
+  // Align bdftDayOffset's "today" reference with our fixed test date by using tomorrow = real IST tomorrow
+  const realTomorrowIso = new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10);
+  remoteCurrent.planDate = realTomorrowIso;
+  vm.runInContext(`bdftIstTomorrow = function(){ return '${realTomorrowIso}'; };`, ctx);
+
+  // 1. Initial pull loads tomorrow's already-published server BDFT into AppState
+  await ctx.bdftLoadFromSupabase(true);
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'].length, 1);
+
+  // 2. User starts Make BDFT while a slow bdftLoadFromSupabase(true) is in flight
+  slowMode = true;
+  ctx.bdftOpenGenerate();
+  assert.equal(ctx.ui.bdftMode, 'generate');
+  assert.equal(ctx.ui.bdftWizStep, 1);
+
+  // User goes Step 1 -> Step 2 (marks Dr Ravi unavailable) -> Step 3 (generates fresh BDFT with M-02 redistributed to Dr Asha? No, M-02 is consecutive with M-01/M-03 so orphan or redistributed)
+  ctx.bdftWizGo(2);
+  ctx.bdftWizToggleDocUnavail('Dr Ravi');
+  ctx.ui._bdftWizInputsDirty = true;
+  ctx.bdftWizGo(3);
+  assert.equal(ctx.AppState._bdftWizDraftActive, true);
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'], undefined, 'Dr Ravi was marked unavailable');
+
+  // Move M-01 to Orphan Pool as a manual adjustment
+  ctx.bdftTransferBed('M-01', { type: 'orphan' });
+  assert.equal(ctx.AppState.distribution.orphans.some((b) => b.code === 'M-01'), true);
+  assert.equal(ctx.AppState.undoStack.length, 1);
+
+  // 3. The slow in-flight pull from bdftOpenGenerate resolves AND a fresh realtime pull runs while on Step 3!
+  const beforeRenderCount = renderCount;
+  resolveSlowPull();
+  const slowRes = await ctx.bdftSupabasePullPromise;
+  slowMode = false;
+  const rtRes = await ctx.bdftLoadFromSupabase(true);
+  assert.equal(slowRes.ok, false, 'Stale in-flight pull must be rejected');
+  assert.equal(rtRes.skipped, 'editing', 'Background pull during Step 3 must skip overwriting');
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'], undefined, 'Manual adjustment must NOT reset to server current');
+  assert.equal(ctx.AppState.distribution.orphans.some((b) => b.code === 'M-01'), true, 'Manual orphan move must survive background pulls');
+  assert.equal(renderCount, beforeRenderCount, 'Background pull must not trigger full re-render during wizard adjustments');
+
+  // 4. Background render({bg:1}) must not wipe #bdft-root DOM or reset scrollTop while in generate mode
+  rootEl.firstChild = { nodeType: 1 };
+  rootEl.innerHTML = '<div id="sentinel">kept</div>';
+  rootEl.scrollTop = 240;
+  ctx.bdftMount({ bg: true });
+  assert.equal(rootEl.innerHTML, '<div id="sentinel">kept</div>', 'Background mount must preserve existing generate-mode DOM');
+  assert.equal(rootEl.scrollTop, 240);
+
+  // morphNode preserves #bdft-root children when overlays re-render shell
+  const fromRoot = { nodeType: 1, tagName: 'DIV', id: 'bdft-root', firstChild: { nodeType: 1 }, classList: { contains: () => false }, attributes: [{ name: 'id', value: 'bdft-root' }], hasAttribute: (n) => n === 'id', getAttribute: (n) => (n === 'id' ? 'bdft-root' : null), setAttribute() {}, removeAttribute() {} };
+  const toRoot = { nodeType: 1, tagName: 'DIV', id: 'bdft-root', firstChild: null, classList: { contains: () => false }, attributes: [{ name: 'id', value: 'bdft-root' }], hasAttribute: (n) => n === 'id', getAttribute: (n) => (n === 'id' ? 'bdft-root' : null) };
+  let childrenReplaced = false;
+  fromRoot.replaceWith = () => { childrenReplaced = true; };
+  assert.equal(ctx.morphNode(fromRoot, toRoot, { bg: false }), fromRoot);
+  assert.equal(childrenReplaced, false);
+
+  // 5. Abandoning Make BDFT to Read-Only restores the true published distribution
+  ctx.bdftOpenReadOnly();
+  assert.equal(ctx.AppState._bdftWizDraftActive, false);
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'].length, 1, 'Read-Only view restores published board');
+
+  // 6. Edit Current BDFT mode protects manual edits and AppState.bdftEditMeta from background pulls
+  await ctx.bdftStartCurrentEdit();
+  assert.equal(ctx.ui.bdftEditMode, true);
+  ctx.bdftTransferBed('M-02', { type: 'doctor', name: 'Dr Asha', year: '2nd Year' });
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'].length, 0);
+  const editPull = await ctx.bdftLoadFromSupabase(true);
+  assert.equal(editPull.skipped, 'editing');
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'].length, 0, 'Edit mode adjustments must survive background pulls');
+
+  // Cancelling Edit cleanly reloads server state
+  ctx.bdftCancelCurrentEdit();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(ctx.ui.bdftEditMode, false);
+  assert.equal(ctx.AppState.distribution.tiers['2nd Year']['Dr Ravi'].length, 1);
+});
+
+test('Published BDFT can be deleted only by its maker, cleans UI/local cache, and clears stale client state on sync', async () => {
+  const rootDir = path.resolve(import.meta.dirname, '..');
+  const delSql = fs.readFileSync(path.join(rootDir, 'migrations', 'r2_0_35_bdft_delete.sql'), 'utf8');
+  assert.match(delSql, /create or replace function public\.ward_bdft_delete\(/i);
+  assert.match(delSql, /d\.created_by <> a\.actor_id/);
+  assert.match(delSql, /delete from public\.bdft_distributions where id = d\.id/);
+  assert.match(delSql, /delete from public\.bdft_rows where distribution_id = d\.id/);
+  assert.match(delSql, /delete from public\.notification_events[\s\S]*event_type = 'bdft'/);
+
+  const rulesMatch = html.match(/\/\* BDFT_RULES_START[\s\S]*?\/\* BDFT_RULES_END \*\//);
+  const bdftStart = html.indexOf('// ==================== BDFT v7.0 NATIVE INTEGRATION ====================');
+  const bdftEnd = html.indexOf('// ==================== BDFT SETTINGS VIEW ====================');
+  const confirmFnMatch = html.match(/function confirmYes\(\)\{[\s\S]*?\n\}/);
+  assert.ok(rulesMatch && bdftStart > 0 && bdftEnd > bdftStart && confirmFnMatch);
+
+  const storageMap = new Map();
+  let currentUserId = 'r-asha';
+  let serverCurrent = {
+    id: 'bdft-20261227-del1',
+    planDate: new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10),
+    status: 'current',
+    version: 1,
+    createdBy: 'r-asha',
+    rows: [
+      { bedId: 'b1', label: 'M-01', ownerId: 'r-asha', holderId: 'r-asha', occupied: true },
+      { bedId: 'b2', label: 'M-02', ownerId: 'r-ravi', holderId: 'r-ravi', occupied: true }
+    ]
+  };
+  const rpcCalls = [];
+  const toasts = [];
+  const rootEl = { id: 'bdft-root', innerHTML: '', firstChild: null, scrollTop: 0, dataset: {} };
+  const outputEl = { innerHTML: '' };
+  const kpiEl = { innerHTML: '' };
+  const docMap = { 'bdft-root': rootEl, 'bdft-distribution-output': outputEl, 'bdft-wiz-step3-kpis': kpiEl };
+  let routePage = 'bdft';
+
+  const ctx = {
+    Math, Date, Number, String, Boolean, Array, Set, Map, JSON, Object, RegExp, Promise, Error,
+    CSS: { escape: (x) => x },
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k)
+    },
+    document: {
+      getElementById: (id) => docMap[id] || { innerHTML: '', textContent: '', classList: { remove() {}, add() {}, toggle() {} }, querySelector: () => null, querySelectorAll: () => [] },
+      activeElement: null
+    },
+    window: { confirm: () => true },
+    S: {
+      get userId() { return currentUserId; },
+      sections: [{ id: 'sec-m', name: 'Male', active: true }],
+      beds: [
+        { id: 'b1', no: 'M-01', sectionId: 'sec-m', active: true, patientId: 'p1' },
+        { id: 'b2', no: 'M-02', sectionId: 'sec-m', active: true, patientId: 'p2' }
+      ],
+      residents: [
+        { id: 'r-asha', username: 'asha', displayName: 'Dr Asha', role: 'resident', active: true, bdft_batch: '2nd Year', bdft_short: 'ASH', bdft_order: 0 },
+        { id: 'r-ravi', username: 'ravi', displayName: 'Dr Ravi', role: 'resident', active: true, bdft_batch: '2nd Year', bdft_short: 'RAV', bdft_order: 1 }
+      ]
+    },
+    sessionTok: 'tok-del',
+    sb: {
+      rpc: async (name, args) => {
+        rpcCalls.push({ name, args });
+        const buildState = () => ({
+          ok: true,
+          me: { id: currentUserId, role: 'resident', name: currentUserId === 'r-asha' ? 'Dr Asha' : 'Dr Ravi' },
+          people: [
+            { id: 'r-asha', name: 'Dr Asha', batch: '2nd Year', short: 'ASH', active: true, ord: 0 },
+            { id: 'r-ravi', name: 'Dr Ravi', batch: '2nd Year', short: 'RAV', active: true, ord: 1 }
+          ],
+          owners: [{ bedId: 'b1', residentId: 'r-asha' }, { bedId: 'b2', residentId: 'r-ravi' }],
+          beds: [{ id: 'b1', label: 'M-01', occupied: true }, { id: 'b2', label: 'M-02', occupied: true }],
+          current: serverCurrent ? JSON.parse(JSON.stringify(serverCurrent)) : null
+        });
+        if (name === 'ward_bdft_state') return { data: buildState(), error: null };
+        if (name === 'ward_bdft_delete') {
+          if (!serverCurrent || serverCurrent.createdBy !== currentUserId) {
+            return { data: null, error: { message: 'Only the maker can delete this distribution' } };
+          }
+          const deletedId = serverCurrent.id;
+          serverCurrent = null;
+          return { data: { ok: true, deletedId, state: buildState() }, error: null };
+        }
+        return { data: { ok: true }, error: null };
+      }
+    },
+    route: { get page() { return routePage; }, set page(v) { routePage = v; }, id: null },
+    ui: {
+      bdftInitDone: false, bdftEditMode: false, bdftMode: 'readonly', bdftWizStep: 1,
+      notifyInbox: [{ id: 'n-bdft', event_type: 'bdft', metadata: { distribution_id: 'bdft-20261227-del1' } }]
+    },
+    isResidentRosterRole: (r) => r && r.role === 'resident',
+    canAdmin: () => false,
+    canWrite: () => true,
+    isIntern: () => false,
+    isConsultant: () => false,
+    dutyRecord: () => null,
+    currentShift: () => 'evening',
+    occupied: () => ctx.S.beds.slice(),
+    patient: () => null,
+    dmyShow: (iso) => iso.split('-').reverse().join('/'),
+    go: (p) => { routePage = p; ctx.bdftMount(); },
+    render: () => { if (routePage === 'bdft') ctx.bdftMount(); },
+    dismissOverlay: ({ after } = {}) => { const c = ctx.ui.confirm; ctx.ui.confirm = null; if (after) after(c); },
+    loadNotificationInbox: async () => {},
+    back: () => {},
+    wsMainScroller: () => null,
+    toast: (msg, kind) => toasts.push({ msg, kind }),
+    setBusy: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    bdftCanonicalBatch: (v) => v,
+    bdftGetResidentBatch: (r) => r.bdft_batch || '2nd Year',
+    bdftGetResidentShort: (r) => r.bdft_short || 'DR',
+    bdftGetPatientForBed: () => null,
+    bdftToggleDoctorUnavailable: () => {},
+    bdftToggleBatchUnavailable: () => {}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    rulesMatch[0] + '\n' + html.slice(bdftStart, bdftEnd) + '\n' + confirmFnMatch[0] +
+    '\nObject.defineProperty(globalThis,"AppState",{get:()=>AppState,configurable:true});' +
+    '\nObject.defineProperty(globalThis,"BDFT_WORKING_SNAPSHOT_KEY",{get:()=>BDFT_WORKING_SNAPSHOT_KEY,configurable:true});',
+    ctx
+  );
+
+  // 1. Non-maker loads published BDFT -> cannot see Edit or Delete buttons and cannot trigger delete
+  currentUserId = 'r-ravi';
+  await ctx.bdftLoadFromSupabase(true);
+  ctx.bdftMountReadOnly(rootEl);
+  assert.equal(ctx.bdftCanDeleteCurrent(), false);
+  assert.ok(!rootEl.innerHTML.includes('bdftConfirmDeleteCurrent'), 'Non-maker must not see Delete button on published BDFT');
+  ctx.bdftConfirmDeleteCurrent();
+  assert.equal(ctx.ui.confirm, undefined, 'Non-maker must not open delete confirmation modal');
+
+  // 2. Maker loads published BDFT -> sees Delete on both Read-Only board and Edit Current BDFT mode
+  currentUserId = 'r-asha';
+  await ctx.bdftLoadFromSupabase(true);
+  ctx.bdftMountReadOnly(rootEl);
+  assert.equal(ctx.bdftCanDeleteCurrent(), true);
+  assert.ok(rootEl.innerHTML.includes('bdftConfirmDeleteCurrent'), 'Maker sees Delete button on published BDFT');
+  assert.ok(rootEl.innerHTML.includes('bdftStartCurrentEdit'), 'Maker sees Edit button on published BDFT');
+  assert.ok(storageMap.has(ctx.BDFT_WORKING_SNAPSHOT_KEY), 'Working snapshot is cached locally before deletion');
+
+  await ctx.bdftStartCurrentEdit();
+  assert.equal(ctx.ui.bdftEditMode, true);
+  assert.ok(rootEl.innerHTML.includes('bdftConfirmDeleteCurrent'), 'Edit Current BDFT bar also includes Delete option for maker');
+
+  // 3. Maker confirms deletion -> RPC deletes server board, clears local state/cache/inbox, exits edit mode cleanly
+  ctx.bdftConfirmDeleteCurrent();
+  assert.equal(ctx.ui.confirm.fn, 'bdftDelete');
+  assert.equal(ctx.ui.confirm.id, 'bdft-20261227-del1');
+  ctx.confirmYes();
+  await new Promise((r) => setImmediate(r));
+
+  assert.ok(rpcCalls.some((c) => c.name === 'ward_bdft_delete' && c.args.p_id === 'bdft-20261227-del1'));
+  assert.equal(ctx.AppState.distribution, null, 'Published distribution is cleared from AppState after deletion');
+  assert.equal(ctx.AppState.bdftEditMeta, null);
+  assert.equal(ctx.ui.bdftEditMode, false);
+  assert.equal(storageMap.has(ctx.BDFT_WORKING_SNAPSHOT_KEY), false, 'Local BDFT snapshot cache must be removed on delete');
+  assert.equal(ctx.ui.notifyInbox.length, 0, 'Deleted BDFT notification is cleared from local inbox');
+  assert.ok(rootEl.innerHTML.includes('No bed distribution has been finalised for tomorrow yet.'));
+
+  // 4. Another client holding a cached snapshot clears it when bdftLoadFromSupabase syncs current: null
+  ctx.AppState.distribution = { dateStr: 'Tomorrow', tiers: { '2nd Year': { 'Dr Asha': [{ code: 'M-01' }] } }, orphans: [] };
+  storageMap.set(ctx.BDFT_WORKING_SNAPSHOT_KEY, JSON.stringify({ distribution: ctx.AppState.distribution }));
+  currentUserId = 'r-ravi';
+  await ctx.bdftLoadFromSupabase(true);
+  assert.equal(ctx.AppState.distribution, null, 'Remote clients clear cached distribution when server reports current: null');
+  assert.equal(storageMap.has(ctx.BDFT_WORKING_SNAPSHOT_KEY), false, 'Remote clients remove stale BDFT localStorage snapshot');
+});
+
+test('Push popups stay permanently dismissed across PostgrestBuilder thenables, CTA actions, offline sync races, Back dismissal, and cold-launch URLs', async () => {
+  const modStart = html.indexOf('// ==================== ADMIN SERVER PUSH & POPUP ANNOUNCEMENTS ====================');
+  const modEnd = html.indexOf('function notifySettingsHtml()', modStart);
+  const notifCaptureMatch = html.match(/function notifCaptureLaunch\(\)\{[\s\S]*?\n\}/);
+  assert.ok(modStart > 0 && modEnd > modStart && notifCaptureMatch);
+
+  // Verify Intern and Nurse RPC allowlists permit popup inbox + dismiss
+  const internRpcsMatch = html.match(/const INTERN_RPCS=new Set\(\[([^\]]+)\]\)/);
+  const nurseRpcsMatch = html.match(/const NURSE_RPCS=new Set\(\[([^\]]+)\]\)/);
+  assert.ok(internRpcsMatch && internRpcsMatch[1].includes('"ward_popup_inbox"') && internRpcsMatch[1].includes('"ward_popup_dismiss"'));
+  assert.ok(nurseRpcsMatch && nurseRpcsMatch[1].includes('"ward_popup_inbox"') && nurseRpcsMatch[1].includes('"ward_popup_dismiss"'));
+
+  const lsStore = new Map();
+  let serverPopup = {
+    id: 'pop_persist_1',
+    kind: 'greeting',
+    theme: 'festive',
+    title: 'Ward Update',
+    body: 'Details here',
+    cta_action: 'route_broadcast',
+    cta_label: 'Open Ward Chat',
+    dismiss_label: 'Got it',
+    target_roles: ['admin', 'resident'],
+    active: true,
+    is_live: true,
+    created_at: '2026-12-26T03:56:32Z',
+    updated_at: '2026-12-26T03:56:32Z',
+    seen_at: null,
+    dismissed_at: null
+  };
+  let failDismissRpc = false;
+  let serverDelayMs = 0;
+  const dismissPayloads = [];
+  let navTo = null;
+
+  // Strict Thenable matching @supabase/supabase-js PostgrestBuilder (has .then(), NO .catch()!)
+  function makePostgrestThenable(exec) {
+    return {
+      then(onFulfilled, onRejected) {
+        return Promise.resolve().then(exec).then(onFulfilled, onRejected);
+      }
+    };
+  }
+
+  const ctx = {
+    Set, Array, Map, JSON, Object, String, Number, Boolean, Date, Math, Promise, URLSearchParams,
+    APP_VERSION: '2.5',
+    BACK_ICON: '<svg/>',
+    S: { userId: 'u_doc_1', supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'anon_k' },
+    ui: { wsPopupItems: [], wsPopupAdminItems: [] },
+    route: { page: 'home', id: null },
+    navigator: { onLine: true },
+    sessionVerified: true,
+    sessionTok: 'tok-pop',
+    localStorage: {
+      getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+      setItem: (k, v) => lsStore.set(k, String(v))
+    },
+    user: () => ({ id: 'u_doc_1', displayName: 'Dr Doc' }),
+    canAdmin: () => false,
+    canBroadcast: () => true,
+    isIntern: () => false,
+    isNurse: () => false,
+    isOfficeAdmin: () => false,
+    wsShouldBlockWithInstallGate: () => false,
+    wsCheckForUpdates: async () => {},
+    overlayOpen: () => false,
+    typingTarget: () => false,
+    ico: () => '<ico/>',
+    esc: (s) => String(s ?? ''),
+    stamp: () => '26 Dec',
+    rel: () => 'just now',
+    go: (p, id) => { navTo = { p, id }; },
+    toast: () => {},
+    setBusy: () => {},
+    render: () => {},
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; },
+    clearTimeout,
+    sb: {
+      channel: () => ({ on: () => ({ subscribe: () => {} }), subscribe: () => {} }),
+      removeChannel: () => {},
+      rpc: (fn, args) => makePostgrestThenable(async () => {
+        if (serverDelayMs) await new Promise((r) => setTimeout(r, serverDelayMs));
+        if (fn === 'ward_popup_inbox') {
+          return { data: { ok: true, items: [Object.assign({}, serverPopup)] }, error: null };
+        }
+        if (fn === 'ward_popup_dismiss') {
+          if (args.p_dismiss) {
+            dismissPayloads.push(args);
+            if (failDismissRpc) return { data: null, error: { message: 'offline' } };
+            serverPopup.seen_at = serverPopup.seen_at || '2026-12-26T04:00:00Z';
+            serverPopup.dismissed_at = '2026-12-26T04:00:05Z';
+          } else {
+            serverPopup.seen_at = serverPopup.seen_at || '2026-12-26T04:00:00Z';
+          }
+          return { data: { ok: true }, error: null };
+        }
+        return { data: { ok: true }, error: null };
+      })
+    }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    html.slice(modStart, modEnd) +
+    '\nObject.assign(this, { wsLoadPopups, wsDismissPopup, wsPopupUnreadCount, wsPopupReset, wsMaybePresentQueuedPopup });',
+    ctx
+  );
+
+  // 1. Load & present popup while offline/failing dismiss RPC (strict Thenable without .catch must not throw)
+  await ctx.wsLoadPopups({ force: true });
+  assert.equal(ctx.ui.wsPopupActiveId, 'pop_persist_1');
+
+  failDismissRpc = true;
+  ctx.wsDismissPopup(true); // CTA action taken while dismiss RPC fails!
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(ctx.ui.wsPopupActiveId, null);
+  assert.equal(ctx.wsPopupUnreadCount(), 0);
+  assert.deepEqual(navTo, { p: 'broadcast', id: undefined });
+
+  // 2. Concurrent / later inbox pull when server still has dismissed_at: null must NOT resurrect popup!
+  await ctx.wsLoadPopups({ force: true });
+  assert.equal(ctx.ui.wsPopupActiveId, null, 'Failed/in-flight dismiss must not reappear on subsequent wsLoadPopups');
+  assert.equal(ctx.wsPopupUnreadCount(), 0);
+
+  // 3. Reconnect + reload app session: wsLoadPopups flushes pending dismissal BEFORE inbox query & keeps it dismissed
+  failDismissRpc = false;
+  ctx.wsPopupReset();
+  await ctx.wsLoadPopups({ force: true });
+  assert.equal(ctx.ui.wsPopupActiveId, null, 'Dismissed popup must stay dismissed across fresh sessions');
+  assert.equal(serverPopup.dismissed_at, '2026-12-26T04:00:05Z');
+  assert.ok(dismissPayloads.length >= 2, 'Pending dismiss retries on reconnect');
+
+  // 4. Only if admin explicitly resets reads (bumping updated_at + clearing server dismissed_at) does it reappear once
+  serverPopup.dismissed_at = null;
+  serverPopup.updated_at = '2026-12-26T05:00:00Z';
+  await ctx.wsLoadPopups({ force: true });
+  assert.equal(ctx.ui.wsPopupActiveId, 'pop_persist_1', 'Explicit admin reset (new updated_at + cleared reads) re-shows once');
+
+  // 5. Cold-launch ?wn= announcement URL param is stripped once by notifCaptureLaunch() so reload never replays popup
+  let replacedUrl = null;
+  let queuedRaw = null;
+  const wnPayload = encodeURIComponent(JSON.stringify({ id: 'notif-1', type: 'announcement', popup_id: 'pop_persist_1' }));
+  const launchCtx = {
+    URLSearchParams, JSON, decodeURIComponent,
+    location: { pathname: '/ward/', search: '?wn=' + wnPayload, hash: '#/home' },
+    history: { state: { a: 1 }, replaceState: (_s, _t, u) => { replacedUrl = u; } },
+    notifParseUrl: () => null,
+    notifQueue: (r) => { queuedRaw = r; }
+  };
+  vm.createContext(launchCtx);
+  vm.runInContext(notifCaptureMatch[0] + '\nnotifCaptureLaunch();', launchCtx);
+  assert.equal(queuedRaw.popup_id, 'pop_persist_1');
+  assert.equal(replacedUrl, '/ward/#/home', 'notifCaptureLaunch must strip ?wn= so reload cannot re-open dismissed popup');
+});
