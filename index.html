@@ -25868,7 +25868,7 @@ function wsAnnouncementOverlay(){
         </div>
         <h2 id="wsPopupTitle" class="ws-pop-title">${esc(item.title||"Announcement")}</h2>
         <div class="ws-pop-body">${wsPopupRenderBodyHtml(item.body)}</div>
-        ${linkHref?`<div class="ws-pop-link-card"><a class="ws-pop-link-url" href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer">${esc(linkHref)}</a>${inlineCopyBtn}</div>`:""}
+        ${linkHref?`<div class="ws-pop-link-card"><span class="ws-pop-link-url">${esc(linkHref)}</span>${inlineCopyBtn}</div>`:""}
         ${whoAt?`<p class="ws-pop-attr">${esc(whoAt)}</p>`:""}
         <div class="ws-pop-actions${hasCta?" has-cta":""}">
           ${hasCta?`<button type="button" class="btn ws-pop-cta${useCopyCta?" ws-pop-copy-btn":""}" ${ctaAttr}>${esc(ctaText)}</button><button type="button" class="btn ghost ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`:`<button type="button" class="btn block ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`}
@@ -26311,7 +26311,7 @@ function announcementsView(){
         <label class="field"><span>Badge / subtitle (optional)</span><input type="text" maxlength="180" value="${esc(f.subtitle||"")}" placeholder="e.g. Build 2.5, Happy New Year, Notice" oninput="wsPopupDraftSet('subtitle',this.value)"/></label>
         <label class="field"><span>Title</span><input type="text" maxlength="140" value="${esc(f.title||"")}" placeholder="Headline shown at top of popup" oninput="wsPopupDraftSet('title',this.value)"/></label>
         <label class="field"><span>Message &amp; bullets (start lines with &quot;- &quot; for checklist items)</span><textarea rows="5" maxlength="3000" placeholder="- Feature or announcement details&#10;- Second point..." oninput="wsPopupDraftSet('body',this.value)">${esc(f.body||"")}</textarea></label>
-        <label class="field"><span>Link (optional · shows link + Copy link in popup)</span>
+        <label class="field"><span>Link (optional · shown with Copy link in popup)</span>
           <div class="ws-pop-url-row">
             <input id="wsPopLinkInp" type="url" maxlength="1000" value="${esc(f.link_url||"")}" placeholder="https://..." oninput="wsPopupDraftSet('link_url',this.value)"/>
             <button type="button" class="btn ghost sm ws-pop-copy-btn" onclick="wsPopupCopyDraftLink(this)">Copy link</button>
@@ -50372,8 +50372,9 @@ html body #app.app .sheet.mid.ws-pop-sheet .box.ws-pop-box{
   min-width:0;
   font-size:12px;
   font-weight:600;
-  color:var(--pop-accent,var(--teal,#0d9488));
-  text-decoration:underline;
+  color:var(--ink);
+  text-decoration:none;
+  user-select:text;
   word-break:break-all;
   overflow:hidden;
   display:-webkit-box;

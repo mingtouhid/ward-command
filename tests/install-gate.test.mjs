@@ -1814,7 +1814,8 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
 
   ctx.wsPopupPreviewDraft();
   const linkOverlayHtml = ctx.wsAnnouncementOverlay();
-  assert.match(linkOverlayHtml, /class="ws-pop-link-card"[\s\S]*href="https:\/\/ward-command\.vercel\.app\/guide"[\s\S]*wsPopupCopyActiveLink\(this\)[^>]*>Copy link<\/button>/);
+  assert.match(linkOverlayHtml, /class="ws-pop-link-card"><span class="ws-pop-link-url">https:\/\/ward-command\.vercel\.app\/guide<\/span><\/div>/);
+  assert.doesNotMatch(linkOverlayHtml, /<a\b|href=/i, 'Popup link must be unclickable text');
   assert.match(linkOverlayHtml, /<div class="ws-pop-actions has-cta">\s*<button type="button" class="btn ws-pop-cta ws-pop-copy-btn" onclick="wsPopupCopyActiveLink\(this\)">Copy link<\/button>/, 'Popup action bar must prominently expose Copy link when a link is present');
   const copyActiveBtn = { textContent: 'Copy link' };
   assert.equal(await ctx.wsPopupCopyActiveLink(copyActiveBtn), true);
