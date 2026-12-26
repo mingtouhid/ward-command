@@ -25501,7 +25501,7 @@ const WS_POPUP_KINDS={
 };
 const WS_POPUP_THEMES=[["auto","Auto"],["festive","Festive"],["teal","Teal"],["indigo","Indigo"],["amber","Amber"],["rose","Rose"]];
 const WS_POPUP_ROLES=[["admin","Admins"],["resident","PG Residents"],["consultant","Consultants"],["intern","Interns"],["nurse","Nursing Staff"],["office_admin","Office Admin"]];
-const WS_POPUP_ACTIONS=[["none","Dismiss only"],["check_update","Check for App Update"],["route_broadcast","Open Ward Chat"],["route_bdft","Open BDFT"],["route_pgrosters","View PG Rosters"],["route_facultyrosters","View Faculty Rosters"],["route_about","Open About"]];
+const WS_POPUP_ACTIONS=[["none","Dismiss only"],["copy_link","Copy link"],["check_update","Check for App Update"],["route_broadcast","Open Ward Chat"],["route_bdft","Open BDFT"],["route_pgrosters","View PG Rosters"],["route_facultyrosters","View Faculty Rosters"],["route_about","Open About"]];
 let _wsPopupChan=null, _wsPopupRtTimer=null, _wsPopupFlushTimer=null, _wsPopupSessionDismissed=new Set();
 
 function wsPopupDismissStorageKey(){
@@ -25661,6 +25661,14 @@ function wsPopupSafeHref(raw){
   if(!s) return "";
   return /^https?:\/\/[^\s]+$/i.test(s)?s:"";
 }
+function wsPopupExtractFirstUrl(text){
+  const m=String(text||"").match(/https?:\/\/[^\s<>"')\]}]+/i);
+  return m?wsPopupSafeHref(m[0].replace(/[.,;:!?]+$/,"")):"";
+}
+function wsPopupResolvedLink(item){
+  if(!item) return "";
+  return wsPopupSafeHref(item.link_url)||wsPopupExtractFirstUrl(item.body);
+}
 async function wsPopupCopyText(text, btn){
   const raw=String(text||"").trim();
   if(!raw){toast("Enter a link first","bad");return false;}
@@ -25701,7 +25709,7 @@ async function wsPopupCopyText(text, btn){
 }
 function wsPopupCopyActiveLink(btn){
   const item=wsPopupFindActiveItem();
-  return wsPopupCopyText(item&&item.link_url, btn);
+  return wsPopupCopyText(wsPopupResolvedLink(item), btn);
 }
 function wsPopupCopyDraftLink(btn){
   const inp=(typeof document!=="undefined"&&document.getElementById)?document.getElementById("wsPopLinkInp"):null;
@@ -25715,6 +25723,7 @@ function wsPopupCopyItemLink(id, btn){
 function wsPopupActionAllowed(action){
   const a=String(action||"none").toLowerCase();
   if(!a||a==="none") return false;
+  if(a==="copy_link") return true;
   if(a==="check_update") return typeof wsCheckForUpdates==="function";
   if(typeof isIntern==="function"&&isIntern()) return false;
   if(typeof isNurse==="function"&&isNurse()) return false;
@@ -25725,6 +25734,7 @@ function wsPopupActionAllowed(action){
 }
 function wsPopupRunAction(action,isPreview){
   const a=String(action||"none").toLowerCase();
+  if(a==="copy_link"){ wsPopupCopyActiveLink(); return; }
   if(isPreview){ toast("Action button preview ("+a+")","info"); return; }
   if(a==="check_update"){ if(typeof wsCheckForUpdates==="function") wsCheckForUpdates({manual:true}).catch(()=>{}); return; }
   if(!wsPopupActionAllowed(a)) return;
@@ -25832,13 +25842,18 @@ function wsAnnouncementOverlay(){
   const meta=WS_POPUP_KINDS[kind]||WS_POPUP_KINDS.notice;
   const tone=wsPopupResolveTone(item);
   const kicker=String(item.subtitle||"").trim()||meta.kicker;
-  const hasCta=!!(item.cta_label&&wsPopupActionAllowed(item.cta_action));
   const dismissLbl=String(item.dismiss_label||"").trim()||"Got it";
   const whoAt=item.created_at?stamp(item.created_at):"";
   const festiveBurst=(tone==="festive"||kind==="greeting")
     ? `<div class="ws-pop-confetti" aria-hidden="true"><svg viewBox="0 0 280 54" fill="none"><circle cx="24" cy="18" r="3" fill="currentColor" opacity=".45"/><circle cx="66" cy="36" r="2.2" fill="currentColor" opacity=".32"/><circle cx="226" cy="16" r="2.8" fill="currentColor" opacity=".42"/><circle cx="256" cy="38" r="2" fill="currentColor" opacity=".3"/><path d="M44 12l2.4 5 5.1.8-3.7 3.6.9 5.1-4.7-2.4-4.7 2.4.9-5.1-3.7-3.6 5.1-.8z" fill="currentColor" opacity=".28"/><path d="M204 28l1.9 3.9 4.2.6-3 3 .7 4.1-3.8-2-3.8 2 .7-4.1-3-3 4.2-.6z" fill="currentColor" opacity=".25"/></svg></div>`
     : "";
-  const linkHref=wsPopupSafeHref(item.link_url);
+  const linkHref=wsPopupResolvedLink(item);
+  const rawAction=String(item.cta_action||"none").toLowerCase();
+  const useCopyCta=!!(linkHref&&(rawAction==="copy_link"||rawAction==="none"));
+  const hasCta=useCopyCta||!!(item.cta_label&&wsPopupActionAllowed(rawAction));
+  const ctaText=useCopyCta?((rawAction==="copy_link"&&String(item.cta_label||"").trim())||"Copy link"):String(item.cta_label||"");
+  const ctaAttr=useCopyCta?`onclick="wsPopupCopyActiveLink(this)"`:`onclick="wsDismissPopup(true)"`;
+  const inlineCopyBtn=(linkHref&&!useCopyCta)?`<button type="button" class="btn ghost sm ws-pop-copy-btn" onclick="wsPopupCopyActiveLink(this)">Copy link</button>`:"";
   return `<div class="sheet mid ws-push-sheet ws-pop-sheet theme-${esc(tone)} kind-${esc(kind)}" role="dialog" aria-modal="true" aria-labelledby="wsPopupTitle">
       <button type="button" class="mask" aria-label="Close announcement" onclick="wsDismissPopup(false)"></button>
       <div class="box ws-push-box ws-pop-box">
@@ -25853,10 +25868,10 @@ function wsAnnouncementOverlay(){
         </div>
         <h2 id="wsPopupTitle" class="ws-pop-title">${esc(item.title||"Announcement")}</h2>
         <div class="ws-pop-body">${wsPopupRenderBodyHtml(item.body)}</div>
-        ${linkHref?`<div class="ws-pop-link-card"><a class="ws-pop-link-url" href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer">${esc(linkHref)}</a><button type="button" class="btn ghost sm ws-pop-copy-btn" onclick="wsPopupCopyActiveLink(this)">Copy link</button></div>`:""}
+        ${linkHref?`<div class="ws-pop-link-card"><a class="ws-pop-link-url" href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer">${esc(linkHref)}</a>${inlineCopyBtn}</div>`:""}
         ${whoAt?`<p class="ws-pop-attr">${esc(whoAt)}</p>`:""}
         <div class="ws-pop-actions${hasCta?" has-cta":""}">
-          ${hasCta?`<button type="button" class="btn ws-pop-cta" onclick="wsDismissPopup(true)">${esc(item.cta_label)}</button><button type="button" class="btn ghost ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`:`<button type="button" class="btn block ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`}
+          ${hasCta?`<button type="button" class="btn ws-pop-cta${useCopyCta?" ws-pop-copy-btn":""}" ${ctaAttr}>${esc(ctaText)}</button><button type="button" class="btn ghost ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`:`<button type="button" class="btn block ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`}
         </div>
       </div>
     </div>`;
@@ -26063,6 +26078,7 @@ function wsPopupPreviewDraft(){
   const rawLink=String(f.link_url||"").trim();
   const normLink=wsPopupNormalizeUrl(rawLink);
   if(rawLink&&normLink===null){toast("Enter a valid https:// or http:// link","bad");return;}
+  if(f.cta_action==="copy_link"&&!normLink&&!wsPopupExtractFirstUrl(body)){toast("Enter a link in the Link field for the Copy link button","bad");return;}
   if(!title||!body){toast("Enter a title and message to preview","bad");return;}
   ui.wsPopupPreview={
     id:f.id||"preview",
@@ -26126,6 +26142,7 @@ async function wsAdminSavePopup(){
   const rawLink=String(f.link_url||"").trim();
   const normLink=wsPopupNormalizeUrl(rawLink);
   if(rawLink&&normLink===null){toast("Enter a valid https:// or http:// link","bad");return;}
+  if(f.cta_action==="copy_link"&&!normLink&&!wsPopupExtractFirstUrl(body)){toast("Enter a link in the Link field for the Copy link button","bad");return;}
   if(!title){toast("Enter a popup title","bad");return;}
   if(!body){toast("Enter popup message content","bad");return;}
   f.busy=true;
@@ -26294,7 +26311,7 @@ function announcementsView(){
         <label class="field"><span>Badge / subtitle (optional)</span><input type="text" maxlength="180" value="${esc(f.subtitle||"")}" placeholder="e.g. Build 2.5, Happy New Year, Notice" oninput="wsPopupDraftSet('subtitle',this.value)"/></label>
         <label class="field"><span>Title</span><input type="text" maxlength="140" value="${esc(f.title||"")}" placeholder="Headline shown at top of popup" oninput="wsPopupDraftSet('title',this.value)"/></label>
         <label class="field"><span>Message &amp; bullets (start lines with &quot;- &quot; for checklist items)</span><textarea rows="5" maxlength="3000" placeholder="- Feature or announcement details&#10;- Second point..." oninput="wsPopupDraftSet('body',this.value)">${esc(f.body||"")}</textarea></label>
-        <label class="field"><span>Link (optional)</span>
+        <label class="field"><span>Link (optional · shows link + Copy link in popup)</span>
           <div class="ws-pop-url-row">
             <input id="wsPopLinkInp" type="url" maxlength="1000" value="${esc(f.link_url||"")}" placeholder="https://..." oninput="wsPopupDraftSet('link_url',this.value)"/>
             <button type="button" class="btn ghost sm ws-pop-copy-btn" onclick="wsPopupCopyDraftLink(this)">Copy link</button>

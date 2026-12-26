@@ -1742,7 +1742,7 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
   };
   vm.createContext(ctx);
   vm.runInContext(
-    modCode + '\nObject.assign(this, { WS_POPUP_KINDS, wsPopupResolveTone, wsPopupRenderBodyHtml, wsPopupNormalizeUrl, wsPopupSafeHref, wsPopupCopyActiveLink, wsPopupCopyDraftLink, wsPopupCopyItemLink, wsPopupEditItem, wsPopupUnreadCount, wsPopupBusyState, wsLoadPopups, wsAnnouncementOverlay, wsDismissPopup, announcementsView, wsAdminSavePopup, wsPopupApplyPreset, wsPopupEnsureForm, wsPopupPreviewDraft, wsPopupNotifSectionHtml });',
+    modCode + '\nObject.assign(this, { WS_POPUP_KINDS, wsPopupResolveTone, wsPopupRenderBodyHtml, wsPopupNormalizeUrl, wsPopupSafeHref, wsPopupExtractFirstUrl, wsPopupResolvedLink, wsPopupCopyActiveLink, wsPopupCopyDraftLink, wsPopupCopyItemLink, wsPopupEditItem, wsPopupActionAllowed, wsPopupUnreadCount, wsPopupBusyState, wsLoadPopups, wsAnnouncementOverlay, wsDismissPopup, announcementsView, wsAdminSavePopup, wsPopupApplyPreset, wsPopupEnsureForm, wsPopupPreviewDraft, wsPopupNotifSectionHtml });',
     ctx
   );
 
@@ -1815,9 +1815,17 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
   ctx.wsPopupPreviewDraft();
   const linkOverlayHtml = ctx.wsAnnouncementOverlay();
   assert.match(linkOverlayHtml, /class="ws-pop-link-card"[\s\S]*href="https:\/\/ward-command\.vercel\.app\/guide"[\s\S]*wsPopupCopyActiveLink\(this\)[^>]*>Copy link<\/button>/);
+  assert.match(linkOverlayHtml, /<div class="ws-pop-actions has-cta">\s*<button type="button" class="btn ws-pop-cta ws-pop-copy-btn" onclick="wsPopupCopyActiveLink\(this\)">Copy link<\/button>/, 'Popup action bar must prominently expose Copy link when a link is present');
   const copyActiveBtn = { textContent: 'Copy link' };
   assert.equal(await ctx.wsPopupCopyActiveLink(copyActiveBtn), true);
   assert.equal(copiedLinks.at(-1), 'https://ward-command.vercel.app/guide');
+
+  // When a popup has both a navigation CTA and a link, the link card keeps its inline Copy link button alongside the CTA
+  ctx.ui.wsPopupPreview = { id: 'p_both', kind: 'notice', title: 'Form', body: 'Open https://ward-command.vercel.app/form2 today.', cta_action: 'route_broadcast', cta_label: 'Open Ward Chat' };
+  const pairedOverlayHtml = ctx.wsAnnouncementOverlay();
+  assert.match(pairedOverlayHtml, /class="ws-pop-link-card"[\s\S]*https:\/\/ward-command\.vercel\.app\/form2[\s\S]*wsPopupCopyActiveLink\(this\)[^>]*>Copy link<\/button>/);
+  assert.match(pairedOverlayHtml, /wsDismissPopup\(true\)">Open Ward Chat<\/button>/);
+  assert.equal(ctx.wsPopupActionAllowed('copy_link'), true);
   ctx.ui.wsPopupPreview = null;
 
   await ctx.wsAdminSavePopup();
@@ -1835,6 +1843,8 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
   const linkMigSql = fs.readFileSync(path.join(rootDir, 'migrations', 'r2_0_37_admin_popup_link.sql'), 'utf8');
   assert.match(linkMigSql, /add column if not exists link_url text null/i);
   assert.match(linkMigSql, /p_link_url text default null::text/i);
+  const copyCtaMigSql = fs.readFileSync(path.join(rootDir, 'migrations', 'r2_0_38_popup_copy_cta.sql'), 'utf8');
+  assert.match(copyCtaMigSql, /'copy_link'/);
 });
 
 test('PsychOasis rebrand and flat Classic accent colours apply cleanly across app surfaces', () => {
