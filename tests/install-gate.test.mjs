@@ -1671,6 +1671,8 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
   const rpcCalls = [];
   const sentBroadcasts = [];
   const fetchCalls = [];
+  const copiedLinks = [];
+  const toastLog = [];
   let isAdminUser = false;
   let typingActive = false;
   let navTo = null;
@@ -1683,7 +1685,7 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
     S: { userId: 'u_res', supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'anon_k' },
     ui: { wsPopupItems: [], wsPopupAdminItems: [] },
     route: { page: 'home', id: null },
-    navigator: { onLine: true },
+    navigator: { onLine: true, clipboard: { writeText: async (txt) => { copiedLinks.push(txt); } } },
     sessionVerified: true,
     sessionTok: 'tok-123',
     localStorage: {
@@ -1705,7 +1707,7 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
     stamp: () => '25 Dec · 19:10',
     rel: () => 'just now',
     go: (p, id) => { navTo = { p, id }; },
-    toast: () => {},
+    toast: (m, t) => { toastLog.push({ m, t }); },
     setBusy: () => {},
     render: () => { rendered++; },
     setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; }, clearTimeout,
@@ -1726,7 +1728,7 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
           return { data: { ok: true, id: 'pop_new_1', notification_id: 'notif-1', dispatch_required: !!args.p_send_push }, error: null };
         }
         if (fn === 'ward_admin_popup_list') {
-          return { data: { ok: true, items: [{ id: 'pop_new_1', kind: 'greeting', theme: 'festive', title: 'Happy New Year', body: 'Warm wishes!', target_roles: ['admin', 'resident'], active: true, is_live: true, seen_count: 1, dismissed_count: 0, audience_count: 10, created_at: '2026-12-25T13:30:00Z' }] }, error: null };
+          return { data: { ok: true, items: [{ id: 'pop_new_1', kind: 'greeting', theme: 'festive', title: 'Happy New Year', body: 'Warm wishes!', link_url: 'https://ward-command.vercel.app', target_roles: ['admin', 'resident'], active: true, is_live: true, seen_count: 1, dismissed_count: 0, audience_count: 10, created_at: '2026-12-25T13:30:00Z' }] }, error: null };
         }
         if (fn === 'ward_popup_inbox') {
           return { data: { ok: true, items: [{ id: 'pop_new_1', kind: 'greeting', theme: 'festive', title: 'Happy New Year', subtitle: '2027 Celebration', body: '- Safe shifts\n- Great year ahead <script>x</script>', cta_action: 'route_broadcast', cta_label: 'Open Ward Chat', dismiss_label: 'Cheers!', target_roles: ['admin', 'resident'], active: true, is_live: true, created_by_name: 'Dr Admin', created_at: '2026-12-25T13:30:00Z', seen_at: null, dismissed_at: null }] }, error: null };
@@ -1740,7 +1742,7 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
   };
   vm.createContext(ctx);
   vm.runInContext(
-    modCode + '\nObject.assign(this, { WS_POPUP_KINDS, wsPopupResolveTone, wsPopupRenderBodyHtml, wsPopupUnreadCount, wsPopupBusyState, wsLoadPopups, wsAnnouncementOverlay, wsDismissPopup, announcementsView, wsAdminSavePopup, wsPopupApplyPreset, wsPopupEnsureForm, wsPopupPreviewDraft, wsPopupNotifSectionHtml });',
+    modCode + '\nObject.assign(this, { WS_POPUP_KINDS, wsPopupResolveTone, wsPopupRenderBodyHtml, wsPopupNormalizeUrl, wsPopupSafeHref, wsPopupCopyActiveLink, wsPopupCopyDraftLink, wsPopupCopyItemLink, wsPopupEditItem, wsPopupUnreadCount, wsPopupBusyState, wsLoadPopups, wsAnnouncementOverlay, wsDismissPopup, announcementsView, wsAdminSavePopup, wsPopupApplyPreset, wsPopupEnsureForm, wsPopupPreviewDraft, wsPopupNotifSectionHtml });',
     ctx
   );
 
@@ -1788,6 +1790,51 @@ test('Admin-only server push popups enforce admin gate, support changelogs/greet
   assert.equal(fetchCalls.length, 1, 'Enabled OS push toggle must invoke dispatch-notification Edge Function');
   assert.ok(fetchCalls[0].url.endsWith('/functions/v1/dispatch-notification'));
   assert.ok(sentBroadcasts.some((b) => b.event === 'popup_sync'), 'Publishing must broadcast live popup_sync signal');
+
+  // Admin composer link field + Copy link button (draft, popup overlay, manage tab) & unsafe URL validation
+  assert.match(adminHtml, /id="wsPopLinkInp"[^>]*placeholder="https:\/\/\.\.\."/);
+  assert.match(adminHtml, /wsPopupCopyDraftLink\(this\)[^>]*>Copy link<\/button>/);
+  assert.equal(ctx.wsPopupNormalizeUrl('forms.gle/abc123'), 'https://forms.gle/abc123');
+  assert.equal(ctx.wsPopupNormalizeUrl('javascript:alert(1)'), null);
+  assert.equal(ctx.wsPopupSafeHref('javascript:alert(1)'), '');
+
+  const f2 = ctx.wsPopupEnsureForm();
+  f2.title = 'Reinstall PsychOasis';
+  f2.body = '- Uninstall old version and reinstall';
+  f2.link_url = 'javascript:alert(1)';
+  const savesBeforeInvalid = rpcCalls.filter((c) => c.fn === 'ward_admin_popup_upsert').length;
+  await ctx.wsAdminSavePopup();
+  assert.equal(rpcCalls.filter((c) => c.fn === 'ward_admin_popup_upsert').length, savesBeforeInvalid, 'Unsafe link scheme must be blocked before saving');
+
+  f2.link_url = 'ward-command.vercel.app/guide';
+  const copyDraftBtn = { textContent: 'Copy link' };
+  assert.equal(await ctx.wsPopupCopyDraftLink(copyDraftBtn), true);
+  assert.equal(copiedLinks.at(-1), 'https://ward-command.vercel.app/guide');
+  assert.equal(copyDraftBtn.textContent, 'Copied');
+
+  ctx.wsPopupPreviewDraft();
+  const linkOverlayHtml = ctx.wsAnnouncementOverlay();
+  assert.match(linkOverlayHtml, /class="ws-pop-link-card"[\s\S]*href="https:\/\/ward-command\.vercel\.app\/guide"[\s\S]*wsPopupCopyActiveLink\(this\)[^>]*>Copy link<\/button>/);
+  const copyActiveBtn = { textContent: 'Copy link' };
+  assert.equal(await ctx.wsPopupCopyActiveLink(copyActiveBtn), true);
+  assert.equal(copiedLinks.at(-1), 'https://ward-command.vercel.app/guide');
+  ctx.ui.wsPopupPreview = null;
+
+  await ctx.wsAdminSavePopup();
+  const lastUpsert = rpcCalls.filter((c) => c.fn === 'ward_admin_popup_upsert').at(-1);
+  assert.equal(lastUpsert.args.p_link_url, 'https://ward-command.vercel.app/guide');
+
+  ctx.ui.wsPopupAdminTab = 'manage';
+  const manageHtml = ctx.announcementsView();
+  assert.match(manageHtml, /wsPopupCopyItemLink\('pop_new_1',this\)[^>]*>Copy link<\/button>/);
+  assert.equal(await ctx.wsPopupCopyItemLink('pop_new_1'), true);
+  assert.equal(copiedLinks.at(-1), 'https://ward-command.vercel.app');
+  ctx.wsPopupEditItem('pop_new_1');
+  assert.equal(ctx.wsPopupEnsureForm().link_url, 'https://ward-command.vercel.app');
+
+  const linkMigSql = fs.readFileSync(path.join(rootDir, 'migrations', 'r2_0_37_admin_popup_link.sql'), 'utf8');
+  assert.match(linkMigSql, /add column if not exists link_url text null/i);
+  assert.match(linkMigSql, /p_link_url text default null::text/i);
 });
 
 test('PsychOasis rebrand and flat Classic accent colours apply cleanly across app surfaces', () => {
@@ -2273,7 +2320,7 @@ test('Push popups stay permanently dismissed across PostgrestBuilder thenables, 
     S: { userId: 'u_doc_1', supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'anon_k' },
     ui: { wsPopupItems: [], wsPopupAdminItems: [] },
     route: { page: 'home', id: null },
-    navigator: { onLine: true },
+    navigator: { onLine: true, clipboard: { writeText: async (txt) => { copiedLinks.push(txt); } } },
     sessionVerified: true,
     sessionTok: 'tok-pop',
     localStorage: {
@@ -2295,7 +2342,7 @@ test('Push popups stay permanently dismissed across PostgrestBuilder thenables, 
     stamp: () => '26 Dec',
     rel: () => 'just now',
     go: (p, id) => { navTo = { p, id }; },
-    toast: () => {},
+    toast: (m, t) => { toastLog.push({ m, t }); },
     setBusy: () => {},
     render: () => {},
     setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; },

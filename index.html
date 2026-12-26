@@ -25647,6 +25647,71 @@ function wsPopupRenderBodyHtml(bodyText){
   flushList();
   return out.join("")||`<p class="ws-pop-p"></p>`;
 }
+function wsPopupNormalizeUrl(raw){
+  const s=String(raw||"").trim();
+  if(!s) return "";
+  if(/[\s\u0000-\u001F]/.test(s)) return null;
+  if(/^https?:\/\//i.test(s)) return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(s)?s:null;
+  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) return null;
+  if(/^[^\s/$.?#]+\.[^\s]{2,}/.test(s)) return "https://"+s;
+  return null;
+}
+function wsPopupSafeHref(raw){
+  const s=String(raw||"").trim();
+  if(!s) return "";
+  return /^https?:\/\/[^\s]+$/i.test(s)?s:"";
+}
+async function wsPopupCopyText(text, btn){
+  const raw=String(text||"").trim();
+  if(!raw){toast("Enter a link first","bad");return false;}
+  const val=wsPopupNormalizeUrl(raw);
+  if(!val){toast("Enter a valid https:// or http:// link","bad");return false;}
+  let ok=false;
+  try{
+    if(typeof navigator!=="undefined"&&navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+      await navigator.clipboard.writeText(val);
+      ok=true;
+    }
+  }catch(e){}
+  if(!ok&&typeof document!=="undefined"&&document.body&&typeof document.createElement==="function"){
+    try{
+      const ta=document.createElement("textarea");
+      ta.value=val;
+      ta.setAttribute("readonly","");
+      ta.style.cssText="position:fixed;top:-9999px;left:-9999px;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      if(ta.setSelectionRange) ta.setSelectionRange(0,val.length);
+      ok=!!(document.execCommand&&document.execCommand("copy"));
+      document.body.removeChild(ta);
+    }catch(e){}
+  }
+  if(ok){
+    if(btn&&typeof btn==="object"){
+      const prev=btn.textContent;
+      btn.textContent="Copied";
+      clearTimeout(btn._copyT);
+      btn._copyT=setTimeout(()=>{try{btn.textContent=prev;}catch(e){}},1400);
+    }
+    toast("Link copied","ok");
+    return true;
+  }
+  toast("Could not copy link","bad");
+  return false;
+}
+function wsPopupCopyActiveLink(btn){
+  const item=wsPopupFindActiveItem();
+  return wsPopupCopyText(item&&item.link_url, btn);
+}
+function wsPopupCopyDraftLink(btn){
+  const inp=(typeof document!=="undefined"&&document.getElementById)?document.getElementById("wsPopLinkInp"):null;
+  const f=wsPopupEnsureForm();
+  return wsPopupCopyText(inp?inp.value:f.link_url, btn);
+}
+function wsPopupCopyItemLink(id, btn){
+  const item=(ui.wsPopupAdminItems||[]).find(x=>String(x.id)===String(id))||(ui.wsPopupItems||[]).find(x=>String(x.id)===String(id));
+  return wsPopupCopyText(item&&item.link_url, btn);
+}
 function wsPopupActionAllowed(action){
   const a=String(action||"none").toLowerCase();
   if(!a||a==="none") return false;
@@ -25773,6 +25838,7 @@ function wsAnnouncementOverlay(){
   const festiveBurst=(tone==="festive"||kind==="greeting")
     ? `<div class="ws-pop-confetti" aria-hidden="true"><svg viewBox="0 0 280 54" fill="none"><circle cx="24" cy="18" r="3" fill="currentColor" opacity=".45"/><circle cx="66" cy="36" r="2.2" fill="currentColor" opacity=".32"/><circle cx="226" cy="16" r="2.8" fill="currentColor" opacity=".42"/><circle cx="256" cy="38" r="2" fill="currentColor" opacity=".3"/><path d="M44 12l2.4 5 5.1.8-3.7 3.6.9 5.1-4.7-2.4-4.7 2.4.9-5.1-3.7-3.6 5.1-.8z" fill="currentColor" opacity=".28"/><path d="M204 28l1.9 3.9 4.2.6-3 3 .7 4.1-3.8-2-3.8 2 .7-4.1-3-3 4.2-.6z" fill="currentColor" opacity=".25"/></svg></div>`
     : "";
+  const linkHref=wsPopupSafeHref(item.link_url);
   return `<div class="sheet mid ws-push-sheet ws-pop-sheet theme-${esc(tone)} kind-${esc(kind)}" role="dialog" aria-modal="true" aria-labelledby="wsPopupTitle">
       <button type="button" class="mask" aria-label="Close announcement" onclick="wsDismissPopup(false)"></button>
       <div class="box ws-push-box ws-pop-box">
@@ -25787,6 +25853,7 @@ function wsAnnouncementOverlay(){
         </div>
         <h2 id="wsPopupTitle" class="ws-pop-title">${esc(item.title||"Announcement")}</h2>
         <div class="ws-pop-body">${wsPopupRenderBodyHtml(item.body)}</div>
+        ${linkHref?`<div class="ws-pop-link-card"><a class="ws-pop-link-url" href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer">${esc(linkHref)}</a><button type="button" class="btn ghost sm ws-pop-copy-btn" onclick="wsPopupCopyActiveLink(this)">Copy link</button></div>`:""}
         ${whoAt?`<p class="ws-pop-attr">${esc(whoAt)}</p>`:""}
         <div class="ws-pop-actions${hasCta?" has-cta":""}">
           ${hasCta?`<button type="button" class="btn ws-pop-cta" onclick="wsDismissPopup(true)">${esc(item.cta_label)}</button><button type="button" class="btn ghost ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`:`<button type="button" class="btn block ws-pop-dismiss" onclick="wsDismissPopup(false)">${esc(dismissLbl)}</button>`}
@@ -25921,7 +25988,7 @@ async function wsLoadAdminPopups(opts={}){
 }
 function wsPopupDefaultForm(){
   return {
-    id:"",kind:"notice",theme:"auto",title:"",subtitle:"",body:"",
+    id:"",kind:"notice",theme:"auto",title:"",subtitle:"",body:"",link_url:"",
     cta_action:"none",cta_label:"",dismiss_label:"Got it",
     target_roles:["admin","resident","consultant","intern","nurse","office_admin"],
     send_push:false,active:true,expiry_preset:"never",expires_at:null,reset_reads:false,busy:false
@@ -25993,6 +26060,9 @@ function wsPopupPreviewDraft(){
   const f=wsPopupEnsureForm();
   const title=String(f.title||"").trim();
   const body=String(f.body||"").trim();
+  const rawLink=String(f.link_url||"").trim();
+  const normLink=wsPopupNormalizeUrl(rawLink);
+  if(rawLink&&normLink===null){toast("Enter a valid https:// or http:// link","bad");return;}
   if(!title||!body){toast("Enter a title and message to preview","bad");return;}
   ui.wsPopupPreview={
     id:f.id||"preview",
@@ -26001,6 +26071,7 @@ function wsPopupPreviewDraft(){
     title,
     subtitle:String(f.subtitle||"").trim()||null,
     body,
+    link_url:normLink||null,
     cta_action:f.cta_action||"none",
     cta_label:String(f.cta_label||"").trim()||(WS_POPUP_ACTIONS.find(x=>x[0]===f.cta_action)||[])[1]||null,
     dismiss_label:String(f.dismiss_label||"").trim()||"Got it",
@@ -26020,6 +26091,7 @@ function wsPopupEditItem(id){
     title:item.title||"",
     subtitle:item.subtitle||"",
     body:item.body||"",
+    link_url:item.link_url||"",
     cta_action:item.cta_action||"none",
     cta_label:item.cta_label||"",
     dismiss_label:item.dismiss_label||"Got it",
@@ -26051,6 +26123,9 @@ async function wsAdminSavePopup(){
   const f=wsPopupEnsureForm();
   const title=String(f.title||"").trim();
   const body=String(f.body||"").trim();
+  const rawLink=String(f.link_url||"").trim();
+  const normLink=wsPopupNormalizeUrl(rawLink);
+  if(rawLink&&normLink===null){toast("Enter a valid https:// or http:// link","bad");return;}
   if(!title){toast("Enter a popup title","bad");return;}
   if(!body){toast("Enter popup message content","bad");return;}
   f.busy=true;
@@ -26074,7 +26149,8 @@ async function wsAdminSavePopup(){
       p_active:f.active!==false,
       p_starts_at:null,
       p_expires_at:exp,
-      p_reset_reads:!!f.reset_reads
+      p_reset_reads:!!f.reset_reads,
+      p_link_url:normLink||null
     });
     if(error) throw error;
     wsPopupBroadcastChange(data&&data.id);
@@ -26218,6 +26294,12 @@ function announcementsView(){
         <label class="field"><span>Badge / subtitle (optional)</span><input type="text" maxlength="180" value="${esc(f.subtitle||"")}" placeholder="e.g. Build 2.5, Happy New Year, Notice" oninput="wsPopupDraftSet('subtitle',this.value)"/></label>
         <label class="field"><span>Title</span><input type="text" maxlength="140" value="${esc(f.title||"")}" placeholder="Headline shown at top of popup" oninput="wsPopupDraftSet('title',this.value)"/></label>
         <label class="field"><span>Message &amp; bullets (start lines with &quot;- &quot; for checklist items)</span><textarea rows="5" maxlength="3000" placeholder="- Feature or announcement details&#10;- Second point..." oninput="wsPopupDraftSet('body',this.value)">${esc(f.body||"")}</textarea></label>
+        <label class="field"><span>Link (optional)</span>
+          <div class="ws-pop-url-row">
+            <input id="wsPopLinkInp" type="url" maxlength="1000" value="${esc(f.link_url||"")}" placeholder="https://..." oninput="wsPopupDraftSet('link_url',this.value)"/>
+            <button type="button" class="btn ghost sm ws-pop-copy-btn" onclick="wsPopupCopyDraftLink(this)">Copy link</button>
+          </div>
+        </label>
         <div class="ws-pop-field-lbl">Target roles <span class="ws-pop-inline-acts"><button type="button" class="ws-pop-link ${allRolesSelected?"on":""}" onclick="wsPopupSelectRolesPreset('all')">All</button> · <button type="button" class="ws-pop-link ${clinicalSelected?"on":""}" onclick="wsPopupSelectRolesPreset('clinical')">Clinical staff</button></span></div>
         <div class="ws-pop-chip-row">${WS_POPUP_ROLES.map(([rk,rl])=>`<button type="button" class="chip ${selRoles.has(rk)?"on":""}" onclick="wsPopupToggleRole('${rk}')">${esc(rl)}</button>`).join("")}</div>
         <div class="ws-pop-grid-2">
@@ -26259,6 +26341,7 @@ function announcementsView(){
               <p class="tiny" style="margin:4px 0 8px">Targets: ${esc(roleNames||"All")} · Seen ${Number(x.seen_count||0)} / Dismissed ${Number(x.dismissed_count||0)} of ${Number(x.audience_count||0)}</p>
               <div class="ws-pop-row-acts">
                 <button type="button" class="btn ghost sm" onclick="wsOpenPopupById('${esc(x.id)}')">Preview</button>
+                ${wsPopupSafeHref(x.link_url)?`<button type="button" class="btn ghost sm" onclick="wsPopupCopyItemLink('${esc(x.id)}',this)">Copy link</button>`:""}
                 <button type="button" class="btn ghost sm" onclick="wsPopupEditItem('${esc(x.id)}')">Edit</button>
                 <button type="button" class="btn ghost sm" onclick="wsAdminTogglePopup('${esc(x.id)}',${!x.active})">${x.active?"Pause":"Activate"}</button>
                 <button type="button" class="btn ghost sm ws-pop-del-btn" onclick='wsAdminDeletePopup(${JSON.stringify(String(x.id||""))},${JSON.stringify(String(x.title||""))})'>Delete</button>
@@ -50244,6 +50327,49 @@ html body #app.app .sheet.mid.ws-pop-sheet .box.ws-pop-box{
   gap:8px;
 }
 @media(max-width:480px){.ws-pop-grid-2{grid-template-columns:1fr}}
+.ws-pop-url-row{
+  display:flex;
+  align-items:stretch;
+  gap:8px;
+}
+.ws-pop-url-row input{
+  flex:1 1 auto;
+  min-width:0;
+}
+.ws-pop-url-row .btn{
+  flex:none;
+  white-space:nowrap;
+}
+.ws-pop-link-card{
+  margin-top:10px;
+  padding:8px 10px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:var(--panel2);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.ws-pop-link-url{
+  flex:1 1 auto;
+  min-width:0;
+  font-size:12px;
+  font-weight:600;
+  color:var(--pop-accent,var(--teal,#0d9488));
+  text-decoration:underline;
+  word-break:break-all;
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+}
+.ws-pop-link-card .btn{
+  flex:none;
+  min-height:32px!important;
+  padding:5px 10px!important;
+  font-size:12px!important;
+  white-space:nowrap;
+}
 .ws-pop-hist-row{
   display:block;
   width:100%;
