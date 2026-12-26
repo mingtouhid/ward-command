@@ -2345,3 +2345,206 @@ test('Push popups stay permanently dismissed across PostgrestBuilder thenables, 
   assert.equal(queuedRaw.popup_id, 'pop_persist_1');
   assert.equal(replacedUrl, '/ward/#/home', 'notifCaptureLaunch must strip ?wn= so reload cannot re-open dismissed popup');
 });
+
+test('ECT list Not done button shares Session done activation/deactivation rules and syncs without incrementing sessions', async () => {
+  const dayKeyFn = html.match(/function wardLocalDayKey\(v\)\{[\s\S]*?\n\}/)?.[0];
+  const ectTodayFns = html.match(/function ectLoggedToday\(pid\)\{[\s\S]*?function ectRecordedToday\(pid\)\{[\s\S]*?\n\}/)?.[0];
+  const schedStart = html.indexOf('function ectPlan(pid){');
+  const disStart = html.indexOf('function disEctFromRecords(');
+  const disEnd = html.indexOf('function disDefaultTreat(', disStart);
+  const actStart = html.indexOf('async function markEctDone(id){');
+  const cancelStart = html.indexOf('function cancelEct(id){');
+
+  assert.ok(dayKeyFn && ectTodayFns && schedStart > 0 && disStart > schedStart && disEnd > disStart && actStart > disEnd && cancelStart > actStart);
+  assert.match(html, /\.ect-actions \.btn\[disabled\],\.ect-actions \.btn\.ghost\[disabled\]/);
+  assert.match(html, /html\[data-style="minimal"\]:not\(\.ws-nurse\) #app\.app:not\(\.oa-mode\) \.ect-actions \.btn\[disabled\]/);
+  assert.match(html, /const TAP_LOCK_RX=\/\^\([^\n]*\bmark\b/);
+
+  const RealDate = Date;
+  let fakeNowMs = new RealDate(2026, 11, 29, 9, 30, 0).getTime(); // Tuesday Dec 29, 2026 09:30 local (default ECT day: Tue/Sat)
+  class MockDate extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [fakeNowMs]));
+    }
+    static now() {
+      return fakeNowMs;
+    }
+  }
+
+  let writable = true;
+  let upsertCalls = [];
+  let notifyCalls = [];
+  let rpcCalls = [];
+  let queuedEct = [];
+  let queuedEvents = [];
+  let toasts = [];
+  let failEctPlanUpsert = false;
+  let failNotify = false;
+  let evSeq = 0;
+
+  const ctx = {
+    Date: MockDate,
+    Math, JSON, Array, Object, String, Number, Boolean, Set, Map, RegExp, Error, console,
+    encodeURIComponent,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    document: { hidden: false, addEventListener: () => {} },
+    window: { addEventListener: () => {}, confirm: () => false },
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    fmt: (iso) => String(iso || ''),
+    now: () => new MockDate(fakeNowMs).toISOString(),
+    uid: (p) => `${p || 'id'}_${++evSeq}`,
+    BACK_ICON: '<',
+    route: { page: 'ect' },
+    ui: {},
+    S: {
+      userId: 'res_1',
+      patients: [{ id: 'p1', name: 'Asha', age: 30, sex: 'F', diagnosis: 'Catatonia', admittedAt: '2026-12-01T05:00:00.000Z', status: 'admitted' }],
+      ect: [{ id: 'ect_1', pid: 'p1', indication: 'Catatonia', sessionsDone: 3, nextAt: '2026-12-29T02:30:00.000Z', npo: true, status: 'planned', by: 'res_1', at: '2026-12-20T05:00:00.000Z' }],
+      ectSessions: [],
+      events: [],
+    },
+    onWard: (pid) => ctx.S.patients.some((p) => p.id === pid && p.status !== 'discharged'),
+    patient: (pid) => ctx.S.patients.find((p) => p.id === pid),
+    bedOf: () => 'F-04',
+    canWrite: () => writable,
+    needWrite: () => writable,
+    evKind: (t) => (/^failed/i.test(String(t || '')) ? 'fail' : 'ect'),
+    ev: (pid, title, ok, kind, detail, opts) => {
+      const item = { id: `ev_${++evSeq}`, pid, title, ok: ok !== false, kind: kind || 'ect', detail: detail || '', at: (opts && opts.at) || ctx.now(), ...(opts && opts.local ? { local: true } : {}) };
+      ctx.S.events.unshift(item);
+      if (ctx.sessionTok && !(opts && opts.local)) queuedEvents.push(item);
+      return item;
+    },
+    evFail: (pid, action, err) => {
+      const item = { id: `ev_${++evSeq}`, pid, title: `FAILED ${action} — ${err?.message || err}`, ok: false, kind: 'fail', at: ctx.now() };
+      ctx.S.events.unshift(item);
+      return item;
+    },
+    qEct: (e) => { queuedEct.push({ ...e }); },
+    qEvent: (e) => { queuedEvents.push({ ...e }); },
+    save: () => {},
+    render: () => {},
+    setBusy: () => {},
+    toast: (m, t) => { toasts.push({ m, t }); },
+    sb: {
+      rpc: async (fn, args) => {
+        rpcCalls.push({ fn, args });
+        return { data: { ok: true, session_number: 4 }, error: null };
+      },
+    },
+    sessionTok: 'tok_1',
+    upsert: async (table, rows) => {
+      if (failEctPlanUpsert && table === 'ect_plans') throw new Error('Network down');
+      upsertCalls.push({ table, rows });
+    },
+    notifyServerEvent: async (payload) => {
+      if (failNotify) throw new Error('Push service unavailable');
+      notifyCalls.push(payload);
+      return { notificationId: 'n1', dispatch: { ok: true, sent: 2 } };
+    },
+  };
+
+  vm.createContext(ctx);
+  vm.runInContext(
+    dayKeyFn + '\n' + ectTodayFns + '\n' + html.slice(schedStart, disStart) + '\n' + html.slice(disStart, disEnd) + '\n' + html.slice(actStart, cancelStart) +
+    '\nObject.assign(this, { ectView, markEctDone, markEctNotDone, ectLoggedToday, ectNotDoneToday, ectRecordedToday, isEctDay, disEctFromRecords });',
+    ctx
+  );
+
+  // 1. Non-ECT day (Monday Dec 28, 2026): BOTH Session done and Not done are disabled
+  fakeNowMs = new RealDate(2026, 11, 28, 9, 30, 0).getTime();
+  assert.equal(ctx.isEctDay(), false);
+  const nonEctHtml = ctx.ectView();
+  assert.match(nonEctHtml, /<button[^>]*disabled[^>]*onclick="markEctDone\('ect_1'\)"[^>]*>Session done<\/button>/);
+  assert.match(nonEctHtml, /<button[^>]*disabled[^>]*onclick="markEctNotDone\('ect_1'\)"[^>]*>Not done<\/button>/);
+  assert.match(nonEctHtml, /Session done &amp; Not done open on Tue · Sat\./);
+
+  // 2. Read-only account on ECT day (Tuesday Dec 29, 2026): action buttons are hidden
+  fakeNowMs = new RealDate(2026, 11, 29, 7, 30, 0).getTime(); // Early morning Tue before 08:00
+  assert.equal(ctx.isEctDay(), true);
+  writable = false;
+  assert.doesNotMatch(ctx.ectView(), /markEctDone|markEctNotDone/);
+
+  // 3. Writable account on ECT day: BOTH Session done and Not done are enabled initially
+  writable = true;
+  const openHtml = ctx.ectView();
+  const doneBtn = openHtml.match(/<button[^>]*onclick="markEctDone\('ect_1'\)"[^>]*>Session done<\/button>/)?.[0];
+  const notDoneBtn = openHtml.match(/<button[^>]*onclick="markEctNotDone\('ect_1'\)"[^>]*>Not done<\/button>/)?.[0];
+  assert.ok(doneBtn && !/\bdisabled\b/.test(doneBtn), 'Session done must be enabled on ECT day before recording');
+  assert.ok(notDoneBtn && !/\bdisabled\b/.test(notDoneBtn), 'Not done must be enabled on ECT day before recording');
+
+  // 4. Failed sync attempt does NOT lock Not done or Session done
+  failEctPlanUpsert = true;
+  const prevNext = ctx.S.ect[0].nextAt;
+  await ctx.markEctNotDone('ect_1');
+  assert.equal(ctx.S.ect[0].nextAt, prevNext, 'Failed ect_plans upsert must roll back nextAt');
+  assert.equal(ctx.ectNotDoneToday('p1'), false, 'Failed attempt must not lock today');
+  failEctPlanUpsert = false;
+
+  // 5. Clicking Not done before 08:00 on Tuesday advances nextAt to Saturday Jan 2, leaves sessionsDone & discharge count at 3, logs activity & notifies
+  await ctx.markEctNotDone('ect_1');
+  assert.equal(ctx.S.ect[0].sessionsDone, 3, 'Not done must not increment sessionsDone');
+  assert.equal(ctx.disEctFromRecords(ctx.S.patients[0]), 3, 'Not done must not inflate discharge ECT session count');
+  assert.equal(ctx.S.ectSessions.length, 0, 'Not done must not insert into ectSessions');
+  assert.equal(rpcCalls.length, 0, 'Not done must not call ward_record_ect_session');
+  assert.notEqual(ctx.wardLocalDayKey(ctx.S.ect[0].nextAt), '2026-12-29', 'Not done before 08:00 must advance nextAt past today');
+  assert.equal(ctx.wardLocalDayKey(ctx.S.ect[0].nextAt), '2027-01-02', 'Next ECT day after Tuesday is Saturday Jan 2');
+  assert.equal(upsertCalls.length, 2);
+  assert.equal(upsertCalls[0].table, 'ect_plans');
+  assert.equal(upsertCalls[0].rows[0].sessions_done, 3);
+  assert.equal(upsertCalls[1].table, 'activity_log');
+  assert.equal(upsertCalls[1].rows[0].kind, 'ect');
+  assert.equal(upsertCalls[1].rows[0].title, 'ECT not done');
+  assert.equal(notifyCalls.length, 1);
+  assert.equal(notifyCalls[0].eventType, 'ect');
+  assert.equal(notifyCalls[0].ectPlanId, 'ect_1');
+  assert.equal(notifyCalls[0].metadata.action, 'not_done');
+  assert.equal(notifyCalls[0].metadata.sessions_done, 3);
+
+  // 6. Once Not done is recorded today, BOTH Session done and Not done become disabled
+  assert.equal(ctx.ectNotDoneToday('p1'), true);
+  assert.equal(ctx.ectRecordedToday('p1'), true);
+  const afterNotDoneHtml = ctx.ectView();
+  assert.match(afterNotDoneHtml, /<button[^>]*disabled[^>]*onclick="markEctDone\('ect_1'\)"[^>]*>Session done<\/button>/);
+  assert.match(afterNotDoneHtml, /<button[^>]*disabled[^>]*onclick="markEctNotDone\('ect_1'\)"[^>]*>Not done<\/button>/);
+  assert.match(afterNotDoneHtml, /ECT has already been marked not done for today\./);
+
+  // Calling markEctDone right after Not done is blocked without touching DB
+  await ctx.markEctDone('ect_1');
+  assert.equal(ctx.S.ect[0].sessionsDone, 3);
+  assert.equal(rpcCalls.length, 0);
+
+  // 7. Conversely, if Session done was logged today first, BOTH Session done and Not done become disabled & markEctNotDone is blocked
+  ctx.S.events = [];
+  ctx.S.ectSessions = [{ id: 's1', planId: 'ect_1', pid: 'p1', sessionNumber: 4, at: ctx.now() }];
+  assert.equal(ctx.ectLoggedToday('p1'), true);
+  assert.equal(ctx.ectRecordedToday('p1'), true);
+  const afterDoneHtml = ctx.ectView();
+  assert.match(afterDoneHtml, /<button[^>]*disabled[^>]*onclick="markEctDone\('ect_1'\)"[^>]*>Session done<\/button>/);
+  assert.match(afterDoneHtml, /<button[^>]*disabled[^>]*onclick="markEctNotDone\('ect_1'\)"[^>]*>Not done<\/button>/);
+  const upsertCountBefore = upsertCalls.length;
+  await ctx.markEctNotDone('ect_1');
+  assert.equal(upsertCalls.length, upsertCountBefore, 'markEctNotDone must no-op when Session done already recorded today');
+
+  // 8. Notification failure after DB write must keep Not done recorded without rolling back; offline queues cleanly
+  ctx.S.ectSessions = [];
+  ctx.S.events = [];
+  ctx.S.ect[0].nextAt = '2026-12-29T02:30:00.000Z';
+  failNotify = true;
+  await ctx.markEctNotDone('ect_1');
+  failNotify = false;
+  assert.equal(ctx.ectNotDoneToday('p1'), true, 'Notification outage must not roll back saved Not done record');
+  assert.equal(ctx.wardLocalDayKey(ctx.S.ect[0].nextAt), '2027-01-02');
+
+  ctx.S.ectSessions = [];
+  ctx.S.events = [];
+  ctx.S.ect[0].nextAt = '2026-12-29T02:30:00.000Z';
+  ctx.sb = null;
+  ctx.sessionTok = null;
+  await ctx.markEctNotDone('ect_1');
+  assert.equal(ctx.S.ect[0].sessionsDone, 3);
+  assert.equal(ctx.wardLocalDayKey(ctx.S.ect[0].nextAt), '2027-01-02');
+  assert.equal(queuedEct.length, 1);
+  assert.equal(ctx.ectNotDoneToday('p1'), true);
+  assert.equal(toasts.at(-1).m, 'ECT not done queued for sync');
+});

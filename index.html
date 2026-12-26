@@ -962,6 +962,8 @@ html[data-density="compact"] .main{--gap:6px;--card-pad:10px}
 .ect-sess{flex:none;width:68px;min-height:68px;border-radius:18px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 6px}
 .ect-sess b{font-size:28px;line-height:1;font-weight:800;letter-spacing:-.03em}
 .ect-sess span{margin-top:4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.ect-actions .btn.sm{padding:6px 6px;white-space:nowrap}
+.ect-actions .btn[disabled],.ect-actions .btn.ghost[disabled]{background:color-mix(in srgb,var(--ink) 12%,var(--panel2));border-color:transparent;color:var(--muted);pointer-events:none;opacity:.9}
 .sheet .box{padding:20px 18px 18px}
 .sheet .box>.row:first-child{margin-bottom:14px;gap:12px;align-items:flex-start}
 .sheet .box>.row:first-child h2,.sheet .box>.row:first-child b{padding-right:4px;line-height:1.25;flex:1;min-width:0}
@@ -15083,6 +15085,13 @@ function ectLoggedToday(pid){
   const day=wardLocalDayKey(new Date());
   return (S.ectSessions||[]).some(x=>x&&String(x.pid)===String(pid)&&wardLocalDayKey(x.at)===day);
 }
+function ectNotDoneToday(pid){
+  const day=wardLocalDayKey(new Date());
+  return (S.events||[]).some(x=>x&&x.ok!==false&&x.at&&String(x.pid)===String(pid)&&(x.kind||evKind(x.title))==="ect"&&/^ECT not done\b/i.test(String(x.title||""))&&wardLocalDayKey(x.at)===day);
+}
+function ectRecordedToday(pid){
+  return ectLoggedToday(pid)||ectNotDoneToday(pid);
+}
 function recentDischargeGroups(list){
   const today=wardLocalDayKey(new Date());
   const yest=new Date(); yest.setDate(yest.getDate()-1);
@@ -17162,7 +17171,17 @@ function ectView(){
   if(!list.length) return ectPageHead(0)+`<div class="card"><p class="sm">No ECT plans.</p></div>`;
   return ectPageHead(list.length)+`<div class="ect-grid">`+list.map(e=>{
     const p=patient(e.pid);if(!p||p.status==="discharged")return "";
-    const nextShow=nextIso||e.nextAt;
+    const doneToday=ectLoggedToday(e.pid);
+    const notDoneToday=ectNotDoneToday(e.pid);
+    const recordedToday=doneToday||notDoneToday;
+    const nextShow=(recordedToday&&e.nextAt)?e.nextAt:(nextIso||e.nextAt);
+    const statusMsg=doneToday
+      ?"An ECT session has already been recorded for today."
+      :notDoneToday
+      ?"ECT has already been marked not done for today."
+      :ectToday
+      ?""
+      :"Session done & Not done open on "+ectDayNames()+".";
     return `<div class="card">
       <div class="ect-card" onclick="go('snap','${p.id}')">
         <div class="ect-main">
@@ -17174,11 +17193,12 @@ function ectView(){
         </div>
         <div class="ect-sess"><b>${e.sessionsDone||0}</b><span>done</span></div>
       </div>
-      ${canWrite()?`<div class="btns" style="margin-top:8px">
-        <button class="btn sm" ${ectToday&&!ectLoggedToday(e.pid)?"":"disabled"} onclick="markEctDone('${e.id}')">Session done</button>
-        <button class="btn sm ghost" onclick="cancelEct('${e.id}')">Cancel plan</button>
+      ${canWrite()?`<div class="btns ect-actions" style="margin-top:8px">
+        <button type="button" class="btn sm" ${ectToday&&!recordedToday?"":"disabled"} onclick="markEctDone('${e.id}')">Session done</button>
+        <button type="button" class="btn sm ghost ect-not-done" ${ectToday&&!recordedToday?"":"disabled"} onclick="markEctNotDone('${e.id}')">Not done</button>
+        <button type="button" class="btn sm ghost" onclick="cancelEct('${e.id}')">Cancel plan</button>
       </div>
-      ${ectLoggedToday(e.pid)?`<p class="tiny" style="margin-top:6px">An ECT session has already been recorded for today.</p>`:ectToday?"":`<p class="tiny" style="margin-top:6px">Session done opens on ${esc(ectDayNames())}.</p>`}`:""}
+      ${statusMsg?`<p class="tiny" style="margin-top:6px">${esc(statusMsg)}</p>`:""}`:""}
     </div>`;
   }).join("")+`</div>`;
 }
@@ -21748,6 +21768,7 @@ async function markEctDone(id){
   if(!needWrite())return;
   const e=(S.ect||[]).find(x=>x.id===id);if(!e)return;
   if(ectLoggedToday(e.pid)){toast("An ECT session has already been recorded for today.","bad");return}
+  if(ectNotDoneToday(e.pid)){toast("ECT has already been marked not done for today.","bad");return}
   if(!isEctDay()){
     const scheduledDay = e.nextAt ? new Date(e.nextAt).getDay() : null;
     const isScheduledEctDay = scheduledDay !== null && ectDays().includes(scheduledDay);
@@ -21786,6 +21807,76 @@ async function markEctDone(id){
     S.ectSessions=S.ectSessions.filter(x=>x.id!==session.id);
     e.sessionsDone=oldSessions;e.nextAt=oldNext;
     evFail(e.pid,"ECT session",err);save();render();toast(err.message||String(err),"bad");
+  }finally{setBusy(false)}
+}
+async function markEctNotDone(id){
+  if(!needWrite())return;
+  const e=(S.ect||[]).find(x=>x.id===id);if(!e)return;
+  if(ectLoggedToday(e.pid)){toast("An ECT session has already been recorded for today.","bad");return}
+  if(ectNotDoneToday(e.pid)){toast("ECT has already been marked not done for today.","bad");return}
+  if(!isEctDay()){
+    const scheduledDay=e.nextAt?new Date(e.nextAt).getDay():null;
+    const isScheduledEctDay=scheduledDay!==null&&ectDays().includes(scheduledDay);
+    if(!isScheduledEctDay&&!window.confirm("Today is not a routine ECT day ("+ectDayNames()+"). Mark ECT not done anyway?")){
+      return;
+    }
+  }
+  const stamp=now();
+  const todayKey=wardLocalDayKey(stamp);
+  let nextSlot=nextEctAt(stamp);
+  if(nextSlot&&todayKey&&wardLocalDayKey(nextSlot)===todayKey){
+    const eod=new Date(stamp);
+    eod.setHours(23,59,59,999);
+    nextSlot=nextEctAt(eod.toISOString())||nextSlot;
+  }
+  const oldNext=e.nextAt||null;
+  e.nextAt=nextSlot||e.nextAt||null;
+  if(!(sb&&sessionTok)){
+    ev(e.pid,"ECT not done",true,"ect","",{at:stamp});
+    qEct(e);
+    save();render();toast("ECT not done queued for sync","ok");return;
+  }
+  setBusy(true);
+  try{
+    await upsert("ect_plans",[{
+      id:e.id,patient_id:e.pid,indication:e.indication||"",sessions_done:e.sessionsDone||0,
+      next_session_at:e.nextAt||null,npo:e.npo!==false,status:e.status||"planned",
+      created_by:e.by||S.userId||null,created_at:e.at||stamp,updated_at:stamp
+    }]);
+    const notDoneEv=ev(e.pid,"ECT not done",true,"ect","",{at:stamp,local:true});
+    try{
+      await upsert("activity_log",[{
+        id:notDoneEv.id,
+        patient_id:(e.pid&&S.patients.some(x=>x.id===e.pid))?e.pid:null,
+        kind:"ect",
+        title:notDoneEv.title,
+        detail:null,
+        actor_id:S.userId||null,
+        created_at:notDoneEv.at
+      }]);
+    }catch(_){
+      delete notDoneEv.local;
+      qEvent(notDoneEv);
+    }
+    const p=patient(e.pid);
+    try{
+      const result=await notifyServerEvent({
+        eventType:"ect",category:"ect",priority:"high",patientId:e.pid,ectPlanId:e.id,
+        title:"ECT session not done",
+        body:(p?p.name:"Patient")+" · Not done today"+(e.nextAt?" · next "+fmt(e.nextAt):""),
+        targetUrl:"./#/snap/"+encodeURIComponent(e.pid),recipientScope:"active_team",
+        dedupeKey:"ect:"+e.id+":not_done:"+todayKey,
+        metadata:{action:"not_done",sessions_done:e.sessionsDone||0,next_session_at:e.nextAt||null}
+      });
+      ev(e.pid,"ECT notification sent · "+((result.dispatch&&result.dispatch.sent)||0)+" device(s)",true);
+    }catch(ne){
+      evFail(e.pid,"ECT notification",ne);
+      console.warn("ECT not done notification failed",ne);
+    }
+    save();render();toast("ECT not done recorded · synced","ok");
+  }catch(err){
+    e.nextAt=oldNext;
+    evFail(e.pid,"ECT not done",err);save();render();toast(err.message||String(err),"bad");
   }finally{setBusy(false)}
 }
 function cancelEct(id){
@@ -50448,6 +50539,14 @@ html[data-style="minimal"]:not(.ws-nurse) .sheet .btn.ghost:active,
 html[data-style="minimal"]:not(.ws-nurse) .mse-layer .btn.ghost:active,
 html[data-style="minimal"]:not(.ws-nurse) .rdel-layer .btn.ghost:active{
   background:var(--panel2)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ect-actions .btn[disabled],
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ect-actions .btn.ghost[disabled]{
+  background:color-mix(in srgb,var(--ink) 10%,var(--panel2))!important;
+  border-color:transparent!important;
+  color:var(--muted)!important;
+  opacity:.75!important;
+  pointer-events:none;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .btn:not(.ghost):not(.warn):not(.danger):not(.idle):not([disabled]):active{
   filter:none!important;
