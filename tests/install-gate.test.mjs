@@ -2637,3 +2637,300 @@ test('ECT list Not done button shares Session done activation/deactivation rules
   assert.equal(ctx.ectNotDoneToday('p1'), true);
   assert.equal(toasts.at(-1).m, 'ECT not done queued for sync');
 });
+
+test('Push notification routing deterministically maps all event types, roles, async hydration races, and overlay cleanup', async () => {
+  const rootDir = path.resolve(import.meta.dirname, '..');
+  const swJs = fs.readFileSync(path.join(rootDir, 'sw.js'), 'utf8');
+  const pageTabSnip = html.match(/const PAGE_TAB=\{[^}]+\};/)?.[0];
+  const notifMatch = html.match(/const NOTIF_NAV_KEY="ws_notif_nav";[\s\S]*?(?=function setupView\()/);
+  const popupModStart = html.indexOf('// ==================== ADMIN SERVER PUSH & POPUP ANNOUNCEMENTS ====================');
+  const popupModEnd = html.indexOf('function notifySettingsHtml()', popupModStart);
+  assert.ok(pageTabSnip && notifMatch && popupModStart > 0 && popupModEnd > popupModStart, 'Notification and popup modules must extract cleanly');
+
+  // Verify sw.js preserves structured notification IDs cleanly & nurse/office_admin login calls notifFlush()
+  assert.ok(swJs.includes('notification_id: cleanId(data.notification_id || data.event_id || data.id)'));
+  assert.ok(swJs.includes('task_id: cleanId(data.task_id)'));
+  assert.ok(swJs.includes('handover_id: cleanId(data.handover_id)'));
+  assert.ok(swJs.includes('ect_plan_id: cleanId(data.ect_plan_id)'));
+  assert.doesNotMatch(html, /bdftReadHash/, 'Duplicate bdftReadHash IIFE must be removed in favor of unified notifCaptureLaunch');
+  assert.match(html, /if\(normRole\(res\.resident\.role\)==="office_admin"\)\{[\s\S]{0,650}notifFlush\(\);/);
+  assert.match(html, /if\(normRole\(res\.resident\.role\)==="nurse"\)\{[\s\S]{0,650}go\("home"\);\s*notifFlush\(\);/);
+
+  let role = 'resident';
+  let online = true;
+  let patientsList = [
+    { id: 'p_adm', name: 'Admitted Patient', status: 'admitted' },
+    { id: 'p_obs', name: 'Obs Patient', status: 'observation' },
+    { id: 'p_dis', name: 'Discharged Patient', status: 'discharged', dischargedAt: '2026-12-26T05:00:00Z' }
+  ];
+  let rostersList = [];
+  let popupItemsServer = [
+    { id: 'pop_1', kind: 'notice', title: 'First Notice', body: 'Body 1', active: true, is_live: true, updated_at: '2026-12-26T01:00:00Z', dismissed_at: '2026-12-26T01:05:00Z' },
+    { id: 'pop_2', kind: 'update', title: 'Second Update', body: 'Body 2', active: true, is_live: true, updated_at: '2026-12-26T02:00:00Z', dismissed_at: null }
+  ];
+  let deferCloudPull = null;
+  let deferRosterLoad = null;
+  let deferPopupLoad = null;
+  let bdftLoads = 0;
+  let abandonedDrafts = 0;
+  const goHistory = [];
+  const toasts = [];
+  const readsMarked = [];
+  const ssMap = new Map();
+  const lsMap = new Map();
+
+  const ctx = {
+    Set, Array, Map, JSON, Object, String, Number, Boolean, Date, Math, Promise, URLSearchParams, decodeURIComponent,
+    APP_VERSION: '2.5',
+    BACK_ICON: '<svg/>',
+    S: {
+      userId: 'u_1',
+      patients: patientsList,
+      tasks: [
+        { id: 't_done', pid: 'p_adm', to: 'u_2', status: 'done' },
+        { id: 't_mine', pid: 'p_adm', to: 'u_1', status: 'open' }
+      ],
+      handovers: [
+        { id: 'h_old', status: 'acknowledged', at: '2026-12-20T10:00:00Z' }
+      ]
+    },
+    ui: {
+      fields: {},
+      ptab: 'mse',
+      ptabPid: 'p_adm',
+      bdftOpenId: 'stale-bdft',
+      bdftEditMode: true,
+      bdftMode: 'generate',
+      bdftWizStep: 3,
+      notifySet: true,
+      wsPopupHistoryOpen: true,
+      wsPopupItems: [],
+      wsPopupAdminItems: [],
+      wsPopupActiveId: null,
+      notifyInbox: [
+        { id: 'inbox_fac', event_type: 'roster_publish', category: 'rosters', target_url: './#/pgts/fac_9', metadata: { roster_id: 'fac_9', roster_type: 'faculty_weekly' } },
+        { id: 'inbox_bdft', event_type: 'bdft', category: 'clinical', target_url: './#/bdft/bdft-1', metadata: { distribution_id: 'bdft-1' } }
+      ]
+    },
+    nav: { tab: 'home', stack: [] },
+    route: { page: 'home', id: null },
+    navigator: { get onLine() { return online; }, clipboard: { writeText: async () => {} } },
+    sessionTok: 'tok-nav',
+    sessionVerified: true,
+    cloudOn: () => online,
+    wsShouldBlockWithInstallGate: () => false,
+    wsCheckForUpdates: async () => {},
+    overlayOpen: () => false,
+    typingTarget: () => false,
+    ico: (n) => `<ico-${n}/>`,
+    esc: (s) => String(s ?? ''),
+    stamp: () => '26 Dec',
+    rel: () => 'now',
+    sessionStorage: {
+      getItem: (k) => (ssMap.has(k) ? ssMap.get(k) : null),
+      setItem: (k, v) => ssMap.set(k, String(v)),
+      removeItem: (k) => ssMap.delete(k)
+    },
+    localStorage: {
+      getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+      setItem: (k, v) => lsMap.set(k, String(v))
+    },
+    isIntern: () => role === 'intern',
+    isNurse: () => role === 'nurse',
+    isOfficeAdmin: () => role === 'office_admin',
+    isConsultant: () => role === 'consultant',
+    canAdmin: () => role === 'admin',
+    canBroadcast: () => role === 'admin' || role === 'resident' || role === 'consultant',
+    user: () => ({ id: 'u_1', displayName: 'Tester', role }),
+    patient: (id) => patientsList.find((p) => p.id === id) || null,
+    toast: (m, t) => toasts.push({ m, t }),
+    setBusy: () => {},
+    render: () => {},
+    clearOverlayState: () => {
+      ctx.ui.sheet = null;
+      ctx.ui.panel = null;
+      ctx.ui.confirm = null;
+      ctx.ui.notifySet = false;
+      ctx.ui.wsPopupHistoryOpen = false;
+      ctx.ui.wsPopupActiveId = null;
+      ctx.ui.wsPopupPreview = null;
+    },
+    bdftAbandonUnpublishedDraft: () => { abandonedDrafts++; },
+    bdftLoadFromSupabase: async () => { bdftLoads++; return { ok: true }; },
+    wardRosterRouteForKind: (kind, rosterId) => {
+      if (kind === 'faculty_weekly') return 'facultyrosters';
+      if (kind === 'pgt_monthly') return 'pgrosters';
+      const hit = rostersList.find((r) => String(r.id) === String(rosterId));
+      return hit ? (hit.roster_type === 'faculty_weekly' ? 'facultyrosters' : 'pgrosters') : 'rosters';
+    },
+    get wardPublishedRosters() { return rostersList; },
+    wardRosterSelectedId: null,
+    wardRosterViewMode: 'mine',
+    wardLoadPublishedRosters: async () => {
+      if (deferRosterLoad) await deferRosterLoad;
+      rostersList = [
+        { id: 'fac_9', roster_type: 'faculty_weekly' },
+        { id: 'pg_9', roster_type: 'pgt_monthly' }
+      ];
+    },
+    cloudPull: async () => {
+      if (deferCloudPull) await deferCloudPull;
+    },
+    hoIsFresh: () => false,
+    go: (page, id, keepTab) => {
+      ctx.route = { page, id: id || null };
+      ctx.nav.stack.push({ page, id: id || null, keepTab: !!keepTab });
+      goHistory.push({ page, id: id || null, keepTab: !!keepTab, role });
+    },
+    markNotificationRead: async (id) => { readsMarked.push(id); },
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; },
+    clearTimeout,
+    sb: {
+      channel: () => ({ on: () => ({ subscribe: () => {} }), subscribe: () => {} }),
+      removeChannel: () => {},
+      rpc: (fn) => ({
+        then(onFulfilled, onRejected) {
+          return Promise.resolve().then(async () => {
+            if (fn === 'ward_popup_inbox') {
+              if (deferPopupLoad) await deferPopupLoad;
+              return { data: { ok: true, items: popupItemsServer.map((x) => Object.assign({}, x)) }, error: null };
+            }
+            return { data: { ok: true }, error: null };
+          }).then(onFulfilled, onRejected);
+        }
+      })
+    }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    pageTabSnip + '\n' +
+    html.slice(popupModStart, popupModEnd) + '\n' +
+    notifMatch[0] +
+    '\nObject.assign(this, { notifDest, notifRoleDest, notifQueue, notifFlush, notifCaptureLaunch, openNotification, wsLoadPopups, wsOpenPopupById });',
+    ctx
+  );
+
+  // 1. FCM empty string fields must not masquerade as entity IDs, and clinical snap events reset ptab to 'summary' & clear overlays
+  const fcmAdm = ctx.notifDest({
+    event_type: 'admission',
+    category: 'clinical',
+    url: './#/snap/p_adm',
+    patient_id: 'p_adm',
+    task_id: '',
+    handover_id: '',
+    ect_plan_id: '',
+    roster_id: '',
+    roster_type: '',
+    popup_id: ''
+  });
+  assert.equal(fcmAdm.page, 'snap');
+  assert.equal(fcmAdm.routeId, 'p_adm');
+  assert.equal(fcmAdm.rosterId, null);
+  assert.equal(fcmAdm.popupId, null);
+
+  ctx.notifQueue({ event_type: 'ect', patient_id: 'p_adm', url: './#/snap/p_adm' });
+  assert.equal(ctx.route.page, 'snap');
+  assert.equal(ctx.ui.ptab, 'summary', 'Patient notification tap resets ptab from mse to summary');
+  assert.equal(ctx.ui.notifySet, false, 'Transient overlays are cleared when opening notification');
+  assert.equal(ctx.ui.wsPopupHistoryOpen, false);
+
+  // 2. Nurse role cannot leak to resident-only routes (#/ect, #/handover, #/tasks, #/dsummary, #/bdft, #/broadcast, #/rosters)
+  role = 'nurse';
+  const nurseDis = ctx.notifRoleDest(ctx.notifDest({ type: 'discharge', patient_id: 'p_dis', url: './#/snap/p_dis' }));
+  assert.equal(nurseDis.page, 'home', 'Discharged patient notice for Nurse must route cleanly to home (not snap not-on-ward or setup)');
+  assert.equal(nurseDis.missed, true);
+
+  const nurseEctWithPatient = ctx.notifRoleDest(ctx.notifDest({ event_type: 'ect', category: 'ect', patient_id: 'p_adm', url: './#/ect' }));
+  assert.equal(nurseEctWithPatient.page, 'snap', 'Nurse patient-linked ECT notice falls back safely to Nurse MAR snap');
+  assert.equal(nurseEctWithPatient.routeId, 'p_adm');
+
+  const nurseBdft = ctx.notifRoleDest(ctx.notifDest({ type: 'bdft', url: './#/bdft/bdft-1' }));
+  assert.equal(nurseBdft.page, 'home', 'Nurse must fall back to home (never setup Appearance settings)');
+  assert.equal(nurseBdft.missed, true);
+
+  // 3. Intern & Office Admin boundaries
+  role = 'intern';
+  assert.equal(ctx.notifRoleDest(ctx.notifDest({ type: 'broadcast', url: './#/broadcast' })).page, 'home');
+  assert.equal(ctx.notifRoleDest(ctx.notifDest({ type: 'admission', patient_id: 'p_adm', url: './#/snap/p_adm' })).page, 'snap');
+
+  role = 'office_admin';
+  assert.equal(ctx.notifRoleDest(ctx.notifDest({ type: 'announcement', popup_id: 'pop_2', url: './#/announcements/pop_2' })).page, 'announcements');
+  assert.equal(ctx.notifRoleDest(ctx.notifDest({ type: 'handover', url: './#/handover' })).page, 'home');
+
+  // 4. BDFT notification clears dirty draft & ui.bdftOpenId, switches to readonly, and fetches remote BDFT
+  role = 'resident';
+  const bdftBeforeLoads = bdftLoads;
+  const bdftBeforeAbandons = abandonedDrafts;
+  ctx.openNotification('inbox_bdft');
+  assert.equal(ctx.route.page, 'bdft');
+  assert.equal(ctx.route.id, null);
+  assert.equal(ctx.ui.bdftOpenId, null, 'notifFlush must not retain stale bdftOpenId');
+  assert.equal(ctx.ui.bdftMode, 'readonly');
+  assert.equal(ctx.ui.bdftEditMode, false);
+  assert.equal(abandonedDrafts, bdftBeforeAbandons + 1);
+  assert.equal(bdftLoads, bdftBeforeLoads + 1);
+
+  // 5. Missing newly-admitted patient waits for cloudPull() instead of prematurely failing to Settings
+  let releasePull;
+  deferCloudPull = new Promise((res) => { releasePull = () => { patientsList.push({ id: 'p_brand_new', name: 'New Admission', status: 'admitted' }); res(); }; });
+  goHistory.length = 0;
+  ctx.notifQueue({ event_type: 'admission', patient_id: 'p_brand_new', url: './#/snap/p_brand_new' });
+  assert.equal(goHistory.length, 0, 'Must await cloudPull before giving up on newly admitted patient');
+  releasePull();
+  await new Promise((r) => setTimeout(r, 20));
+  deferCloudPull = null;
+  assert.equal(ctx.route.page, 'snap');
+  assert.equal(ctx.route.id, 'p_brand_new');
+
+  // Genuinely purged patient falls back to 'home' (not 'setup')
+  toasts.length = 0;
+  ctx.notifQueue({ id: 'n_gone', event_type: 'admission', patient_id: 'p_nonexistent', url: './#/snap/p_nonexistent' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(ctx.route.page, 'home', 'Missing patient after server sync falls back cleanly to home (never setup theme)');
+  assert.equal(toasts.at(-1).t, 'bad');
+
+  // 6. Legacy ./#/pgts/<id> roster without roster_type upgrades from generic 'rosters' to exact 'facultyrosters' once wardLoadPublishedRosters resolves
+  rostersList = [];
+  let releaseRosters;
+  deferRosterLoad = new Promise((res) => { releaseRosters = res; });
+  ctx.notifQueue({ id: 'n_ros_async', url: './#/pgts/fac_9' });
+  assert.equal(ctx.route.page, 'rosters');
+  releaseRosters();
+  await new Promise((r) => setTimeout(r, 20));
+  deferRosterLoad = null;
+  assert.equal(ctx.route.page, 'facultyrosters', 'Generic rosters route upgrades to facultyrosters once loaded');
+  assert.equal(ctx.route.id, 'fac_9');
+  assert.equal(ctx.wardRosterViewMode, 'all');
+
+  // 7. Announcement click during an in-flight background wsLoadPopups() preserves openId and opens the exact requested popup (never list[0])
+  let releasePopups;
+  deferPopupLoad = new Promise((res) => { releasePopups = res; });
+  const bgLoad = ctx.wsLoadPopups({ force: true }); // in-flight boot pull WITHOUT openId!
+  ctx.notifQueue({ id: 'n_ann_race', type: 'announcement', popup_id: 'pop_1', url: './#/announcements/pop_1' });
+  releasePopups();
+  await bgLoad;
+  await new Promise((r) => setTimeout(r, 20));
+  deferPopupLoad = null;
+  assert.equal(ctx.ui.wsPopupActiveId, 'pop_1', 'Concurrent wsLoadPopups must open exact notified popup pop_1 rather than dropping openId or opening pop_2');
+
+  // 8. Requesting a deleted popup ID must NOT fall back to opening an unrelated popup[0]
+  ctx.ui.wsPopupActiveId = null;
+  toasts.length = 0;
+  await ctx.wsOpenPopupById('pop_deleted_999');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(ctx.ui.wsPopupActiveId, null, 'Deleted/unavailable popup ID must never open another random popup');
+
+  // 9. Historical acknowledged handover expands Earlier handovers; completed task opens Tasks in 'all' filter
+  ctx.ui.hHist = false;
+  ctx.notifQueue({ id: 'n_ho_old', type: 'handover', handover_id: 'h_old', url: './#/handover' });
+  assert.equal(ctx.route.page, 'handover');
+  assert.equal(ctx.ui.hHist, true, 'Tapping an acknowledged handover notification expands Earlier handovers so it is visible');
+
+  ctx.notifQueue({ id: 'n_tk_done', type: 'task', task_id: 't_done', url: './#/tasks' });
+  assert.equal(ctx.route.page, 'tasks');
+  assert.equal(ctx.ui.tfilter, 'all', 'Tapping a completed task notification sets Tasks filter to All');
+
+  ctx.notifQueue({ id: 'n_tk_mine', type: 'task', task_id: 't_mine', url: './#/tasks' });
+  assert.equal(ctx.route.page, 'tasks');
+  assert.equal(ctx.ui.tfilter, 'mine', 'Tapping my open task notification sets Tasks filter to My tasks');
+});

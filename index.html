@@ -9250,7 +9250,7 @@ async function notifyServerEvent({eventType,category='clinical',priority='normal
   if(!pair||pair[0]!==category||pair[1]!==recipientScope) throw new Error("Invalid notification event routing");
   if(!title||String(title).length>160) throw new Error("Invalid notification title");
   if(body==null||String(body).length>1000) throw new Error("Invalid notification body");
-  if(!targetUrl||!/^\.\/#\/(home|snap|handover)(\/[^?#]*)?$/.test(String(targetUrl))) throw new Error("Invalid notification target");
+  if(!targetUrl||!/^\.\/#\/(home|patients|snap|dsummary|handover|tasks|ect|broadcast)(\/[^?#]*)?$/.test(String(targetUrl))) throw new Error("Invalid notification target");
   if(!sessionTok||!sb) throw new Error("No active ward session");
   const {data,error}=await sb.rpc("ward_create_notification_event",{
     p_session_token:sessionTok,
@@ -13563,7 +13563,7 @@ function wardRostersFromCache(){
   }catch(e){}
   return [];
 }
-let wardPublishedRosters=wardRostersFromCache();let wardRosterLoading=false;let wardRosterLoaded=wardPublishedRosters.length>0;let wardRosterError="";let wardRosterSelectedId=null;
+let wardPublishedRosters=wardRostersFromCache();let wardRosterLoading=false;let wardRosterLoaded=wardPublishedRosters.length>0;let wardRosterServerLoaded=false;let wardRosterError="";let wardRosterSelectedId=null;
 async function wardLoadPublishedRosters(force){
  if(wardRosterLoading && !force)return;
  if(!sb||!sessionTok)return;
@@ -13574,6 +13574,7 @@ async function wardLoadPublishedRosters(force){
   if(data && Array.isArray(data.rosters)){
     wardPublishedRosters=data.rosters;
     wardRosterLoaded=true;
+    wardRosterServerLoaded=true;
     try{localStorage.setItem(WARD_ROSTERS_CACHE_KEY,JSON.stringify(wardPublishedRosters));}catch(e){}
   }
   if(wardRosterSelectedId&&!wardPublishedRosters.some(r=>String(r.id)===String(wardRosterSelectedId)))wardRosterSelectedId=null;
@@ -13886,7 +13887,11 @@ function wardRostersView(kind){
  const pageSub=activeKind==="pgt_monthly"?"Published PG monthly schedules":activeKind==="faculty_weekly"?"Published faculty weekly schedules":"Choose a roster schedule";
  const header=`<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${typeof BACK_ICON!=="undefined"?BACK_ICON:"←"}</button><div class="page-head"><h1 class="page-title">${pageTitle}</h1><p class="muted">${pageSub}</p></div>`;
  if(wardRosterError)return `${header}<div class="card"><p class="err">${esc(wardRosterError)}</p><button class="btn secondary" onclick="wardRosterLoaded=false;wardLoadPublishedRosters()">Retry</button></div>`;
- if(wardRosterLoading&&!wardRosterLoaded)return `${header}<div class="card muted">Loading ${pageTitle.toLowerCase()}…</div>`;
+ if((wardRosterLoading&&!wardRosterLoaded)||(selectedId&&!selected&&wardRosterLoading))return `${header}<div class="card muted">Loading ${pageTitle.toLowerCase()}…</div>`;
+ if(selectedId&&!selected&&wardRosterServerLoaded){
+  const listPage=activeKind?wardRosterRouteForKind(activeKind):"pgrosters";
+  return `${header}<div class="card"><p class="sm muted">This duty roster is no longer published or has been archived.</p><button type="button" class="btn secondary" style="margin-top:10px" onclick="wardRosterSelectedId=null;go('${listPage}')">View available rosters</button></div>`;
+ }
  if(selected){
   const isPgt=selected.roster_type==="pgt_monthly";
   const detailPage=activeKind?wardRosterRouteForKind(activeKind):wardRosterRouteForKind(selected.roster_type);
@@ -14207,7 +14212,7 @@ async function doLogin(e){
           if(normRole(res.resident.role)==="office_admin"){
             S.residents=[{id:res.resident.id,username:res.resident.username||username,displayName:res.resident.display_name||username,role:"office_admin",active:true}];
             sessionVerified=true;cloudStatus="live";Sync.state="CONNECTED";OA.page="rosters";OA.editing=null;
-            ui.loginBusy=false;ui.loginErr="";save();render({force:1});await oaLoad();oaStartCertLiveSync();return;
+            ui.loginBusy=false;ui.loginErr="";save();render({force:1});notifFlush();await oaLoad();oaStartCertLiveSync();return;
           }
           if(normRole(res.resident.role)==="intern"){
             internWipe();
@@ -14232,6 +14237,7 @@ async function doLogin(e){
             flushPending().catch(()=>{});
             ui.loginBusy=false; ui.loginErr="";
             go("home");
+            notifFlush();
             return;
           }
           await cloudPull().catch(()=>{});
@@ -25502,7 +25508,7 @@ const WS_POPUP_KINDS={
 const WS_POPUP_THEMES=[["auto","Auto"],["festive","Festive"],["teal","Teal"],["indigo","Indigo"],["amber","Amber"],["rose","Rose"]];
 const WS_POPUP_ROLES=[["admin","Admins"],["resident","PG Residents"],["consultant","Consultants"],["intern","Interns"],["nurse","Nursing Staff"],["office_admin","Office Admin"]];
 const WS_POPUP_ACTIONS=[["none","Dismiss only"],["copy_link","Copy link"],["check_update","Check for App Update"],["route_broadcast","Open Ward Chat"],["route_bdft","Open BDFT"],["route_pgrosters","View PG Rosters"],["route_facultyrosters","View Faculty Rosters"],["route_about","Open About"]];
-let _wsPopupChan=null, _wsPopupRtTimer=null, _wsPopupFlushTimer=null, _wsPopupSessionDismissed=new Set();
+let _wsPopupChan=null, _wsPopupRtTimer=null, _wsPopupFlushTimer=null, _wsPopupSessionDismissed=new Set(), _wsPendingOpenPopupId=null, _wsPopupLoadPromise=null;
 
 function wsPopupDismissStorageKey(){
   return "ws-popup-dismissed-v1:"+(S&&S.userId?String(S.userId):"anon");
@@ -25783,13 +25789,19 @@ function wsOpenPopupById(id){
   const targetId=String(id||"").trim();
   const list=Array.isArray(ui.wsPopupItems)?ui.wsPopupItems:[];
   const adminList=Array.isArray(ui.wsPopupAdminItems)?ui.wsPopupAdminItems:[];
-  const found=list.find(x=>String(x.id)===targetId)||adminList.find(x=>String(x.id)===targetId)||list[0]||null;
+  const found=targetId
+    ?(list.find(x=>String(x.id)===targetId)||adminList.find(x=>String(x.id)===targetId)||null)
+    :(list[0]||null);
   if(!found){
-    if(sb&&sessionTok){
+    if(targetId&&sb&&sessionTok){
+      _wsPendingOpenPopupId=targetId;
       wsLoadPopups({force:true,openId:targetId}).catch(()=>{});
+    }else if(targetId){
+      toast("That announcement is no longer available.","info");
     }
     return;
   }
+  _wsPendingOpenPopupId=null;
   ui.wsPopupHistoryOpen=false;
   ui.wsPopupPreview=null;
   ui.wsPopupActiveId=found.id;
@@ -25932,56 +25944,80 @@ function wsPopupBroadcastChange(id){
 }
 async function wsLoadPopups(opts={}){
   if(!sb||!sessionTok) return;
-  if(!opts.force&&ui.wsPopupLoadedAt&&(Date.now()-ui.wsPopupLoadedAt<15000)) return;
-  if(ui.wsPopupLoading) return;
-  ui.wsPopupLoading=true;
-  try{
-    await wsPopupFlushPendingDismissals();
-    const {data,error}=await sb.rpc("ward_popup_inbox",{p_session_token:sessionTok});
-    if(error) throw error;
-    const rows=(data&&Array.isArray(data.items))?data.items:[];
-    const metaMap=wsPopupReadDismissMeta();
-    const localSet=wsPopupLocalDismissedSet();
-    rows.forEach(r=>{
-      if(!r||!r.id) return;
-      const k=String(r.id);
-      const lm=metaMap[k];
-      if(r.dismissed_at){
-        wsPopupMarkLocalDismissed(k,false,{pending:false,updatedAt:r.updated_at||""});
-      }else if(lm&&lm.pending){
-        r.dismissed_at=r.dismissed_at||new Date(lm.at||Date.now()).toISOString();
-        wsPopupSyncDismissRpc(k,lm);
-      }else if(lm&&lm.updatedAt&&r.updated_at&&String(r.updated_at)!==String(lm.updatedAt)){
-        wsPopupMarkLocalDismissed(k,true);
-      }else if(lm||_wsPopupSessionDismissed.has(k)||localSet.has(k)){
-        r.dismissed_at=r.dismissed_at||new Date((lm&&lm.at)||Date.now()).toISOString();
-      }
-    });
-    const sig=JSON.stringify(rows.map(r=>[r.id,r.updated_at,r.active,r.is_live,r.dismissed_at]));
-    const changed=sig!==ui._wsPopupSig;
-    ui._wsPopupSig=sig;
-    ui.wsPopupItems=rows;
-    ui.wsPopupLoadedAt=Date.now();
-    if(opts.openId){
-      const match=rows.find(r=>String(r.id)===String(opts.openId));
-      if(match){
-        ui.wsPopupActiveId=match.id;
-        if(sb&&sessionTok&&!match.seen_at){
-          Promise.resolve(sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:match.id,p_dismiss:false})).then(res=>{
-            if(!res||!res.error) match.seen_at=new Date().toISOString();
-          }).catch(()=>{});
-        }
-        render({force:1});
-        return;
+  if(opts.openId) _wsPendingOpenPopupId=String(opts.openId).trim()||null;
+  if(!opts.force&&!opts.openId&&ui.wsPopupLoadedAt&&(Date.now()-ui.wsPopupLoadedAt<15000)) return;
+  if(ui.wsPopupLoading){
+    if(_wsPopupLoadPromise){
+      try{ await _wsPopupLoadPromise; }catch(e){}
+      if(_wsPendingOpenPopupId){
+        const pendingId=_wsPendingOpenPopupId;
+        const hit=(ui.wsPopupItems||[]).find(r=>String(r.id)===pendingId)||(canAdmin()?(ui.wsPopupAdminItems||[]).find(r=>String(r.id)===pendingId):null);
+        if(hit){ wsOpenPopupById(hit.id); return; }
+        if(!opts._reloadedAfterWait) return wsLoadPopups({force:true,openId:pendingId,_reloadedAfterWait:true});
       }
     }
-    if(wsMaybePresentQueuedPopup()) return;
-    if(changed) render({bg:1});
-  }catch(e){
-    console.warn("Popup inbox load",e);
-  }finally{
-    ui.wsPopupLoading=false;
+    return;
   }
+  ui.wsPopupLoading=true;
+  const run=(async ()=>{
+    try{
+      await wsPopupFlushPendingDismissals();
+      const {data,error}=await sb.rpc("ward_popup_inbox",{p_session_token:sessionTok});
+      if(error) throw error;
+      const rows=(data&&Array.isArray(data.items))?data.items:[];
+      const metaMap=wsPopupReadDismissMeta();
+      const localSet=wsPopupLocalDismissedSet();
+      rows.forEach(r=>{
+        if(!r||!r.id) return;
+        const k=String(r.id);
+        const lm=metaMap[k];
+        if(r.dismissed_at){
+          wsPopupMarkLocalDismissed(k,false,{pending:false,updatedAt:r.updated_at||""});
+        }else if(lm&&lm.pending){
+          r.dismissed_at=r.dismissed_at||new Date(lm.at||Date.now()).toISOString();
+          wsPopupSyncDismissRpc(k,lm);
+        }else if(lm&&lm.updatedAt&&r.updated_at&&String(r.updated_at)!==String(lm.updatedAt)){
+          wsPopupMarkLocalDismissed(k,true);
+        }else if(lm||_wsPopupSessionDismissed.has(k)||localSet.has(k)){
+          r.dismissed_at=r.dismissed_at||new Date((lm&&lm.at)||Date.now()).toISOString();
+        }
+      });
+      const sig=JSON.stringify(rows.map(r=>[r.id,r.updated_at,r.active,r.is_live,r.dismissed_at]));
+      const changed=sig!==ui._wsPopupSig;
+      ui._wsPopupSig=sig;
+      ui.wsPopupItems=rows;
+      ui.wsPopupLoadedAt=Date.now();
+      const wantId=opts.openId?_wsPendingOpenPopupId||(String(opts.openId).trim()):_wsPendingOpenPopupId;
+      if(wantId){
+        _wsPendingOpenPopupId=null;
+        const match=rows.find(r=>String(r.id)===String(wantId))||(canAdmin()?(ui.wsPopupAdminItems||[]).find(r=>String(r.id)===String(wantId)):null);
+        if(match){
+          ui.wsPopupHistoryOpen=false;
+          ui.wsPopupPreview=null;
+          ui.wsPopupActiveId=match.id;
+          if(sb&&sessionTok&&!match.seen_at){
+            Promise.resolve(sb.rpc("ward_popup_dismiss",{p_session_token:sessionTok,p_popup_id:match.id,p_dismiss:false})).then(res=>{
+              if(!res||!res.error) match.seen_at=new Date().toISOString();
+            }).catch(()=>{});
+          }
+          render({force:1});
+          return;
+        }
+        toast("That announcement is no longer active.","info");
+        if(changed) render({bg:1});
+        return;
+      }
+      if(wsMaybePresentQueuedPopup()) return;
+      if(changed) render({bg:1});
+    }catch(e){
+      console.warn("Popup inbox load",e);
+    }finally{
+      ui.wsPopupLoading=false;
+      _wsPopupLoadPromise=null;
+    }
+  })();
+  _wsPopupLoadPromise=run;
+  return run;
 }
 async function wsLoadAdminPopups(opts={}){
   if(!canAdmin()||!sb||!sessionTok) return;
@@ -26448,15 +26484,16 @@ async function loadNotificationInbox(){
     if(ui._inboxSame&&!ui.notifyInboxError){ui._inboxSame=false}else{ui._inboxSame=false;render({bg:1})}
   }
 }
-async function markNotificationRead(id){
+async function markNotificationRead(id,opts){
   if(!id||!sb||!sessionTok)return;
+  opts=opts||{};
   try{
     const {data,error}=await sb.rpc("ward_mark_notification_read",{p_session_token:sessionTok,p_notification_id:id});
     if(error)throw error;
     const n=(ui.notifyInbox||[]).find(x=>x.id===id);
     if(n)n.read_at=new Date().toISOString();
-    render();
-  }catch(e){toast(e.message||String(e),"bad")}
+    render({bg:1});
+  }catch(e){if(!opts.silent) toast(e.message||String(e),"bad")}
 }
 function isLocalToday(iso){
   if(!iso)return false;
@@ -26512,26 +26549,35 @@ function notifyCardHtml(n){
     </button>`;
 }
 const NOTIF_NAV_KEY="ws_notif_nav";
+function notifCleanStr(v){
+  if(v==null) return null;
+  const s=String(v).trim();
+  return s?s:null;
+}
 function notifParseUrl(url){
   const m=String(url||"").match(/#\/([A-Za-z0-9_-]+)(?:\/([^/?#]*))?/);
   if(!m) return null;
   let id="";
   try{id=m[2]?decodeURIComponent(m[2]):""}catch(e){id=m[2]||""}
-  return {page:m[1].toLowerCase(), id:id||null};
+  return {page:m[1].toLowerCase(), id:notifCleanStr(id)};
 }
 function notifDest(raw){
   raw=raw||{};
   const metadata=raw.metadata&&typeof raw.metadata==="object"?raw.metadata:{};
-  const url=raw.url||raw.target_url||raw.targetUrl||"";
+  const url=notifCleanStr(raw.url||raw.target_url||raw.targetUrl)||"";
   const parsed=notifParseUrl(url);
-  const type=String(raw.type||raw.event_type||raw.category||"").toLowerCase();
-  const patientId=raw.patient_id||raw.patientId||null;
-  const entityId=raw.entity_id||raw.entityId||raw.task_id||raw.taskId||raw.handover_id||raw.handoverId||raw.ect_plan_id||raw.ectPlanId||null;
-  let rosterId=raw.roster_id||raw.rosterId||metadata.roster_id||metadata.rosterId||null;
-  const rosterType=raw.roster_type||raw.rosterType||metadata.roster_type||metadata.rosterType||null;
-  const rosterVersion=raw.roster_version||raw.rosterVersion||metadata.roster_version||metadata.rosterVersion||null;
-  let page=String(raw.destination||raw.page||(parsed&&parsed.page)||"").toLowerCase();
-  let routeId=raw.routeId||(parsed&&parsed.id)||null;
+  const type=(notifCleanStr(raw.event_type||raw.type||raw.category)||"").toLowerCase();
+  const category=(notifCleanStr(raw.category)||"").toLowerCase();
+  const patientId=notifCleanStr(raw.patient_id||raw.patientId||metadata.patient_id||metadata.patientId);
+  const taskId=notifCleanStr(raw.task_id||raw.taskId||metadata.task_id||metadata.taskId);
+  const handoverId=notifCleanStr(raw.handover_id||raw.handoverId||metadata.handover_id||metadata.handoverId);
+  const ectPlanId=notifCleanStr(raw.ect_plan_id||raw.ectPlanId||metadata.ect_plan_id||metadata.ectPlanId);
+  const entityId=notifCleanStr(raw.entity_id||raw.entityId)||taskId||handoverId||ectPlanId;
+  let rosterId=notifCleanStr(raw.roster_id||raw.rosterId||metadata.roster_id||metadata.rosterId);
+  const rosterType=notifCleanStr(raw.roster_type||raw.rosterType||metadata.roster_type||metadata.rosterType);
+  const rosterVersion=notifCleanStr(raw.roster_version||raw.rosterVersion||metadata.roster_version||metadata.rosterVersion);
+  let page=(notifCleanStr(raw.destination||raw.page||(parsed&&parsed.page))||"").toLowerCase();
+  let routeId=notifCleanStr(raw.routeId||(parsed&&parsed.id));
   // Legacy roster notifications used the pgts route; resolve them to PG / Faculty Rosters.
   if(!rosterId&&["pgts","rosters","pgrosters","facultyrosters"].includes(page)&&routeId){rosterId=routeId;routeId=null;}
   if(type==="roster_publish"||rosterId){
@@ -26541,47 +26587,78 @@ function notifDest(raw){
     routeId=null;
   }
   // Tapping a completed discharge notification opens the discharge summary page directly.
-  if(type==="discharge"&&(patientId||routeId)){
+  if((type==="discharge"||page==="dsummary")&&(patientId||routeId)){
     page="dsummary";
     routeId=patientId||routeId;
+  }else if(page==="dsummary"&&!routeId){
+    page=patientId?"dsummary":"patients";
+    routeId=patientId||null;
   }
   // BDFT push notifications are for viewing the published distribution.
   // Never route them to the generation/terminal workflow.
-  if(type==="bdft"){
+  let bdftId=null;
+  if(type==="bdft"||page==="bdft"){
+    bdftId=routeId||notifCleanStr(metadata.distribution_id);
     page="bdft";
     routeId=null;
   }
-  const popupId=raw.popup_id||raw.popupId||metadata.popup_id||metadata.popupId||null;
-  if(type==="announcement"||page==="announcements"){
+  let popupId=notifCleanStr(raw.popup_id||raw.popupId||metadata.popup_id||metadata.popupId);
+  if(type==="announcement"||category==="announcements"||page==="announcements"){
     page="announcements";
-    routeId=popupId||routeId||null;
+    popupId=popupId||routeId||null;
+    routeId=popupId;
+  }else if(type==="broadcast"||category==="broadcast"){
+    page="broadcast";
+    routeId=null;
+  }else if(type==="handover"||category==="handovers"){
+    page="handover";
+    routeId=null;
+  }else if(type==="archive"||category==="archive"){
+    page="home";
+    routeId=null;
   }
   if(!page){
-    if(type==="bdft") page="bdft";
-    else if(type==="announcement") page="announcements";
-    else if(type==="broadcast") page="broadcast";
-    else if(type==="handover") page="handover";
-    else if(type==="task") page=patientId?"snap":"tasks";
+    if(type==="task") page=patientId?"snap":"tasks";
     else if(type==="ect") page=patientId?"snap":"ect";
+    else if(["admission","transfer","critical_status_update","restrain","observation","advice"].includes(type)) page=patientId?"snap":"patients";
     else if(patientId) page="snap";
-    else page="setup";
+    else page="home";
   }
   if(page==="snap"&&!routeId) routeId=patientId||entityId;
-  if(page==="bdft"&&routeId) ui.bdftOpenId=routeId;
-  return {nid:String(raw.id||raw.notification_id||raw.notificationId||""), type, page, routeId:routeId||null, popupId:popupId?String(popupId):null, patientId:patientId||(page==="snap"?routeId:null), rosterId:rosterId?String(rosterId):null, rosterType:rosterType?String(rosterType):null, rosterVersion:rosterVersion==null?null:String(rosterVersion)};
+  if(page==="snap"&&!routeId) page="patients";
+  return {
+    nid:String(raw.id||raw.notification_id||raw.notificationId||""),
+    type,
+    category,
+    page,
+    routeId:routeId||null,
+    popupId:popupId||null,
+    bdftId:bdftId||null,
+    taskId:taskId||null,
+    handoverId:handoverId||null,
+    ectPlanId:ectPlanId||null,
+    patientId:patientId||(page==="snap"||page==="dsummary"?routeId:null),
+    rosterId:rosterId||null,
+    rosterType:rosterType||null,
+    rosterVersion:rosterVersion||null
+  };
 }
 function notifRoleDest(dest){
   const page=dest.page;
   if(page==="announcements"||dest.type==="announcement") return dest;
+  const nurse=typeof isNurse==="function"&&isNurse();
   const ok=p=>{
-    if(isIntern()) return ["home","snap","ivitals","ireports","ireport"].includes(p);
     if(isOfficeAdmin()) return p==="home";
-    if(isConsultant()) return ["home","patients","snap","record","dsummary","handover","ect","tasks","setup","broadcast","myorders","pgts","rosters","pgrosters","facultyrosters","more","dcert","activity","about","connection","announcements"].includes(p);
+    if(isIntern()) return ["home","snap","ivitals","ireports","ireport","vchart","scale","srate"].includes(p);
+    if(nurse) return ["home","patients","snap","nlog","vchart","scale","srate"].includes(p);
+    if(isConsultant()) return ["home","patients","snap","record","dsummary","handover","ect","tasks","setup","broadcast","myorders","pgts","rosters","pgrosters","facultyrosters","more","dcert","activity","about","connection","announcements","vchart","scale","srate","reports","profile"].includes(p);
     return !!(PAGE_TAB[p]||p==="home");
   };
   if(ok(page)) return dest;
-  if(dest.patientId&&!dest.rosterId&&!["bdft","roster_publish"].includes(dest.type)&&ok("snap")) return Object.assign({}, dest, {page:"snap", routeId:dest.patientId});
-  return Object.assign({}, dest, {page:isIntern()?"home":"setup", routeId:null, missed:true});
+  if(dest.type!=="discharge"&&dest.patientId&&!dest.rosterId&&!["bdft","roster_publish"].includes(dest.type)&&ok("snap")){
+    return Object.assign({}, dest, {page:"snap", routeId:dest.patientId});
+  }
+  return Object.assign({}, dest, {page:"home", routeId:null, missed:true});
 }
 function notifReady(){
   if(!S.userId||!sessionTok) return false;
@@ -26597,42 +26674,132 @@ function notifQueue(raw){
   if(notifReady()) return notifFlush();
   return false;
 }
-function notifFlush(){
+function notifFlush(opts){
+  opts=opts||{};
   let dest=null;
   try{dest=JSON.parse(sessionStorage.getItem(NOTIF_NAV_KEY)||"null")}catch(e){dest=null}
   if(!dest||!dest.page) return false;
   if(!notifReady()) return false;
   dest=notifRoleDest(dest);
+  const canSync=!!(typeof cloudOn==="function"&&cloudOn()&&typeof sb!=="undefined"&&sb&&sessionTok);
+  const clearTransientUi=()=>{
+    if(typeof clearOverlayState==="function") clearOverlayState({med:true});
+    else if(ui){
+      ui.sheet=null;ui.panel=null;ui.pick=null;ui.confirm=null;
+      ui.notifySet=false;ui.wsPopupHistoryOpen=false;ui.wsPopupActiveId=null;ui.wsPopupPreview=null;
+    }
+    if(ui) ui.r16More=null;
+    if(typeof RDEL!=="undefined"&&RDEL&&!RDEL.busy){RDEL=null;try{recDelMount()}catch(e){}}
+    if(typeof wardRosterAnnotationActive!=="undefined"&&wardRosterAnnotationActive){try{wardCloseRosterAnnotation()}catch(e){}}
+  };
   const needsPatient=(dest.page==="snap"||dest.page==="dsummary")&&dest.routeId;
   if(needsPatient&&!patient(dest.routeId)){
+    if(canSync&&!opts._afterPull&&typeof cloudPull==="function"){
+      Promise.resolve(cloudPull()).then(()=>notifFlush({_afterPull:true})).catch(()=>notifFlush({_afterPull:true}));
+      return true;
+    }
     try{sessionStorage.removeItem(NOTIF_NAV_KEY)}catch(e){}
+    clearTransientUi();
     toast("That record is no longer on the ward.","bad");
-    go(isIntern()?"home":"setup");
+    go("home");
     return true;
   }
   try{sessionStorage.removeItem(NOTIF_NAV_KEY)}catch(e){}
+  clearTransientUi();
   if(dest.page==="dsummary"&&dest.routeId){
     const dp=patient(dest.routeId);
-    if(dp&&dp.status!=="discharged"&&cloudOn()&&sb&&sessionTok){cloudPull().then(()=>render({bg:1})).catch(()=>{});}
+    if(dp&&dp.status!=="discharged"&&canSync&&!opts._afterPull&&typeof cloudPull==="function"){
+      cloudPull().then(()=>render({force:1})).catch(()=>{});
+    }
+  }
+  if(dest.page==="snap"&&dest.routeId){
+    ui.ptabPid=String(dest.routeId);
+    ui.ptab="summary";
+    if(canSync&&!opts._afterPull&&typeof cloudPull==="function"){
+      cloudPull().then(()=>render({bg:1})).catch(()=>{});
+    }
   }
   if(dest.page==="bdft"){
+    if(typeof bdftAbandonUnpublishedDraft==="function") bdftAbandonUnpublishedDraft();
     ui.bdftOpenId=null;
     ui.bdftEditMode=false;
     ui.bdftMode="readonly";
+    ui.bdftWizStep=1;
+    if(canSync&&typeof bdftLoadFromSupabase==="function"){
+      bdftLoadFromSupabase(true).catch(()=>{});
+    }
   }
   if(["rosters","pgrosters","facultyrosters"].includes(dest.page)&&dest.rosterId){
     const rType=dest.page==="facultyrosters"?"faculty_weekly":(dest.page==="pgrosters"?"pgt_monthly":dest.rosterType);
     const targetPage=wardRosterRouteForKind(rType,dest.rosterId);
-    wardRosterSelectedId=String(dest.rosterId);
+    const rosterId=String(dest.rosterId);
+    const hasRoster=Array.isArray(wardPublishedRosters)&&wardPublishedRosters.some(r=>String(r.id)===rosterId);
+    wardRosterSelectedId=rosterId;
     wardRosterViewMode=targetPage==="facultyrosters"?"all":"mine";
     go(targetPage,null);
-    go(targetPage,String(dest.rosterId),true);
+    go(targetPage,rosterId,true);
+    if(!hasRoster&&canSync&&!opts._afterRosterLoad&&typeof wardLoadPublishedRosters==="function"){
+      Promise.resolve(wardLoadPublishedRosters(true)).then(()=>{
+        const match=(wardPublishedRosters||[]).find(r=>String(r.id)===rosterId);
+        if(!match) return;
+        const resolvedPage=wardRosterRouteForKind(match.roster_type,match.id);
+        wardRosterSelectedId=String(match.id);
+        wardRosterViewMode=resolvedPage==="facultyrosters"?"all":"mine";
+        if(route&&route.page!==resolvedPage){
+          if(nav&&Array.isArray(nav.stack)&&nav.stack.length&&nav.stack[nav.stack.length-1].page===route.page){
+            nav.stack=nav.stack.filter(x=>x.page!==route.page&&x.page!==resolvedPage);
+          }
+          go(resolvedPage,null);
+          go(resolvedPage,String(match.id),true);
+        }else{
+          render({force:1});
+        }
+      }).catch(()=>{});
+    }
     return true;
   }
   if(dest.page==="announcements"||dest.type==="announcement"){
     const pid=dest.popupId||dest.routeId;
-    if(typeof wsOpenPopupById==="function") wsOpenPopupById(pid);
+    if(pid){
+      if(typeof wsOpenPopupById==="function") wsOpenPopupById(pid);
+    }else if((typeof isIntern==="function"&&isIntern())||(typeof isNurse==="function"&&isNurse())||isOfficeAdmin()){
+      ui.wsPopupHistoryOpen=true;
+      if(typeof wsLoadPopups==="function") wsLoadPopups({force:true}).catch(()=>{});
+      render({force:1});
+    }else{
+      go("announcements");
+    }
     return true;
+  }
+  if(dest.page==="broadcast"){
+    ui._bcastHydrated=0;
+    ui.wchatSearchOpen=false;
+    if(ui.bcast) ui.bcast.audMenuOpen=false;
+  }else if(dest.page==="handover"){
+    const hId=dest.handoverId||(dest.entityId&&String(dest.entityId));
+    if(hId&&Array.isArray(S&&S.handovers)){
+      const ho=S.handovers.find(x=>String(x.id)===String(hId));
+      if(ho&&(ho.status==="acknowledged"||(typeof hoIsFresh==="function"&&!hoIsFresh(ho)))){
+        ui.hHist=true;
+      }
+    }
+    if(canSync&&!opts._afterPull&&typeof cloudPull==="function"){
+      cloudPull().then(()=>render({bg:1})).catch(()=>{});
+    }
+  }else if(dest.page==="tasks"){
+    ui.tq="";
+    const tId=dest.taskId||(dest.entityId&&String(dest.entityId));
+    const tk=tId&&Array.isArray(S&&S.tasks)?S.tasks.find(x=>String(x.id)===String(tId)):null;
+    if(tk&&tk.status==="done") ui.tfilter="all";
+    else if(tk&&String(tk.to||"")===String((S&&S.userId)||"")) ui.tfilter="mine";
+    else ui.tfilter="open";
+    if(canSync&&!opts._afterPull&&typeof cloudPull==="function"){
+      cloudPull().then(()=>render({bg:1})).catch(()=>{});
+    }
+  }else if(dest.page==="ect"){
+    if(canSync&&!opts._afterPull&&typeof cloudPull==="function"){
+      cloudPull().then(()=>render({bg:1})).catch(()=>{});
+    }
   }
   if(dest.missed) toast("That notification has no page for this sign-in.","info");
   if(dest.page==="setup") ui.setupTab="notify";
@@ -26642,7 +26809,7 @@ function notifFlush(){
 function notifCaptureLaunch(){
   let raw=null;
   let stripSearch=false;
-  let stripAnnHash=false;
+  let stripHash=false;
   try{
     if(typeof location!=="undefined"&&location.search){
       const sp=new URLSearchParams(location.search);
@@ -26657,15 +26824,15 @@ function notifCaptureLaunch(){
     const parsed=notifParseUrl(typeof location!=="undefined"?location.hash:"");
     if(parsed&&parsed.page&&parsed.page!=="home"){
       raw={url:location.hash, page:parsed.page, routeId:parsed.id};
-      if(parsed.page==="announcements") stripAnnHash=true;
+      if(parsed.page==="announcements"||parsed.page==="bdft") stripHash=true;
     }
   }
-  if((stripSearch||stripAnnHash)&&typeof history!=="undefined"&&typeof history.replaceState==="function"&&typeof location!=="undefined"){
+  if((stripSearch||stripHash)&&typeof history!=="undefined"&&typeof history.replaceState==="function"&&typeof location!=="undefined"){
     try{
       const sp=new URLSearchParams(location.search||"");
       if(stripSearch) sp.delete("wn");
       const qs=sp.toString();
-      const nextHash=stripAnnHash?(typeof navHash==="function"?navHash():"#/home"):(location.hash||"");
+      const nextHash=stripHash?(typeof navHash==="function"?navHash():"#/home"):(location.hash||"");
       history.replaceState(history.state,"",(location.pathname||"/")+(qs?"?"+qs:"")+nextHash);
     }catch(e){}
   }
@@ -26674,8 +26841,7 @@ function notifCaptureLaunch(){
 function openNotification(id){
   const n=(ui.notifyInbox||[]).find(x=>x.id===id);
   if(!n)return;
-  ui.sheet=null;
-  markNotificationRead(id).catch(()=>{});
+  markNotificationRead(id,{silent:true}).catch(()=>{});
   notifQueue(n);
 }
 function setupView(){
@@ -41656,15 +41822,6 @@ document.addEventListener("visibilitychange",()=>{
 window.addEventListener("focus",()=>{if(wsShouldBlockWithInstallGate())return;if(cloudOn()&&!liveReady)scheduleReconnect()});
 if(!navigator.onLine){cloudStatus="offline";Sync.state="OFFLINE"}
 notifCaptureLaunch();
-(function bdftReadHash(){
-  const m=String(location.hash||"").match(/^#\/bdft\/([^/?#]+)$/);
-  if(!m) return;
-  ui.bdftOpenId=decodeURIComponent(m[1]);
-  ui.bdftMode="readonly";
-  nav.root="home";
-  nav.tab="more";
-  nav.stack=[{page:"bdft",id:null,tab:"more",sub:{bdftMode:"readonly"}}];
-})();
 window.__wsOnPwaInstallChange=()=>{
   if(wsShouldBlockWithInstallGate()) render({force:1});
 };

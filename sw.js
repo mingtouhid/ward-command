@@ -75,6 +75,8 @@ self.addEventListener("push", (event) => {
     requireInteraction: !!data.requireInteraction,
     data: {
       ...inner,
+      event_type: inner.event_type || data.event_type || "",
+      category: inner.category || data.category || "",
       url: notifAbs(data.url || inner.url || "./#/home")
     }
   };
@@ -125,15 +127,25 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
   const target = notifAbs(data.url || "./#/home");
+  const cleanId = (v) => {
+    const s = v == null ? "" : String(v).trim();
+    return s || null;
+  };
   const payload = {
-    id: data.notification_id || data.event_id || data.id || event.notification.tag || "",
-    type: data.event_type || data.category || "",
+    id: cleanId(data.notification_id || data.event_id || data.id) || event.notification.tag || "",
+    notification_id: cleanId(data.notification_id || data.event_id || data.id),
+    type: cleanId(data.event_type || data.category) || "",
+    event_type: cleanId(data.event_type) || "",
+    category: cleanId(data.category) || "",
     url: target,
-    patient_id: data.patient_id || null,
-    entity_id: data.task_id || data.handover_id || data.ect_plan_id || null,
-    roster_id: data.roster_id || null,
-    roster_type: data.roster_type || null,
-    roster_version: data.roster_version || null,
+    patient_id: cleanId(data.patient_id),
+    task_id: cleanId(data.task_id),
+    handover_id: cleanId(data.handover_id),
+    ect_plan_id: cleanId(data.ect_plan_id),
+    entity_id: cleanId(data.task_id || data.handover_id || data.ect_plan_id),
+    roster_id: cleanId(data.roster_id),
+    roster_type: cleanId(data.roster_type),
+    roster_version: cleanId(data.roster_version),
     popup_id: data.popup_id || null,
     metadata: data.metadata || null
   };
