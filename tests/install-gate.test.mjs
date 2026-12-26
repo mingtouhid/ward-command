@@ -542,7 +542,7 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
       seen_count: 2,
       seen_by_me: true,
       seen_by: [{ id: 'u1', name: 'Dr Alom', read_at: new Date().toISOString() }],
-      reactions: [{ emoji: '👍', count: 1, me: false }]
+      reactions: [{ emoji: '👍', count: 1, me: false, users: [{ id: 'u2', name: 'Dr Priya' }] }]
     },
     {
       id: 'bc_2',
@@ -578,7 +578,7 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
       seen_count: 0,
       seen_by_me: false,
       seen_by: [],
-      reactions: [{ emoji: '✅', count: 2, me: true }]
+      reactions: [{ emoji: '✅', count: 2, me: true, users: [{ id: 'u3', name: 'Prof. Roy' }, { id: 'u1', name: 'Dr Alom' }] }]
     }
   ];
 
@@ -623,7 +623,10 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
     sb: {
       rpc: async (name, args) => {
         rpcCalls.push({ name, args });
-        if (name === 'ward_broadcast_react') return { data: { ok: true, reactions: [{ emoji: '👍', count: 2, me: true }] }, error: null };
+        if (name === 'ward_broadcast_react') {
+          const reacted = [{ emoji: args.p_emoji, count: 2, me: true, users: [{ id: 'u2', name: 'Dr Priya' }, { id: 'u1', name: 'Dr Alom' }] }];
+          return { data: { ok: true, reactions: reacted }, error: null };
+        }
         if (name === 'ward_broadcast_send') return { data: { ok: true, id: args.p_id, notification_id: null }, error: null };
         if (name === 'ward_broadcast_edit') {
           const hit = sampleMsgs.find((m) => m.id === args.p_id);
@@ -667,10 +670,19 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
   assert.equal(rpcCalls.filter((c) => c.name === 'ward_broadcast_send').length, 0);
   ctx.ui.bcast.text = '';
 
-  // Reaction toggle calls ward_broadcast_react and updates message state
+  // Reaction toggle calls ward_broadcast_react and updates message state + reactor names
   await ctx.wchatReact('bc_1', '👍');
   assert.equal(rpcCalls.find((c) => c.name === 'ward_broadcast_react')?.args?.p_emoji, '👍');
   assert.equal(sampleMsgs[1].reactions[0].me, true);
+  assert.deepEqual(sampleMsgs[1].reactions[0].users.map((u) => u.name), ['Dr Priya', 'Dr Alom']);
+
+  // Options menu shows both reactor names grouped by emoji AND Seen by readers
+  ctx.ui.wchatMsgId = 'bc_1';
+  const reactedMenuHtml = ctx.wchatMsgActionsOverlay();
+  assert.ok(reactedMenuHtml.includes('Reactions') && reactedMenuHtml.includes('Dr Priya, Dr Alom'), 'Options menu must show who reacted');
+  assert.ok(reactedMenuHtml.includes('Seen by') && reactedMenuHtml.includes('Dr Alom'), 'Options menu must show Seen by alongside reactors');
+  assert.ok(ctx.wchatMessagesHtml().includes('title="👍 Dr Priya, Dr Alom"'), 'Reaction pill should expose reactor names in title tooltip');
+  ctx.ui.wchatMsgId = null;
 
   // Action modal shows reader names, Edit and Delete within 30m, delete confirm dialog, and expiry hint after 30m
   ctx.ui.wchatMsgId = 'bc_2';
@@ -732,6 +744,25 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
   assert.equal(editCall.args.p_id, 'bc_2');
   assert.equal(editCall.args.p_body, 'Updated: bringing 2 rolls now');
   assert.ok(ctx.wchatMessagesHtml().includes('wchat-edited') && ctx.wchatMessagesHtml().includes('Edited'));
+
+  // Optimistic toggle before RPC resolves removes/adds current user cleanly and migration exposes users array
+  const origRpc = ctx.sb.rpc;
+  ctx.sb.rpc = async (name) => {
+    if (name === 'ward_broadcast_react') return { data: { ok: true }, error: null };
+    return { data: { ok: true }, error: null };
+  };
+  await ctx.wchatReact('bc_1', '❤️');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(sampleMsgs[1].reactions.find((r) => r.emoji === '❤️')?.users || [])),
+    [{ id: 'u1', name: 'Dr Alom' }]
+  );
+  await ctx.wchatReact('bc_1', '❤️');
+  assert.equal(sampleMsgs[1].reactions.find((r) => r.emoji === '❤️'), undefined);
+  ctx.sb.rpc = origRpc;
+  const migSql = fs.readFileSync(path.resolve(import.meta.dirname, '../migrations/r2_0_36_ward_chat_reaction_names.sql'), 'utf8');
+  assert.match(migSql, /'users',\s*rx\.users/);
+  assert.match(migSql, /public\.ward_broadcast_list/);
+  assert.match(migSql, /public\.ward_broadcast_react/);
 
   // Quote-reply + long message (>400 chars) sends optimistically without blocking setBusy veil
   ctx.wchatStartReply('bc_1');

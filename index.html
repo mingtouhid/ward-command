@@ -23518,21 +23518,28 @@ async function deleteBroadcast(id){
 async function wchatReact(id, emoji){
   if(!canBroadcast()||!sessionTok||!id||!emoji) return;
   const msg=(S.broadcasts||[]).find(x=>x.id===id);
-  const prevReactions=msg&&Array.isArray(msg.reactions)?msg.reactions.map(r=>Object.assign({},r)):[];
+  const prevReactions=msg&&Array.isArray(msg.reactions)?msg.reactions.map(r=>Object.assign({},r,{users:Array.isArray(r.users)?r.users.map(u=>Object.assign({},u)):[]})):[];
+  const meObj=(typeof user==="function"?user():null)||{};
+  const myId=String(S.userId||meObj.id||"");
+  const myName=wchatResolvePersonName(myId, meObj.displayName||meObj.username||"You");
   if(msg){
-    const next=prevReactions.map(r=>Object.assign({},r));
+    const next=prevReactions.map(r=>Object.assign({},r,{users:Array.isArray(r.users)?r.users.slice():[]}));
     const idx=next.findIndex(r=>r.emoji===emoji);
     if(idx>=0){
       if(next[idx].me){
         next[idx].count=Math.max(0,Number(next[idx].count||1)-1);
         next[idx].me=false;
+        next[idx].users=next[idx].users.filter(u=>!(myId&&String(u&&u.id||"")===myId));
         if(next[idx].count===0) next.splice(idx,1);
       }else{
         next[idx].count=Number(next[idx].count||0)+1;
         next[idx].me=true;
+        if(!next[idx].users.some(u=>myId&&String(u&&u.id||"")===myId)){
+          next[idx].users.push({id:myId,name:myName});
+        }
       }
     }else{
-      next.push({emoji,count:1,me:true});
+      next.push({emoji,count:1,me:true,users:[{id:myId,name:myName}]});
     }
     msg.reactions=next;
   }
@@ -23779,12 +23786,47 @@ function wchatCopyMessage(id){
   ui.wchatMsgId=null;
   render({force:1});
 }
+function wchatResolvePersonName(id, fallback){
+  const s=String(fallback||"").trim();
+  if(s) return s;
+  const sid=String(id||"");
+  if(sid&&typeof S==="object"&&S&&Array.isArray(S.residents)){
+    const r=S.residents.find(x=>x&&String(x.id)===sid);
+    if(r){
+      const n=String(r.displayName||r.display_name||r.username||"").trim();
+      if(n) return n;
+    }
+  }
+  return "Member";
+}
+function wchatReactionUsers(rx){
+  if(!rx) return [];
+  const list=Array.isArray(rx.users)?rx.users:(Array.isArray(rx.reactors)?rx.reactors:[]);
+  if(list.length){
+    return list.map(u=>{
+      if(typeof u==="string") return {id:"",name:u};
+      const id=String((u&&u.id)||"");
+      const meObj=(typeof user==="function"?user():null)||{};
+      const fallback=u&&u.name?u.name:(id&&typeof S==="object"&&S&&String(S.userId||"")===id?(meObj.displayName||meObj.username||""):"");
+      return {id,name:wchatResolvePersonName(id,fallback)};
+    });
+  }
+  const cnt=Math.max(1,Number(rx.count||1));
+  if(rx.me){
+    const meObj=(typeof user==="function"?user():null)||{};
+    const myId=typeof S==="object"&&S?String(S.userId||""):"";
+    const myName=wchatResolvePersonName(myId, meObj.displayName||meObj.username||"You");
+    return [{id:myId,name:cnt>1?(myName+" +"+(cnt-1)+" more"):myName}];
+  }
+  return [{id:"",name:cnt+(cnt===1?" member":" members")}];
+}
 function wchatMsgActionsOverlay(){
   if(!ui.wchatMsgId) return "";
   const msg=(S.broadcasts||[]).find(x=>x.id===ui.wchatMsgId);
   if(!msg) return "";
   const {mine,canModify,minsLeft,expiredMine}=wchatModifyMeta(msg);
-  const myReacts=new Set((msg.reactions||[]).filter(r=>r.me).map(r=>r.emoji));
+  const reactions=Array.isArray(msg.reactions)?msg.reactions:[];
+  const myReacts=new Set(reactions.filter(r=>r.me).map(r=>r.emoji));
   const seenBy=Array.isArray(msg.seen_by)?msg.seen_by:[];
   if(ui.wchatDeleteConfirm && canModify){
     return `<div id="wchatActSheet" class="sheet mid wchat-act-sheet is-confirm" role="dialog" aria-modal="true" aria-labelledby="wchatDelTitle">
@@ -23816,21 +23858,36 @@ function wchatMsgActionsOverlay(){
   if(canModify){
     acts.push(`<button type="button" class="wchat-act-pill is-danger" aria-label="Delete for everyone" title="Delete for everyone · ${minsLeft}m left" onclick="wchatRequestDelete('${esc(msg.id)}')"><span class="wchat-act-ico">${wchatActSvg("delete")}</span><span>Delete</span><small class="wchat-act-ttl is-danger">${minsLeft}m</small></button>`);
   }
-  const footNoteParts=[];
-  if(seenBy.length){
-    footNoteParts.push("Read by "+seenBy.map(s=>esc(s.name||"Member")).join(", "));
+  const reactByEmoji=new Map(reactions.map(r=>[r.emoji,r]));
+  const detailBlocks=[];
+  if(reactions.length){
+    detailBlocks.push(`<div class="wchat-act-sec">
+      <div class="wchat-act-sec-lbl">Reactions</div>
+      <div class="wchat-act-react-list">${reactions.map(r=>{
+        const names=wchatReactionUsers(r).map(u=>esc(u.name)).join(", ");
+        return `<div class="wchat-act-react-item"><span class="wchat-act-react-em">${esc(r.emoji)}</span><span class="wchat-act-react-names">${names}</span></div>`;
+      }).join("")}</div>
+    </div>`);
   }
-  if(expiredMine){
-    footNoteParts.push("Edit & delete available for 30 min");
+  if(seenBy.length){
+    detailBlocks.push(`<div class="wchat-act-sec">
+      <div class="wchat-act-sec-lbl">Seen by · ${seenBy.length}</div>
+      <div class="wchat-act-seen-names">${seenBy.map(s=>esc(wchatResolvePersonName(s.id,s.name))).join(", ")}</div>
+    </div>`);
   }
   return `<div id="wchatActSheet" class="sheet mid wchat-act-sheet" role="dialog" aria-modal="true" aria-label="Message options">
     <button type="button" class="mask" aria-label="Close message options" onclick="wchatCloseMsgActions()"></button>
     <div class="box wchat-act-box">
       <div class="wchat-act-row" role="group" aria-label="Message actions">${acts.join("")}</div>
       ${msg._pending?"":`<div class="wchat-react-tray" role="group" aria-label="Reactions">
-        ${WCHAT_REACTIONS.map(em=>`<button type="button" class="wchat-react-tray-btn${myReacts.has(em)?" on":""}" onclick="wchatReact('${esc(msg.id)}','${esc(em)}')">${em}</button>`).join("")}
+        ${WCHAT_REACTIONS.map(em=>{
+          const rx=reactByEmoji.get(em);
+          const tip=rx?wchatReactionUsers(rx).map(u=>u.name).join(", "):"";
+          return `<button type="button" class="wchat-react-tray-btn${myReacts.has(em)?" on":""}"${tip?` title="${esc(em+" "+tip)}" aria-label="${esc(em+" reacted by "+tip)}"`:""} onclick="wchatReact('${esc(msg.id)}','${esc(em)}')">${em}</button>`;
+        }).join("")}
       </div>`}
-      ${footNoteParts.length?`<div class="wchat-act-note">${footNoteParts.join(" · ")}</div>`:""}
+      ${detailBlocks.length?`<div class="wchat-act-details">${detailBlocks.join("")}</div>`:""}
+      ${expiredMine?`<div class="wchat-act-note">Edit &amp; delete available for 30 min</div>`:""}
     </div>
   </div>`;
 }
@@ -24019,7 +24076,10 @@ function wchatMessagesHtml(){
     </button>`:"";
     const patientChip=m.patient_label?`<button type="button" class="wchat-pt-pill" ${m.patient_id?`onclick="go('snap','${esc(m.patient_id)}')"`:""}>${esc(m.patient_label)}</button>`:"";
     const reactions=Array.isArray(m.reactions)?m.reactions:[];
-    const reactRow=reactions.length?`<div class="wchat-reactions">${reactions.map(r=>`<button type="button" class="wchat-react-pill${r.me?" on":""}" onclick="wchatReact('${esc(m.id)}','${esc(r.emoji)}')"><span>${esc(r.emoji)}</span><b>${Number(r.count||1)}</b></button>`).join("")}</div>`:"";
+    const reactRow=reactions.length?`<div class="wchat-reactions">${reactions.map(r=>{
+      const tip=wchatReactionUsers(r).map(u=>u.name).join(", ");
+      return `<button type="button" class="wchat-react-pill${r.me?" on":""}" title="${esc(r.emoji+" "+tip)}" aria-label="${esc(r.emoji+" reacted by "+tip)}" onclick="wchatReact('${esc(m.id)}','${esc(r.emoji)}')"><span>${esc(r.emoji)}</span><b>${Number(r.count||1)}</b></button>`;
+    }).join("")}</div>`:"";
     const seenCount=Number(m.seen_count||0);
     const ticks=mine?(m._pending?`<span class="wchat-ticks is-pending" title="Sending">◷</span>`:`<button type="button" class="wchat-ticks${seenCount>0?" seen":""}" title="View read receipts" onclick="event.stopPropagation();wchatOpenMsgActions('${esc(m.id)}',this)">${seenCount>0?"✓✓":"✓"}</button>`):"";
     const isMenuTarget=ui.wchatMsgId===m.id && !ui.wchatDeleteConfirm;
@@ -49263,7 +49323,7 @@ html body #app.app .sheet.wchat-act-sheet:not(.is-confirm) .box.wchat-act-box{
   margin:0!important;
   width:max-content!important;
   min-width:214px!important;
-  max-width:min(280px,calc(100vw - 20px))!important;
+  max-width:min(300px,calc(100vw - 20px))!important;
   max-height:calc(100dvh - 20px)!important;
   padding:7px 8px!important;
   border-radius:15px!important;
@@ -49388,6 +49448,52 @@ html body #app.app .sheet.wchat-act-sheet.sheet-leave:not(.is-confirm) .box.wcha
   overflow:hidden;
   text-overflow:ellipsis;
   max-width:100%;
+}
+.wchat-act-details{
+  margin-top:6px;
+  padding-top:6px;
+  border-top:1px solid color-mix(in srgb,var(--line) 75%,transparent);
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  max-height:min(190px,34dvh);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.wchat-act-sec-lbl{
+  font-size:10px;
+  font-weight:750;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  color:var(--muted);
+  margin-bottom:2px;
+}
+.wchat-act-react-list{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.wchat-act-react-item{
+  display:flex;
+  align-items:flex-start;
+  gap:6px;
+  font-size:11.5px;
+  line-height:1.3;
+  color:var(--ink);
+}
+.wchat-act-react-em{
+  flex:none;
+  font-size:13px;
+  line-height:1.15;
+}
+.wchat-act-react-names,.wchat-act-seen-names{
+  font-size:11.5px;
+  line-height:1.32;
+  color:var(--ink);
+  word-break:break-word;
+}
+.wchat-act-seen-names{
+  color:var(--muted);
 }
 .wchat-del-actions{
   display:grid;
