@@ -6776,7 +6776,7 @@ html.ws-resident-portrait #app.app .ws-avg-wave {
 .ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:0}
 .ws-pt-sec-box{
   background:var(--panel);border:1px solid var(--line);border-radius:18px;
-  padding:10px 10px 11px;margin:0 0 12px;box-shadow:var(--shadow);
+  padding:10px 10px 11px;margin:0 0 12px;box-shadow:var(--shadow);contain:layout style;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-sec-box{
   background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:none!important;padding:10px 10px 11px!important;
@@ -6792,7 +6792,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-sec-box{
 .ws-pt-sec-box .ws-pt-sec-h::after{display:none}
 .ws-pt-sec-cnt{font-size:11px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);letter-spacing:0;text-transform:none}
 
-.ws-pt-card{padding:8px 16px 8px 10px!important;border-radius:12px!important;background:var(--panel2)!important;border:1px solid color-mix(in srgb,var(--line) 88%,transparent)!important;box-shadow:none!important}
+.ws-pt-card{padding:8px 16px 8px 10px!important;border-radius:12px!important;background:var(--panel2)!important;border:1px solid color-mix(in srgb,var(--line) 88%,transparent)!important;box-shadow:none!important;contain:layout style}
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-card{padding:8px 16px 8px 10px!important;border-radius:12px!important;background:var(--panel2)!important;border:1px solid var(--line)!important;box-shadow:none!important}
 .ws-pt-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
 .ws-pt-bed{
@@ -18346,10 +18346,10 @@ function wsMountPtScrubber(){
   };
 
   if(typeof rail._rotPhase!=="number") rail._rotPhase=0;
-  let dragging=false,activeSecIdx=-1,lastPillId="",pillT=null,idleT=null,rafId=0,drawRaf=0,momRaf=0;
-  let prevScTop=sc.scrollTop||0,vScroll=prevScTop;
-  const TICK_STEP=0.22;
-  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,hitEdge=false,wheelVel=0;
+  let dragging=false,coasting=false,gliding=false,activeSecIdx=-1,lastPillId="",pillT=null,idleT=null,rafId=0,drawRaf=0,momRaf=0;
+  let prevScTop=sc.scrollTop||0,vScroll=prevScTop,targetScroll=prevScTop;
+  const TICK_STEP=0.22,MAX_SCROLL_SPEED=2.35,IOS_DECEL=0.9942;
+  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,hitEdge=false,velPxMs=0,lastStepAt=0;
 
   const drawNow=(force)=>{
     if(!force&&rail._drawnOnce&&rail._drawnPhase===rail._rotPhase)return;
@@ -18444,15 +18444,31 @@ function wsMountPtScrubber(){
     }
   };
 
-  const scrollGain=(m)=>Math.max(3.6,Math.min(9.5,((m&&m.maxSc)||800)/220));
+  const scrollGain=(m)=>Math.max(3.2,Math.min(5.6,((m&&m.maxSc)||800)/300));
+  const softCapStep=(raw,maxStep)=>{
+    const a=Math.abs(raw);
+    const knee=maxStep*0.55;
+    if(a<=knee)return raw;
+    return (raw<0?-1:1)*(knee+(maxStep-knee)*(1-Math.exp(-(a-knee)/(maxStep*0.85))));
+  };
+  const cancelPhysics=()=>{
+    cancelAnimationFrame(momRaf);momRaf=0;
+    coasting=false;gliding=false;velPxMs=0;
+  };
+  const ensurePhysics=(now)=>{
+    if(momRaf)return;
+    lastStepAt=now||performance.now();
+    momRaf=requestAnimationFrame(stepScrollPhysics);
+  };
 
   const syncFromScroll=()=>{
-    if(dragging)return;
+    if(dragging||coasting||gliding)return;
     const m=measure();
     const cur=sc.scrollTop||0;
     const actualDelta=cur-prevScTop;
     prevScTop=cur;
     vScroll=cur;
+    targetScroll=cur;
     if(m.maxSc>2&&Math.abs(actualDelta)>0.2){
       const gain=scrollGain(m);
       rail._rotPhase-=(actualDelta/gain)*0.028;
@@ -18462,73 +18478,99 @@ function wsMountPtScrubber(){
     if(seg) updateActiveSeg(seg,m);
   };
 
-  const stepMomentum=()=>{
+  const stepScrollPhysics=(now)=>{
     momRaf=0;
+    const dt=Math.max(1,Math.min(32,now-lastStepAt));
+    lastStepAt=now;
+    const m=measure();
+    const gain=scrollGain(m);
     if(!dragging&&Math.abs((sc.scrollTop||0)-prevScTop)>3){
-      wheelVel=0;
+      cancelPhysics();
+      targetScroll=sc.scrollTop||0;
       engage(1100);
       syncFromScroll();
       return;
     }
-    if(dragging||Math.abs(wheelVel)<=0.18){
-      wheelVel=0;
-      if(!dragging){
+    if(m.maxSc<=2){
+      cancelPhysics();
+      if(!dragging) engage(1100);
+      return;
+    }
+    let step=0,atLimit=false;
+    const maxFrameStep=MAX_SCROLL_SPEED*dt;
+    if(dragging||gliding){
+      const diff=targetScroll-vScroll;
+      const tau=gliding?24:14;
+      step=Math.abs(diff)<0.08?diff:diff*(1-Math.exp(-dt/tau));
+      if(Math.abs(step)>maxFrameStep) step=(step<0?-1:1)*maxFrameStep;
+    }else if(coasting){
+      const factor=Math.pow(IOS_DECEL,dt);
+      const prevVel=velPxMs;
+      velPxMs=prevVel*factor;
+      step=prevVel*(1-factor)/(-Math.log(IOS_DECEL));
+      if(Math.abs(step)>maxFrameStep) step=(step<0?-1:1)*maxFrameStep;
+      atLimit=(velPxMs<0&&vScroll<=0.05)||(velPxMs>0&&vScroll>=m.maxSc-0.05);
+    }else{
+      return;
+    }
+    const prevV=vScroll;
+    vScroll=Math.max(0,Math.min(m.maxSc,vScroll+step));
+    if(!dragging&&!gliding) targetScroll=vScroll;
+    const actualDelta=vScroll-prevV;
+    if(Math.abs(actualDelta)>0){
+      sc.scrollTop=vScroll;
+      prevScTop=sc.scrollTop;
+      rail._rotPhase-=(actualDelta/gain)*0.028;
+      if(drawRaf){cancelAnimationFrame(drawRaf);drawRaf=0;}
+      drawNow(false);
+      const seg=activeSegAt(vScroll);
+      if(seg){
+        const changed=activeSecIdx>=0&&seg.i!==activeSecIdx;
+        wheelHapticMove(now,seg.i,false);
+        if(changed){
+          const els=m.segEls||getSegEls();
+          for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
+        }
+        showPill(seg,dragging?950:900);
+        if(seg.block) housing.setAttribute("aria-valuetext",seg.label);
+      }else{
+        wheelHapticMove(now,activeSecIdx,false);
+      }
+    }
+    if(dragging){
+      if(Math.abs(targetScroll-vScroll)>0.06) momRaf=requestAnimationFrame(stepScrollPhysics);
+      return;
+    }
+    if(gliding){
+      if(Math.abs(targetScroll-vScroll)<=0.08){
+        gliding=false;
         engage(1100);
         clearTimeout(pillT);
         pillT=setTimeout(()=>{if(pill)pill.classList.remove("is-show")},700);
+      }else{
+        momRaf=requestAnimationFrame(stepScrollPhysics);
       }
       return;
     }
-    const m=measure();
-    if(m.maxSc<=2){wheelVel=0;engage(1100);return;}
-    const gain=scrollGain(m);
-    const prevV=vScroll;
-    vScroll=Math.max(0,Math.min(m.maxSc,vScroll+wheelVel*gain));
-    const actualDelta=vScroll-prevV;
-    sc.scrollTop=vScroll;
-    prevScTop=sc.scrollTop;
-    if(Math.abs(actualDelta)<=1e-5){
-      wheelVel=0;
-      if(!hitEdge){hitEdge=true;hapticOnly(14);}
-      engage(1100);
-      return;
-    }
-    rail._rotPhase-=(actualDelta/gain)*0.028;
-    wheelVel*=0.87;
-    if(drawRaf){cancelAnimationFrame(drawRaf);drawRaf=0;}
-    drawNow(false);
-    const seg=activeSegAt(vScroll);
-    const now=performance.now();
-    const atLimit=(wheelVel<0&&vScroll<=0.05)||(wheelVel>0&&vScroll>=m.maxSc-0.05);
-    if(seg){
-      const nextIdx=seg.i;
-      const changed=activeSecIdx>=0&&nextIdx!==activeSecIdx;
-      wheelHapticMove(now,nextIdx,false);
-      if(changed){
-        const els=m.segEls||getSegEls();
-        for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
+    if(coasting){
+      const hitEnd=atLimit||(vScroll<=0.02&&velPxMs<0)||(vScroll>=m.maxSc-0.02&&velPxMs>0)||(Math.abs(actualDelta)<=1e-5&&Math.abs(step)>0.05);
+      if(hitEnd||Math.abs(velPxMs)<=0.025){
+        if(hitEnd&&!hitEdge){hitEdge=true;hapticOnly(14);}
+        coasting=false;velPxMs=0;
+        engage(1100);
+        clearTimeout(pillT);
+        pillT=setTimeout(()=>{if(pill)pill.classList.remove("is-show")},700);
+        return;
       }
-      showPill(seg,900);
-      if(seg.block) housing.setAttribute("aria-valuetext",seg.label);
-    }else{
-      wheelHapticMove(now,activeSecIdx,false);
+      momRaf=requestAnimationFrame(stepScrollPhysics);
     }
-    if(atLimit){
-      wheelVel=0;
-      if(!hitEdge){hitEdge=true;hapticOnly(14);}
-      engage(1100);
-      clearTimeout(pillT);
-      pillT=setTimeout(()=>{if(pill)pill.classList.remove("is-show")},700);
-      return;
-    }
-    momRaf=requestAnimationFrame(stepMomentum);
   };
 
   rail._syncFn=syncFromScroll;
   if(rail._wsSc!==sc){
     if(rail._wsSc&&rail._onScroll) rail._wsSc.removeEventListener("scroll",rail._onScroll);
     rail._onScroll=()=>{
-      if(dragging||momRaf)return;
+      if(dragging||coasting||gliding)return;
       cancelAnimationFrame(rafId);
       rafId=requestAnimationFrame(syncFromScroll);
     };
@@ -18555,10 +18597,11 @@ function wsMountPtScrubber(){
       if(typeof Feedback==="object"&&Feedback&&Feedback.wheelSoundEnabled&&Feedback.wheelSoundEnabled()&&Feedback.unlockAudio){
         try{Feedback.unlockAudio();}catch(err){}
       }
-      cancelAnimationFrame(momRaf);momRaf=0;wheelVel=0;
+      cancelPhysics();
       const m=measure(true);
       vScroll=sc.scrollTop||0;
       prevScTop=vScroll;
+      targetScroll=vScroll;
       const seg=activeSegAt(vScroll);
       if(seg) updateActiveSeg(seg,m);
       lastTooth=Math.floor(rail._rotPhase/TICK_STEP);
@@ -18573,97 +18616,111 @@ function wsMountPtScrubber(){
     housing.addEventListener("pointermove",e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
       const now=performance.now();
-      const dy=e.clientY-ptr.lastY;
+      if(!ptr.moved&&Math.abs(e.clientY-ptr.y0)<2.5)return;
+      const dy=ptr.moved?(e.clientY-ptr.lastY):(e.clientY-ptr.y0);
       ptr.lastY=e.clientY;
-      if(!ptr.moved&&Math.abs(e.clientY-ptr.y0)<3)return;
       ptr.moved=true;
       const m=measure();
       const gain=scrollGain(m);
-      const prevV=vScroll;
-      vScroll=m.maxSc>2?Math.max(0,Math.min(m.maxSc,vScroll+dy*gain)):prevV;
-      const actualDelta=vScroll-prevV;
-      if(m.maxSc>2&&Math.abs(actualDelta)>0) sc.scrollTop=vScroll;
-      prevScTop=sc.scrollTop;
-      const dt=Math.max(8,now-ptr.lastAt);
+      const dtIn=Math.max(4,Math.min(34,now-ptr.lastAt));
       ptr.lastAt=now;
-      if(Math.abs(actualDelta)>1e-5){
-        rail._rotPhase-=(actualDelta/gain)*0.028;
-        const instVel=Math.max(-18,Math.min(18,dy*(16/dt)));
-        wheelVel=wheelVel*0.4+instVel*0.6;
-        scheduleDraw();
+      const rawStep=dy*gain;
+      const cappedStep=softCapStep(rawStep,MAX_SCROLL_SPEED*dtIn);
+      if((cappedStep>0&&targetScroll<vScroll)||(cappedStep<0&&targetScroll>vScroll)) targetScroll=vScroll;
+      targetScroll=m.maxSc>2?Math.max(0,Math.min(m.maxSc,targetScroll+cappedStep)):vScroll;
+      if(m.maxSc>2){
+        const instPxMs=Math.max(-MAX_SCROLL_SPEED,Math.min(MAX_SCROLL_SPEED,cappedStep/dtIn));
+        velPxMs=velPxMs*0.38+instPxMs*0.62;
       }else{
-        wheelVel=0;
+        velPxMs=0;
       }
-      const pushedEdge=(m.maxSc<=2||Math.abs(actualDelta)<=1e-5)&&Math.abs(dy)>0.4;
-      const seg=activeSegAt(vScroll);
-      if(seg){
-        const changed=activeSecIdx>=0&&seg.i!==activeSecIdx;
-        wheelHapticMove(now,seg.i,pushedEdge);
-        if(changed){
-          const els=m.segEls||getSegEls();
-          for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
-        }
-        showPill(seg);
-      }else{
-        wheelHapticMove(now,activeSecIdx,pushedEdge);
+      const wantEdge=(m.maxSc<=2&&Math.abs(dy)>0.4)||(targetScroll<=0.05&&dy<-0.4&&vScroll<=0.5)||(targetScroll>=m.maxSc-0.05&&dy>0.4&&vScroll>=m.maxSc-0.5);
+      if(wantEdge){
+        velPxMs=0;
+        wheelHapticMove(now,activeSecIdx<0?0:activeSecIdx,true);
+      }else if(Math.abs(targetScroll-vScroll)>0.06){
+        ensurePhysics(now);
       }
     });
+    const mAtEdge=(m,pos,vel)=>!m||m.maxSc<=2||(pos<=0.05&&vel<0)||(pos>=m.maxSc-0.05&&vel>0);
     const finishDrag=e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
       const {moved,id,lastAt}=ptr;
+      const now=performance.now();
       ptr.active=false;
       dragging=false;
       rail.classList.remove("is-dragging");
       try{housing.releasePointerCapture(id)}catch(err){}
-      const seg=activeSegAt(sc.scrollTop);
+      const seg=activeSegAt(vScroll);
       if(seg) showPill(seg,moved?950:1800);
-      if(!moved||(performance.now()-lastAt>85)||mAtEdge(measure(),vScroll,wheelVel)){
-        wheelVel=0;
-        engage(moved?1400:2000);
+      if(!moved){
+        velPxMs=0;
+        engage(2000);
         return;
       }
-      if(Math.abs(wheelVel)>0.35){
-        engage(0);
-        momRaf=requestAnimationFrame(stepMomentum);
-      }else{
-        wheelVel=0;
-        engage(1400);
+      const m=measure();
+      if((now-lastAt>95)||mAtEdge(m,vScroll,velPxMs)||Math.abs(velPxMs)<0.08){
+        velPxMs=0;
+        if(Math.abs(targetScroll-vScroll)>0.2){
+          gliding=true;
+          ensurePhysics(now);
+        }else{
+          engage(1400);
+        }
+        return;
       }
+      velPxMs=Math.max(-MAX_SCROLL_SPEED,Math.min(MAX_SCROLL_SPEED,velPxMs));
+      coasting=true;gliding=false;
+      engage(0);
+      ensurePhysics(now);
     };
-    const mAtEdge=(m,pos,vel)=>!m||m.maxSc<=2||(pos<=0.05&&vel<0)||(pos>=m.maxSc-0.05&&vel>0);
     housing.addEventListener("pointerup",finishDrag);
     housing.addEventListener("pointercancel",finishDrag);
+    housing.addEventListener("wheel",e=>{
+      const m=measure();
+      if(m.maxSc<=2||Math.abs(e.deltaY)<0.5)return;
+      e.preventDefault();
+      if(typeof Feedback==="object"&&Feedback&&Feedback.wheelSoundEnabled&&Feedback.wheelSoundEnabled()&&Feedback.unlockAudio){
+        try{Feedback.unlockAudio();}catch(err){}
+      }
+      const now=performance.now();
+      const raw=e.deltaY*(e.deltaMode===1?28:1.25);
+      const step=softCapStep(raw,MAX_SCROLL_SPEED*16);
+      coasting=false;gliding=true;velPxMs=0;
+      if((step>0&&targetScroll<vScroll)||(step<0&&targetScroll>vScroll)) targetScroll=vScroll;
+      targetScroll=Math.max(0,Math.min(m.maxSc,targetScroll+step));
+      if((targetScroll<=0.05&&e.deltaY<0&&vScroll<=0.5)||(targetScroll>=m.maxSc-0.05&&e.deltaY>0&&vScroll>=m.maxSc-0.5)){
+        wheelHapticMove(now,activeSecIdx<0?0:activeSecIdx,true);
+      }else{
+        ensurePhysics(now);
+      }
+      engage(1400);
+      const seg=activeSegAt(targetScroll);
+      if(seg) showPill(seg,1100);
+    },{passive:false});
     housing.addEventListener("keydown",e=>{
       if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="PageDown"&&e.key!=="PageUp")return;
       e.preventDefault();
       const m=measure();
       if(!m.segs.length)return;
-      const curSeg=activeSegAt(sc.scrollTop);
+      const curSeg=activeSegAt(vScroll);
       const idx=curSeg?curSeg.i:0;
       const isUp=e.key==="ArrowUp"||e.key==="PageUp";
       const nextIdx=Math.max(0,Math.min(m.segs.length-1,idx+(isUp?-1:1)));
       const target=m.segs[nextIdx];
       if(!target)return;
-      const prevTop=sc.scrollTop||0;
-      const destTop=m.maxSc>2?target.scrollStart:prevTop;
-      const delta=destTop-prevTop;
-      if(Math.abs(delta)<=1){
+      const destTop=m.maxSc>2?target.scrollStart:vScroll;
+      if(Math.abs(destTop-vScroll)<=1){
         hapticOnly(14);
         showPill(target,1200);
         engage(1400);
         return;
       }
-      const gain=scrollGain(m);
-      vScroll=destTop;
-      rail._rotPhase-=(delta/gain)*0.028;
-      scheduleDraw();
-      if(typeof sc.scrollTo==="function") sc.scrollTo({top:destTop,behavior:"smooth"});
-      else sc.scrollTop=destTop;
-      updateActiveSeg(target,m);
+      coasting=false;gliding=true;velPxMs=0;
+      targetScroll=destTop;
       showPill(target,1400);
       engage(1600);
-      rotSound("tooth");
-      hapticOnly([10,18,6]);
+      ensurePhysics(performance.now());
     });
   }
   if(typeof document!=="undefined"&&!window._wsScrubDocWired){

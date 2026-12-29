@@ -4208,12 +4208,13 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(listHtml.includes('ws-scrub-seg is-even') && listHtml.includes('ws-scrub-seg is-odd'), 'Hidden section metadata segments must render for section jumps/detents');
   assert.ok(html.includes('.ws-rotary-housing{') && html.includes('width:33px;') && html.includes('opacity:.36;'), 'Rotary housing must use slim 33px rim and semi-transparent idle state');
   assert.ok(html.includes('.ws-scrub-rail{') && html.includes('position:fixed') && html.includes('height:clamp(192px,27svh,232px)'), 'Rotary rail must be fixed vertically to prevent scroll jump');
-  assert.ok(html.includes('wheelTick(kind)') && html.includes('const TICK_STEP=0.22;') && html.includes('rail._rotPhase-=(actualDelta/gain)*0.028'), 'Rotary wheel must wire multi-tier angle-step haptics, sound tick, and boundary-clamped rotation');
+  assert.ok(html.includes('wheelTick(kind)') && html.includes('TICK_STEP=0.22') && html.includes('rail._rotPhase-=(actualDelta/gain)*0.028'), 'Rotary wheel must wire multi-tier angle-step haptics, sound tick, and boundary-clamped rotation');
   assert.ok(html.includes('rotSound("tooth")') && html.includes('hapticOnly([10,18,6])') && html.includes('hapticOnly(14)') && !html.includes('haptic(4,"tooth")'), 'Rotary wheel must play sound only for rotation ticks and haptics only for sections and scroll ends');
   assert.ok(html.includes('wheelSoundEnabled()') && html.includes('createBiquadFilter') && html.includes('_ensureTickBuf(a)'), 'Rotary wheel sound must synthesize crisp bandpassed ratchet ticks independent of button sound mute');
   assert.ok(html.includes('canvas._wsLut=lut') && html.includes('requestAnimationFrame(()=>{drawRaf=0;drawNow(false);})'), 'Rotary canvas must cache cylindrical LUT and coalesce draws into requestAnimationFrame');
   assert.ok(html.includes('width="52" height="320"') && !html.includes('{base:[132,140,152]') && html.includes('background:#09090b'), 'Rotary wheel must keep Champagne Brass and obsidian well consistently across Day and Dark themes');
   assert.ok(html.includes('.ws-pt-list-wrap.has-scrub,\n.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:0}'), 'Patients list must remain full width without reserving right lane');
+  assert.ok(html.includes('MAX_SCROLL_SPEED=2.35') && html.includes('IOS_DECEL=0.9942') && html.includes('Math.pow(IOS_DECEL,dt)') && html.includes('softCapStep'), 'Rotary scroll must use iOS-like dt-normalized exponential deceleration and maximum scroll speed cap');
 
   const expectedOrder = ['id="sec-sec_3g3xnt"', 'id="sec-sec_dqxvz7"', 'id="sec-sec_3zt6x5"', 'id="sec-sec_f"', 'id="sec-sec_m"', 'id="sec-sec_rc0ol2"'];
   const positions = expectedOrder.map((id) => listHtml.indexOf(id));
