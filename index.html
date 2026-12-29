@@ -5093,6 +5093,7 @@ body:has(.oa-app){-webkit-overflow-scrolling:touch}
 <script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.11/dist/html2canvas-pro.min.js"></script>
 <script src="./ml-documents.js"></script>
 <script src="./medical-banner-25px.js"></script>
+<script src="./rotaryHaptics.js"></script>
 <!-- WARD SYNC RELEASE: R2.1.2 Voiser visual alignment -->
 
 <style id="ward-sync-r213-nav-icons">
@@ -6821,76 +6822,111 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-card.nob
 .ws-pt-adm .today-dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-today{color:var(--ink)}
 
-/* Recessed Edge Rotary Scrollwheel (thin 33px rim, semi-transparent idle, Studio CNC knurling) */
+/* Recessed Edge Satin Ceramic Rotary Scrollwheel (33px bezel docked at screen edge, Obsidian / Porcelain ceramic) */
 .ws-scrub-anchor{
   position:static;height:0;width:0;overflow:visible;pointer-events:none;
 }
 .ws-scrub-rail{
-  position:fixed;right:max(16px,calc((100vw - 400px) / 2));top:clamp(228px,39.5svh,342px);
+  position:fixed;right:0;top:clamp(228px,39.5svh,342px);
   height:clamp(192px,27svh,232px);width:36px;z-index:26;
   pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;
   box-sizing:border-box;will-change:transform;contain:layout style;
+  --ws-bezel-bg:linear-gradient(180deg,#f1f1ef 0%,#eaeae8 52%,#e2e2df 100%);
+  --ws-bezel-border:rgba(0,0,0,.13);
+  --ws-bezel-edge:rgba(255,255,255,.88);
+  --ws-bezel-shadow:-4px 6px 16px rgba(0,0,0,.12),inset 1px 1px 0 rgba(255,255,255,.88);
+  --ws-bezel-shadow-act:-6px 9px 22px rgba(0,0,0,.17),inset 1px 1px 0 rgba(255,255,255,.94);
+  --ws-well-bg:#d6d6d2;
+  --ws-well-shadow:inset 0 4px 8px rgba(0,0,0,.15),inset 0 -4px 8px rgba(0,0,0,.12),inset 2px 0 4px rgba(0,0,0,.09),inset -1px 0 3px rgba(0,0,0,.07),0 1px 0 rgba(255,255,255,.85);
+  --ws-drum-base:#f7f7f5;
+  --ws-drum-cyl-x:linear-gradient(90deg,rgba(0,0,0,.10) 0%,rgba(255,255,255,.55) 18%,rgba(255,255,255,0) 48%,rgba(0,0,0,.07) 86%,rgba(0,0,0,.16) 100%);
+  --ws-ridge-bg:linear-gradient(180deg,#ffffff 0%,rgba(255,255,255,.55) 54%,rgba(0,0,0,.03) 100%);
+  --ws-scallop-bg:linear-gradient(180deg,#c5c5c0 0%,#d2d2ce 48%,#e6e6e2 84%,#f5f5f3 100%);
+  --ws-scallop-shadow:inset 0 2px 3px rgba(0,0,0,.17),inset 0 -1px 2px rgba(255,255,255,.88),0 1px 0 #ffffff,0 -.5px 0 rgba(0,0,0,.06);
+  --ws-cyl-ao-top:rgba(110,110,104,.44);
+  --ws-cyl-ao-bot:rgba(95,95,90,.48);
+  --ws-cyl-sheen:rgba(255,255,255,.46);
+  --ws-dot-color:var(--ok,#15803d);
+}
+[data-theme="dark"] .ws-scrub-rail,
+[data-theme="night"] .ws-scrub-rail,
+[data-theme="ot"] .ws-scrub-rail{
+  --ws-bezel-bg:linear-gradient(180deg,#1c1c1f 0%,#161619 52%,#121214 100%);
+  --ws-bezel-border:rgba(255,255,255,.09);
+  --ws-bezel-edge:rgba(255,255,255,.08);
+  --ws-bezel-shadow:-5px 6px 18px rgba(0,0,0,.52),inset 1px 1px 0 rgba(255,255,255,.08);
+  --ws-bezel-shadow-act:-7px 9px 24px rgba(0,0,0,.74),inset 1px 1px 0 rgba(255,255,255,.12);
+  --ws-well-bg:#070709;
+  --ws-well-shadow:inset 0 4px 9px rgba(0,0,0,.92),inset 0 -4px 9px rgba(0,0,0,.88),inset 2px 0 5px rgba(0,0,0,.74),inset -1px 0 4px rgba(0,0,0,.64),0 1px 0 rgba(255,255,255,.06);
+  --ws-drum-base:#1e1e22;
+  --ws-drum-cyl-x:linear-gradient(90deg,rgba(0,0,0,.50) 0%,rgba(255,255,255,.10) 18%,rgba(255,255,255,.02) 48%,rgba(0,0,0,.24) 86%,rgba(0,0,0,.54) 100%);
+  --ws-ridge-bg:linear-gradient(180deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.04) 54%,rgba(0,0,0,.14) 100%);
+  --ws-scallop-bg:linear-gradient(180deg,#060608 0%,#0a0a0c 46%,#151518 82%,#242429 100%);
+  --ws-scallop-shadow:inset 0 2px 3.5px rgba(0,0,0,.86),inset 0 -1px 2px rgba(255,255,255,.12),0 1px 0 rgba(255,255,255,.12),0 -.5px 0 rgba(0,0,0,.65);
+  --ws-cyl-ao-top:rgba(4,4,6,.86);
+  --ws-cyl-ao-bot:rgba(3,3,5,.90);
+  --ws-cyl-sheen:rgba(255,255,255,.14);
+  --ws-dot-color:var(--ok,#00B85A);
 }
 .ws-tablet-patient-list .ws-scrub-anchor{position:static;top:auto}
 .ws-tablet-patient-list .ws-scrub-rail{
-  right:2px;top:clamp(200px,34svh,300px);height:clamp(192px,27svh,232px);width:36px;
+  right:0;top:clamp(200px,34svh,300px);height:clamp(192px,27svh,232px);width:36px;
 }
 @keyframes wsFadeIn{from{opacity:.55}to{opacity:1}}
 .main:has(.ws-scrub-rail).nav-fwd,.main:has(.ws-scrub-rail).nav-back{animation:wsFadeIn .22s ease both}
 .ws-scrub-segs{display:none!important}
 .ws-rotary-housing{
   position:absolute;right:0;top:0;bottom:0;width:33px;border-radius:11px 0 0 11px;
-  padding:3.5px 2px 3.5px 4.5px;box-sizing:border-box;
+  padding:4px 2px 4px 5px;box-sizing:border-box;
   display:flex;flex-direction:column;align-items:center;pointer-events:auto;
-  cursor:grab;touch-action:none;opacity:.36;
-  background:linear-gradient(180deg,#1d1e22 0%,#141518 100%);
-  border:1px solid rgba(255,255,255,.15);border-right:0;
-  box-shadow:-5px 6px 18px rgba(15,23,42,.26),inset 1px 1px 0 rgba(255,255,255,.14);
-  transition:transform 180ms cubic-bezier(.22,1,.36,1),opacity 220ms ease,box-shadow 220ms ease;
-}
-.ws-rotary-housing:hover,
-.ws-rotary-housing:focus-visible,
-.ws-scrub-rail.is-engaged .ws-rotary-housing,
-.ws-scrub-rail.is-dragging .ws-rotary-housing{
-  opacity:1;
-  box-shadow:-7px 9px 24px rgba(15,23,42,.38),inset 1px 1px 0 rgba(255,255,255,.20);
+  cursor:grab;touch-action:none;opacity:1;
+  background:var(--ws-bezel-bg);
+  border:1px solid var(--ws-bezel-border);border-right:0;
+  box-shadow:var(--ws-bezel-shadow-act);
+  transition:transform 180ms cubic-bezier(.22,1,.36,1);
 }
 .ws-scrub-rail.is-dragging .ws-rotary-housing{cursor:grabbing}
-.ws-rotary-housing:focus-visible{outline:2px solid #eab308;outline-offset:2px}
+.ws-rotary-housing:focus-visible{outline:2px solid var(--ws-dot-color);outline-offset:2px}
 .ws-rotary-well{
-  width:25.5px;flex:1;min-height:0;border-radius:7.5px;padding:1.5px;box-sizing:border-box;
-  background:#09090b;position:relative;overflow:hidden;display:flex;align-items:stretch;
-  box-shadow:inset 0 3px 7px rgba(0,0,0,.86),inset 0 -3px 7px rgba(0,0,0,.74),0 1px 0 rgba(255,255,255,.12);
+  width:25px;flex:1;min-height:0;border-radius:7.5px;padding:1px;box-sizing:border-box;
+  background:var(--ws-well-bg);position:relative;overflow:hidden;display:flex;align-items:stretch;
+  box-shadow:var(--ws-well-shadow);
 }
-.ws-rotary-canvas{
-  width:100%;height:100%;border-radius:6px;display:block;pointer-events:none;
+.ws-rotary-drum{
+  position:relative;width:100%;height:100%;border-radius:6.5px;overflow:hidden;
+  background:var(--ws-drum-base);pointer-events:none;
+}
+.ws-rotary-track{
+  position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;
+  will-change:transform;transform:translate3d(0,-22px,0);pointer-events:none;
+}
+.ws-rotary-cell{
+  flex:none;height:22px;padding:6px 1.5px;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--ws-ridge-bg);
+}
+.ws-rotary-groove{
+  display:block;width:100%;height:10px;border-radius:5px;
+  background:var(--ws-scallop-bg);box-shadow:var(--ws-scallop-shadow);
+}
+.ws-rotary-cyl{
+  position:absolute;inset:0;border-radius:6.5px;pointer-events:none;z-index:2;
+  background:
+    linear-gradient(180deg,
+      var(--ws-cyl-ao-top) 0%,
+      transparent 23%,
+      var(--ws-cyl-sheen) 42%,
+      transparent 63%,
+      var(--ws-cyl-ao-bot) 100%),
+    var(--ws-drum-cyl-x);
+  box-shadow:inset 0 1px 1px var(--ws-bezel-edge);
 }
 .ws-rotary-index-dot{
-  position:absolute;left:1px;top:50%;transform:translateY(-50%);
-  width:3px;height:3px;border-radius:50%;pointer-events:none;
-  background:#eab308;box-shadow:0 0 7px rgba(234,179,8,.55);
-  opacity:.62;transition:transform 140ms ease,opacity 180ms ease;
-}
-.ws-rotary-housing:hover .ws-rotary-index-dot,
-.ws-scrub-rail.is-engaged .ws-rotary-index-dot,
-.ws-scrub-rail.is-dragging .ws-rotary-index-dot{
-  opacity:1;transform:translateY(-50%) scale(1.3);
-}
-[data-theme="dark"] .ws-rotary-housing,
-[data-theme="night"] .ws-rotary-housing,
-[data-theme="ot"] .ws-rotary-housing{
-  box-shadow:-5px 6px 18px rgba(0,0,0,.44),inset 1px 1px 0 rgba(255,255,255,.12);
-}
-[data-theme="dark"] .ws-rotary-housing:hover,
-[data-theme="night"] .ws-rotary-housing:hover,
-[data-theme="ot"] .ws-rotary-housing:hover,
-[data-theme="dark"] .ws-scrub-rail.is-engaged .ws-rotary-housing,
-[data-theme="night"] .ws-scrub-rail.is-engaged .ws-rotary-housing,
-[data-theme="ot"] .ws-scrub-rail.is-engaged .ws-rotary-housing,
-[data-theme="dark"] .ws-scrub-rail.is-dragging .ws-rotary-housing,
-[data-theme="night"] .ws-scrub-rail.is-dragging .ws-rotary-housing,
-[data-theme="ot"] .ws-scrub-rail.is-dragging .ws-rotary-housing{
-  box-shadow:-7px 9px 24px rgba(0,0,0,.62),inset 1px 1px 0 rgba(255,255,255,.18);
+  position:absolute;left:1.5px;top:50%;transform:translateY(-50%) scale(1.15);
+  width:4.5px;height:4.5px;border-radius:50%;pointer-events:none;z-index:4;
+  background:var(--ws-dot-color);
+  box-shadow:inset 0 .8px 1.1px rgba(0,0,0,.40),0 0 0 .8px rgba(0,0,0,.15),0 0 6px color-mix(in srgb,var(--ws-dot-color) 48%,transparent);
+  opacity:1;
 }
 .ws-scrub-pill{
   position:absolute;right:40px;top:50%;transform:translate3d(6px,-50%,0) scale(.94);
@@ -6908,12 +6944,28 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 }
 .ws-scrub-pill.is-show{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
 .ws-scrub-pill b{font-size:12px;font-weight:750;color:var(--ink)}
-.ws-scrub-pill span{font-size:11px;font-weight:750;color:#b45309;font-variant-numeric:tabular-nums}
-[data-theme="dark"] .ws-scrub-pill span,
-[data-theme="night"] .ws-scrub-pill span,
-[data-theme="ot"] .ws-scrub-pill span{color:#eab308}
+.ws-scrub-pill span{font-size:11px;font-weight:750;color:var(--ok,#15803d);font-variant-numeric:tabular-nums}
+@keyframes wsDrumImpactTop{
+  0%{transform:translate3d(0,0,0) scaleY(1)}
+  34%{transform:translate3d(0,-3px,0) scaleY(.99)}
+  100%{transform:translate3d(0,0,0) scaleY(1)}
+}
+@keyframes wsDrumImpactBottom{
+  0%{transform:translate3d(0,0,0) scaleY(1)}
+  34%{transform:translate3d(0,3px,0) scaleY(.99)}
+  100%{transform:translate3d(0,0,0) scaleY(1)}
+}
+@keyframes wsDotImpactPulse{
+  0%{filter:brightness(1);transform:translateY(-50%) scale(1.15)}
+  35%{filter:brightness(1.85);transform:translateY(-50%) scale(1.62);box-shadow:0 0 11px var(--ws-dot-color),0 0 4px rgba(255,255,255,.85)}
+  100%{filter:brightness(1);transform:translateY(-50%) scale(1.15)}
+}
+.ws-rotary-drum.is-impact-top{animation:wsDrumImpactTop 160ms cubic-bezier(.22,1,.36,1) both}
+.ws-rotary-drum.is-impact-bottom{animation:wsDrumImpactBottom 160ms cubic-bezier(.22,1,.36,1) both}
+.ws-rotary-index-dot.is-impact-pulse{animation:wsDotImpactPulse 120ms ease-out both}
 @media (prefers-reduced-motion:reduce){
   .ws-rotary-housing,.ws-rotary-index-dot,.ws-scrub-pill{transition:none!important}
+  .ws-rotary-drum.is-impact-top,.ws-rotary-drum.is-impact-bottom,.ws-rotary-index-dot.is-impact-pulse{animation:none!important}
 }
 
 /* 4-Tab Patient Nav & Mobile Summary Clinical Priority */
@@ -18177,12 +18229,16 @@ function wsPtScrubberHtml(sections){
     const cls=`ws-scrub-seg ${i%2===0?"is-even":"is-odd"}${i===0?" is-active":""}`;
     return `<span class="${cls}" data-sec-idx="${i}" data-sec-id="${esc(s.id)}" data-sec-label="${esc(s.label)}" data-sec-cnt="${w}"></span>`;
   }).join("");
+  const grooves=`<span class="ws-rotary-cell"><i class="ws-rotary-groove"></i></span>`.repeat(16);
   return `<div class="ws-scrub-anchor"><div class="ws-scrub-rail" data-ws-scrub="1" data-sec-total="${total}" aria-label="Rotary section scrollwheel">
     <div class="ws-scrub-segs" hidden aria-hidden="true">${segs}</div>
     <div class="ws-scrub-pill" aria-hidden="true"><b class="ws-scrub-pill-name"></b><span class="ws-scrub-pill-cnt"></span></div>
     <div class="ws-rotary-housing" role="slider" aria-label="Drag wheel to scroll ward sections" tabindex="0">
       <div class="ws-rotary-well">
-        <canvas class="ws-rotary-canvas" width="52" height="320" aria-hidden="true"></canvas>
+        <div class="ws-rotary-drum" aria-hidden="true">
+          <div class="ws-rotary-track">${grooves}</div>
+          <div class="ws-rotary-cyl" aria-hidden="true"></div>
+        </div>
       </div>
       <div class="ws-rotary-index-dot" aria-hidden="true"></div>
     </div>
@@ -18201,126 +18257,40 @@ function wsCommitSectionId(secId){
     }catch(e){}
   }
 }
-function wsDrawRotaryCanvas(canvas,phase){
-  if(!canvas||typeof canvas.getContext!=="function")return;
-  const ctx=canvas.getContext("2d");
-  if(!ctx||typeof ctx.createImageData!=="function")return;
-  const w=canvas.width||52,h=canvas.height||320;
-  let lut=canvas._wsLut;
-  if(!lut||lut.w!==w||lut.h!==h){
-    const img=ctx.createImageData(w,h);
-    const m={base:[176,148,92],hi:[248,232,184],lo:[42,33,18],edge:[110,89,50]};
-    const rimW=Math.max(4,Math.round(w*0.13)),chanW=1;
-    const occPx=Math.max(12,Math.round(h*0.06));
-    const rows=new Array(h);
-    for(let py=0;py<h;py++){
-      const u=(py/(h-1))*2-1;
-      const phi=Math.asin(Math.max(-0.99,Math.min(0.99,u)));
-      const cosPhi=Math.cos(phi);
-      const keySpec=Math.exp(-Math.pow((u+0.20)/0.28,2));
-      const fillSpec=Math.exp(-Math.pow((u-0.56)/0.22,2))*0.24;
-      const ambient=0.20+0.80*Math.pow(cosPhi,1.32);
-      const wellOccl=Math.min(1,py/occPx)*Math.min(1,(h-1-py)/occPx);
-      const occlFade=0.16+0.84*Math.pow(wellOccl,0.72);
-      const specMix=keySpec*0.90+fillSpec;
-      rows[py]={
-        phi,cosPhi,keySpec,occlFade,
-        rBase:m.lo[0]+(m.base[0]-m.lo[0])*ambient+(m.hi[0]-m.base[0])*specMix,
-        gBase:m.lo[1]+(m.base[1]-m.lo[1])*ambient+(m.hi[1]-m.base[1])*specMix,
-        bBase:m.lo[2]+(m.base[2]-m.lo[2])*ambient+(m.hi[2]-m.base[2])*specMix,
-        rSpecHi:(m.hi[0]-m.edge[0])*keySpec*0.72,
-        gSpecHi:(m.hi[1]-m.edge[1])*keySpec*0.72,
-        bSpecHi:(m.hi[2]-m.edge[2])*keySpec*0.72,
-        grainBase:Math.sin(py*0.63)*0.012
-      };
-    }
-    const cols=new Array(w);
-    const knurlW=Math.max(1,w-2*(rimW+chanW));
-    for(let px=0;px<w;px++){
-      const xn=(px/(w-1))*2-1;
-      const cylW=0.80+0.22*(1-Math.pow(xn+0.16,2));
-      if(px<rimW||px>=w-rimW){
-        const tRim=px<rimW?(px/(rimW-1)):(1-(w-1-px)/(rimW-1));
-        const bevel=Math.sin(tRim*Math.PI);
-        const sideFactor=px<rimW?(0.85+0.42*bevel):(0.58+0.22*bevel);
-        cols[px]={kind:1,sfR:m.edge[0]*sideFactor,sfG:m.edge[1]*sideFactor,sfB:m.edge[2]*sideFactor};
-      }else if(px<rimW+chanW||px>=w-rimW-chanW){
-        cols[px]={kind:2};
-      }else{
-        cols[px]={kind:0,cylW,kx:((px-rimW-chanW)/knurlW-0.5)*4.4};
-      }
-    }
-    lut={w,h,img,rows,cols};
-    canvas._wsLut=lut;
-  }
-  const d=lut.img.data,rows=lut.rows,cols=lut.cols;
-  let idx=0;
-  for(let py=0;py<h;py++){
-    const row=rows[py];
-    const occ=row.occlFade,cosPhi=row.cosPhi,keySpec=row.keySpec;
-    const rBase=row.rBase,gBase=row.gBase,bBase=row.bBase;
-    const rotPhi=row.phi+phase;
-    const ky=rotPhi*9.8;
-    const grain=row.grainBase+Math.sin(rotPhi*14.0)*0.012;
-    const rimLighting=0.48+0.66*cosPhi;
-    for(let px=0;px<w;px++){
-      const col=cols[px];
-      let r,g,b;
-      if(col.kind===1){
-        r=(col.sfR*rimLighting+row.rSpecHi)*occ;
-        g=(col.sfG*rimLighting+row.gSpecHi)*occ;
-        b=(col.sfB*rimLighting+row.bSpecHi)*occ;
-      }else if(col.kind===2){
-        const s=0.34*occ;
-        r=rBase*s;g=gBase*s;b=bBase*s;
-      }else{
-        const a=col.kx+ky,bv=col.kx-ky;
-        const fa=a-Math.floor(a)-0.5,fb=bv-Math.floor(bv)-0.5;
-        const peakDist=Math.max(fa<0?-fa:fa,fb<0?-fb:fb);
-        const sT=-fb,sL=-fa,sR=fa,sB=fb;
-        const m1=Math.max(sT,sL,sR,sB);
-        const wT=sT>m1-0.06?(sT-m1+0.06):0;
-        const wL=sL>m1-0.06?(sL-m1+0.06):0;
-        const wR=sR>m1-0.06?(sR-m1+0.06):0;
-        const wB=sB>m1-0.06?(sB-m1+0.06):0;
-        const wSum=wT+wL+wR+wB||1;
-        const facetShade=(wT*1.24+wL*1.04+wR*0.70+wB*0.44)/wSum;
-        const specAdd=keySpec*((wT*46+wL*20)/wSum);
-        const plateau=peakDist<0.12?(1.0+0.12*(1-peakDist/0.12)):1.0;
-        const valley=peakDist>0.40?Math.max(0.28,1-(peakDist-0.40)*7.5):1.0;
-        const factor=(facetShade*plateau*valley+grain)*col.cylW*occ;
-        r=rBase*factor+specAdd*occ;
-        g=gBase*factor+specAdd*0.94*occ;
-        b=bBase*factor+specAdd*0.82*occ;
-      }
-      d[idx]=r<0?0:(r>255?255:(r+0.5)|0);
-      d[idx+1]=g<0?0:(g>255?255:(g+0.5)|0);
-      d[idx+2]=b<0?0:(b>255?255:(b+0.5)|0);
-      d[idx+3]=255;
-      idx+=4;
-    }
-  }
-  ctx.putImageData(lut.img,0,0);
-}
 function wsMountPtScrubber(){
   if(typeof document==="undefined")return;
   const rail=document.querySelector(".ws-scrub-rail[data-ws-scrub]");
-  if(!rail)return;
+  if(!rail){
+    if(typeof window!=="undefined"&&window._wsActiveRotaryHaptics){
+      try{window._wsActiveRotaryHaptics.destroy();}catch(e){}
+      window._wsActiveRotaryHaptics=null;
+    }
+    return;
+  }
   const sc=rail.closest(".ws-tablet-patient-list")||rail.closest(".main")||document.querySelector(".ws-tablet-patient-list")||document.querySelector(".main");
   const housing=rail.querySelector(".ws-rotary-housing");
-  const canvas=rail.querySelector(".ws-rotary-canvas");
+  const drumEl=rail.querySelector(".ws-rotary-drum");
+  const drumTrack=rail.querySelector(".ws-rotary-track");
+  const dotEl=rail.querySelector(".ws-rotary-index-dot");
   const pill=rail.querySelector(".ws-scrub-pill");
-  if(!sc||!housing||!canvas)return;
+  if(!sc||!housing||!drumTrack)return;
   const getSegEls=()=>Array.from(rail.querySelectorAll(".ws-scrub-seg[data-sec-id]"));
   if(getSegEls().length<2)return;
+
+  if(typeof window!=="undefined"&&window._wsActiveRotaryHaptics&&window._wsActiveRotaryHaptics._rail!==rail){
+    try{window._wsActiveRotaryHaptics.destroy();}catch(e){}
+    window._wsActiveRotaryHaptics=null;
+  }
 
   const isTabletList=!!(sc.classList&&sc.classList.contains("ws-tablet-patient-list"));
   let metrics=null;
   const syncRailPos=()=>{
-    const scR=sc.getBoundingClientRect();
-    const vw=(typeof document!=="undefined"&&document.documentElement?document.documentElement.clientWidth:0)||(typeof window!=="undefined"?window.innerWidth:0)||0;
-    if(vw&&scR.width){
-      rail.style.right=Math.max(0,Math.round(vw-scR.right)+(isTabletList?2:0))+"px";
+    if(isTabletList){
+      const scR=sc.getBoundingClientRect();
+      const vw=(typeof document!=="undefined"&&document.documentElement?document.documentElement.clientWidth:0)||(typeof window!=="undefined"?window.innerWidth:0)||0;
+      rail.style.right=(vw&&scR.width?Math.max(0,Math.round(vw-scR.right)):0)+"px";
+    }else{
+      rail.style.right="0px";
     }
     metrics=null;
   };
@@ -18332,16 +18302,55 @@ function wsMountPtScrubber(){
       const r=document.querySelector(".ws-scrub-rail[data-ws-scrub]");
       if(r&&r._syncPos) r._syncPos();
     },{passive:true});
+    window.addEventListener("pagehide",()=>{
+      if(window._wsActiveRotaryHaptics){
+        try{window._wsActiveRotaryHaptics.cancel();}catch(e){}
+      }
+    },{passive:true});
   }
+
+  const GROOVE_PITCH=22;
+  if(typeof HAPTIC_CONFIG==="object"&&HAPTIC_CONFIG&&!HAPTIC_CONFIG._wsPitchSynced){
+    const firstCell=drumTrack.querySelector(".ws-rotary-cell");
+    const cssPitch=firstCell&&firstCell.getBoundingClientRect?Math.round(firstCell.getBoundingClientRect().height):0;
+    HAPTIC_CONFIG.scallopPitchPx=cssPitch>0?cssPitch:GROOVE_PITCH;
+    HAPTIC_CONFIG._wsPitchSynced=true;
+  }
+
+  let impactT=null,dotPulseT=null;
+  const triggerEndStopVisual=(side)=>{
+    if(drumEl){
+      const cls=side==="top"?"is-impact-top":"is-impact-bottom";
+      drumEl.classList.remove("is-impact-top","is-impact-bottom");
+      clearTimeout(impactT);
+      requestAnimationFrame(()=>{
+        if(drumEl.isConnected) drumEl.classList.add(cls);
+      });
+      impactT=setTimeout(()=>{drumEl.classList.remove("is-impact-top","is-impact-bottom");},175);
+    }
+    if(dotEl){
+      dotEl.classList.remove("is-impact-pulse");
+      clearTimeout(dotPulseT);
+      requestAnimationFrame(()=>{
+        if(dotEl.isConnected) dotEl.classList.add("is-impact-pulse");
+      });
+      dotPulseT=setTimeout(()=>{dotEl.classList.remove("is-impact-pulse");},135);
+    }
+  };
+
+  let haptics=rail._wsHaptics;
+  if(!haptics){
+    haptics=typeof createRotaryHaptics==="function"
+      ? createRotaryHaptics({onEndStop:({side})=>triggerEndStopVisual(side)})
+      : {onEngage(){},step(){return{fired:null}},cancel(){},destroy(){},isBoundaryLocked(){return false}};
+    haptics._rail=rail;
+    rail._wsHaptics=haptics;
+  }
+  if(typeof window!=="undefined") window._wsActiveRotaryHaptics=haptics;
 
   const rotSound=(kind)=>{
     try{
       if(typeof Feedback==="object"&&Feedback&&Feedback.wheelTick) Feedback.wheelTick(kind||"tooth");
-    }catch(e){}
-  };
-  const hapticOnly=(pat)=>{
-    try{
-      if(typeof Feedback==="object"&&Feedback&&Feedback.vibrate) Feedback.vibrate(pat);
     }catch(e){}
   };
 
@@ -18349,12 +18358,14 @@ function wsMountPtScrubber(){
   let dragging=false,coasting=false,gliding=false,activeSecIdx=-1,lastPillId="",pillT=null,idleT=null,rafId=0,drawRaf=0,momRaf=0;
   let prevScTop=sc.scrollTop||0,vScroll=prevScTop,targetScroll=prevScTop;
   const TICK_STEP=0.22,MAX_SCROLL_SPEED=2.35,IOS_DECEL=0.9942;
-  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,hitEdge=false,velPxMs=0,lastStepAt=0;
+  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,velPxMs=0,lastStepAt=0;
 
   const drawNow=(force)=>{
     if(!force&&rail._drawnOnce&&rail._drawnPhase===rail._rotPhase)return;
     rail._drawnOnce=true;rail._drawnPhase=rail._rotPhase;
-    wsDrawRotaryCanvas(canvas,rail._rotPhase);
+    const raw=(-rail._rotPhase)*36;
+    const y=(((raw%GROOVE_PITCH)+GROOVE_PITCH)%GROOVE_PITCH)-GROOVE_PITCH;
+    drumTrack.style.transform=`translate3d(0,${y.toFixed(2)}px,0)`;
   };
   const scheduleDraw=()=>{
     if(drawRaf)return;
@@ -18412,9 +18423,9 @@ function wsMountPtScrubber(){
 
   const showPill=(seg,lingerMs=950)=>{
     if(!pill||!seg)return;
-    if(lastPillId!==seg.id){
+    const nm=pill.querySelector(".ws-scrub-pill-name"),cn=pill.querySelector(".ws-scrub-pill-cnt");
+    if(lastPillId!==seg.id||(nm&&!nm.textContent)){
       lastPillId=seg.id;
-      const nm=pill.querySelector(".ws-scrub-pill-name"),cn=pill.querySelector(".ws-scrub-pill-cnt");
       if(nm)nm.textContent=seg.label;
       if(cn)cn.textContent=String(seg.cnt);
     }
@@ -18423,19 +18434,8 @@ function wsMountPtScrubber(){
     if(!dragging) pillT=setTimeout(()=>{pill.classList.remove("is-show")},lingerMs);
   };
 
-  const wheelHapticMove=(now,nextSecIdx,pushedEdge)=>{
-    if(activeSecIdx>=0&&nextSecIdx!==activeSecIdx){
-      activeSecIdx=nextSecIdx;
-      hapticOnly([10,18,6]);
-    }
-    if(pushedEdge){
-      if(!hitEdge){
-        hitEdge=true;
-        hapticOnly(14);
-      }
-      return;
-    }
-    hitEdge=false;
+  const wheelSoundTick=(now)=>{
+    if(haptics.isBoundaryLocked&&haptics.isBoundaryLocked())return;
     const tooth=Math.floor(rail._rotPhase/TICK_STEP);
     if(tooth!==lastTooth&&now-lastTickAt>=32){
       lastTooth=tooth;
@@ -18480,6 +18480,11 @@ function wsMountPtScrubber(){
 
   const stepScrollPhysics=(now)=>{
     momRaf=0;
+    if(!rail.isConnected){
+      cancelPhysics();
+      try{haptics.destroy();}catch(e){}
+      return;
+    }
     const dt=Math.max(1,Math.min(32,now-lastStepAt));
     lastStepAt=now;
     const m=measure();
@@ -18496,19 +18501,21 @@ function wsMountPtScrubber(){
       if(!dragging) engage(1100);
       return;
     }
-    let step=0,atLimit=false;
+    let step=0,atLimit=false,frameVel=0;
     const maxFrameStep=MAX_SCROLL_SPEED*dt;
     if(dragging||gliding){
       const diff=targetScroll-vScroll;
       const tau=gliding?24:14;
       step=Math.abs(diff)<0.08?diff:diff*(1-Math.exp(-dt/tau));
       if(Math.abs(step)>maxFrameStep) step=(step<0?-1:1)*maxFrameStep;
+      frameVel=Math.abs(step/dt);
     }else if(coasting){
       const factor=Math.pow(IOS_DECEL,dt);
       const prevVel=velPxMs;
       velPxMs=prevVel*factor;
       step=prevVel*(1-factor)/(-Math.log(IOS_DECEL));
       if(Math.abs(step)>maxFrameStep) step=(step<0?-1:1)*maxFrameStep;
+      frameVel=Math.abs(prevVel);
       atLimit=(velPxMs<0&&vScroll<=0.05)||(velPxMs>0&&vScroll>=m.maxSc-0.05);
     }else{
       return;
@@ -18517,27 +18524,45 @@ function wsMountPtScrubber(){
     vScroll=Math.max(0,Math.min(m.maxSc,vScroll+step));
     if(!dragging&&!gliding) targetScroll=vScroll;
     const actualDelta=vScroll-prevV;
+    const deltaPhase=(actualDelta/gain)*0.028;
+    const deltaWheelY=deltaPhase*36;
+    let sectionChanged=false;
     if(Math.abs(actualDelta)>0){
       sc.scrollTop=vScroll;
       prevScTop=sc.scrollTop;
-      rail._rotPhase-=(actualDelta/gain)*0.028;
+      rail._rotPhase-=deltaPhase;
       if(drawRaf){cancelAnimationFrame(drawRaf);drawRaf=0;}
       drawNow(false);
       const seg=activeSegAt(vScroll);
       if(seg){
-        const changed=activeSecIdx>=0&&seg.i!==activeSecIdx;
-        wheelHapticMove(now,seg.i,false);
-        if(changed){
+        sectionChanged=activeSecIdx>=0&&seg.i!==activeSecIdx;
+        if(sectionChanged){
+          activeSecIdx=seg.i;
           const els=m.segEls||getSegEls();
           for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
         }
         showPill(seg,dragging?950:900);
         if(seg.block) housing.setAttribute("aria-valuetext",seg.label);
-      }else{
-        wheelHapticMove(now,activeSecIdx,false);
       }
     }
+    const dir=step!==0?Math.sign(step):(atLimit?Math.sign(velPxMs):0);
+    haptics.step({
+      deltaY:deltaWheelY,
+      dtMs:dt,
+      scrollTop:vScroll,
+      maxScroll:m.maxSc,
+      isCoasting:coasting,
+      activeWheel:true,
+      direction:dir,
+      impactVelocity:frameVel*0.68,
+      sectionChanged,
+      now
+    });
+    if(Math.abs(actualDelta)>0&&(!coasting||Math.abs(deltaWheelY/dt)>=0.05)){
+      wheelSoundTick(now);
+    }
     if(dragging){
+      rail.classList.add("is-engaged","is-dragging");
       if(Math.abs(targetScroll-vScroll)>0.06) momRaf=requestAnimationFrame(stepScrollPhysics);
       return;
     }
@@ -18555,7 +18580,6 @@ function wsMountPtScrubber(){
     if(coasting){
       const hitEnd=atLimit||(vScroll<=0.02&&velPxMs<0)||(vScroll>=m.maxSc-0.02&&velPxMs>0)||(Math.abs(actualDelta)<=1e-5&&Math.abs(step)>0.05);
       if(hitEnd||Math.abs(velPxMs)<=0.025){
-        if(hitEnd&&!hitEdge){hitEdge=true;hapticOnly(14);}
         coasting=false;velPxMs=0;
         engage(1100);
         clearTimeout(pillT);
@@ -18605,10 +18629,10 @@ function wsMountPtScrubber(){
       const seg=activeSegAt(vScroll);
       if(seg) updateActiveSeg(seg,m);
       lastTooth=Math.floor(rail._rotPhase/TICK_STEP);
-      hitEdge=false;
       dragging=true;
       rail.classList.add("is-dragging");
       engage(0);
+      haptics.onEngage();
       ptr={active:true,id:e.pointerId,y0:e.clientY,lastY:e.clientY,moved:false,lastAt:performance.now()};
       if(seg) showPill(seg);
       try{housing.setPointerCapture(e.pointerId)}catch(err){}
@@ -18637,7 +18661,17 @@ function wsMountPtScrubber(){
       const wantEdge=(m.maxSc<=2&&Math.abs(dy)>0.4)||(targetScroll<=0.05&&dy<-0.4&&vScroll<=0.5)||(targetScroll>=m.maxSc-0.05&&dy>0.4&&vScroll>=m.maxSc-0.5);
       if(wantEdge){
         velPxMs=0;
-        wheelHapticMove(now,activeSecIdx<0?0:activeSecIdx,true);
+        haptics.step({
+          deltaY:0,
+          dtMs:dtIn,
+          scrollTop:vScroll,
+          maxScroll:m.maxSc,
+          isCoasting:false,
+          activeWheel:true,
+          direction:Math.sign(dy),
+          impactVelocity:Math.abs(dy/dtIn),
+          now
+        });
       }else if(Math.abs(targetScroll-vScroll)>0.06){
         ensurePhysics(now);
       }
@@ -18645,6 +18679,7 @@ function wsMountPtScrubber(){
     const mAtEdge=(m,pos,vel)=>!m||m.maxSc<=2||(pos<=0.05&&vel<0)||(pos>=m.maxSc-0.05&&vel>0);
     const finishDrag=e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
+      if(e.type==="pointercancel") haptics.cancel();
       const {moved,id,lastAt}=ptr;
       const now=performance.now();
       ptr.active=false;
@@ -18690,7 +18725,17 @@ function wsMountPtScrubber(){
       if((step>0&&targetScroll<vScroll)||(step<0&&targetScroll>vScroll)) targetScroll=vScroll;
       targetScroll=Math.max(0,Math.min(m.maxSc,targetScroll+step));
       if((targetScroll<=0.05&&e.deltaY<0&&vScroll<=0.5)||(targetScroll>=m.maxSc-0.05&&e.deltaY>0&&vScroll>=m.maxSc-0.5)){
-        wheelHapticMove(now,activeSecIdx<0?0:activeSecIdx,true);
+        haptics.step({
+          deltaY:0,
+          dtMs:16,
+          scrollTop:vScroll,
+          maxScroll:m.maxSc,
+          isCoasting:false,
+          activeWheel:true,
+          direction:Math.sign(e.deltaY),
+          impactVelocity:Math.min(1.5,Math.abs(raw)/16),
+          now
+        });
       }else{
         ensurePhysics(now);
       }
@@ -18711,7 +18756,16 @@ function wsMountPtScrubber(){
       if(!target)return;
       const destTop=m.maxSc>2?target.scrollStart:vScroll;
       if(Math.abs(destTop-vScroll)<=1){
-        hapticOnly(14);
+        haptics.step({
+          deltaY:0,
+          dtMs:16,
+          scrollTop:vScroll,
+          maxScroll:m.maxSc,
+          isCoasting:false,
+          activeWheel:true,
+          direction:isUp?-1:1,
+          impactVelocity:0.25
+        });
         showPill(target,1200);
         engage(1400);
         return;
