@@ -6829,7 +6829,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   position:fixed;right:max(16px,calc((100vw - 400px) / 2));top:clamp(228px,39.5svh,342px);
   height:clamp(192px,27svh,232px);width:36px;z-index:26;
   pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;
-  box-sizing:border-box;
+  box-sizing:border-box;will-change:transform;contain:layout style;
 }
 .ws-tablet-patient-list .ws-scrub-anchor{position:static;top:auto}
 .ws-tablet-patient-list .ws-scrub-rail{
@@ -6843,9 +6843,9 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   padding:3.5px 2px 3.5px 4.5px;box-sizing:border-box;
   display:flex;flex-direction:column;align-items:center;pointer-events:auto;
   cursor:grab;touch-action:none;opacity:.36;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 96%,#e2e8f0) 0%,color-mix(in srgb,var(--panel2) 96%,#cbd5e1) 100%);
-  border:1px solid color-mix(in srgb,var(--line) 92%,rgba(15,23,42,.22));border-right:0;
-  box-shadow:-5px 6px 18px rgba(15,23,42,.18),inset 1px 1px 0 rgba(255,255,255,.55);
+  background:linear-gradient(180deg,#1d1e22 0%,#141518 100%);
+  border:1px solid rgba(255,255,255,.15);border-right:0;
+  box-shadow:-5px 6px 18px rgba(15,23,42,.26),inset 1px 1px 0 rgba(255,255,255,.14);
   transition:transform 180ms cubic-bezier(.22,1,.36,1),opacity 220ms ease,box-shadow 220ms ease;
 }
 .ws-rotary-housing:hover,
@@ -6853,14 +6853,14 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 .ws-scrub-rail.is-engaged .ws-rotary-housing,
 .ws-scrub-rail.is-dragging .ws-rotary-housing{
   opacity:1;
-  box-shadow:-7px 9px 24px rgba(15,23,42,.28),inset 1px 1px 0 rgba(255,255,255,.68);
+  box-shadow:-7px 9px 24px rgba(15,23,42,.38),inset 1px 1px 0 rgba(255,255,255,.20);
 }
 .ws-scrub-rail.is-dragging .ws-rotary-housing{cursor:grabbing}
-.ws-rotary-housing:focus-visible{outline:2px solid var(--teal,#2563eb);outline-offset:2px}
+.ws-rotary-housing:focus-visible{outline:2px solid #eab308;outline-offset:2px}
 .ws-rotary-well{
   width:25.5px;flex:1;min-height:0;border-radius:7.5px;padding:1.5px;box-sizing:border-box;
-  background:#1e293b;position:relative;overflow:hidden;display:flex;align-items:stretch;
-  box-shadow:inset 0 3px 7px rgba(0,0,0,.78),inset 0 -3px 7px rgba(0,0,0,.66),0 1px 0 rgba(255,255,255,.28);
+  background:#09090b;position:relative;overflow:hidden;display:flex;align-items:stretch;
+  box-shadow:inset 0 3px 7px rgba(0,0,0,.86),inset 0 -3px 7px rgba(0,0,0,.74),0 1px 0 rgba(255,255,255,.12);
 }
 .ws-rotary-canvas{
   width:100%;height:100%;border-radius:6px;display:block;pointer-events:none;
@@ -6868,8 +6868,8 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 .ws-rotary-index-dot{
   position:absolute;left:1px;top:50%;transform:translateY(-50%);
   width:3px;height:3px;border-radius:50%;pointer-events:none;
-  background:#2563eb;box-shadow:0 0 6px rgba(37,99,235,.48);
-  opacity:.55;transition:transform 140ms ease,opacity 180ms ease;
+  background:#eab308;box-shadow:0 0 7px rgba(234,179,8,.55);
+  opacity:.62;transition:transform 140ms ease,opacity 180ms ease;
 }
 .ws-rotary-housing:hover .ws-rotary-index-dot,
 .ws-scrub-rail.is-engaged .ws-rotary-index-dot,
@@ -6879,8 +6879,6 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 [data-theme="dark"] .ws-rotary-housing,
 [data-theme="night"] .ws-rotary-housing,
 [data-theme="ot"] .ws-rotary-housing{
-  background:linear-gradient(180deg,#1d1e22 0%,#141518 100%);
-  border-color:rgba(255,255,255,.15);
   box-shadow:-5px 6px 18px rgba(0,0,0,.44),inset 1px 1px 0 rgba(255,255,255,.12);
 }
 [data-theme="dark"] .ws-rotary-housing:hover,
@@ -6894,17 +6892,6 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 [data-theme="ot"] .ws-scrub-rail.is-dragging .ws-rotary-housing{
   box-shadow:-7px 9px 24px rgba(0,0,0,.62),inset 1px 1px 0 rgba(255,255,255,.18);
 }
-[data-theme="dark"] .ws-rotary-well,
-[data-theme="night"] .ws-rotary-well,
-[data-theme="ot"] .ws-rotary-well{
-  background:#09090b;
-  box-shadow:inset 0 3px 7px rgba(0,0,0,.86),inset 0 -3px 7px rgba(0,0,0,.74),0 1px 0 rgba(255,255,255,.08);
-}
-[data-theme="dark"] .ws-rotary-index-dot,
-[data-theme="night"] .ws-rotary-index-dot,
-[data-theme="ot"] .ws-rotary-index-dot{
-  background:#eab308;box-shadow:0 0 7px rgba(234,179,8,.55);
-}
 .ws-scrub-pill{
   position:absolute;right:40px;top:50%;transform:translate3d(6px,-50%,0) scale(.94);
   display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
@@ -6912,7 +6899,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   border:1px solid color-mix(in srgb,var(--line) 90%,rgba(15,23,42,.18));
   backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);
   box-shadow:0 8px 20px rgba(15,23,42,.18);
-  white-space:nowrap;pointer-events:none;opacity:0;
+  white-space:nowrap;pointer-events:none;opacity:0;will-change:transform,opacity;
   transition:opacity 150ms ease,transform 150ms ease;
 }
 .ws-scrub-pill::after{
@@ -6921,7 +6908,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 }
 .ws-scrub-pill.is-show{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
 .ws-scrub-pill b{font-size:12px;font-weight:750;color:var(--ink)}
-.ws-scrub-pill span{font-size:11px;font-weight:750;color:#2563eb;font-variant-numeric:tabular-nums}
+.ws-scrub-pill span{font-size:11px;font-weight:750;color:#b45309;font-variant-numeric:tabular-nums}
 [data-theme="dark"] .ws-scrub-pill span,
 [data-theme="night"] .ws-scrub-pill span,
 [data-theme="ot"] .ws-scrub-pill span{color:#eab308}
@@ -7780,18 +7767,27 @@ function feedbackPrefs(){
   try{
     const raw=localStorage.getItem(FEEDBACK_KEY);
     const p=raw?JSON.parse(raw):{};
-    return {haptic:p.haptic!==false,sound:p.sound===true};
-  }catch(e){return {haptic:true,sound:false}}
+    return {haptic:p.haptic!==false,sound:p.sound===true,wheelSound:p.wheelSound!==false};
+  }catch(e){return {haptic:true,sound:false,wheelSound:true}}
 }
 function saveFeedbackPrefs(p){
-  const next={haptic:!!p.haptic,sound:!!p.sound};
+  const next={haptic:!!p.haptic,sound:!!p.sound,wheelSound:p.wheelSound!==false};
   try{localStorage.setItem(FEEDBACK_KEY,JSON.stringify(next))}catch(e){}
   return next;
 }
 const Feedback={
   audio:null, audioUnlocked:false, _tapTimer:null, _lastTone:0, _heavyUntil:0, _iosSw:null, _errLogged:{},
+  _tickBuf:null, _tickBufCtx:null, _lastWheelTick:0, _pendingWheelKind:null, _resumingWheel:false,
   prefs(){return feedbackPrefs()},
-  set(kind,on){const p=this.prefs();p[kind]=!!on;saveFeedbackPrefs(p);if(kind==="sound"&&on)this.unlockAudio();render()},
+  wheelSoundEnabled(){return this.prefs().wheelSound!==false},
+  set(kind,on){
+    const p=this.prefs();p[kind]=!!on;saveFeedbackPrefs(p);
+    if((kind==="sound"||kind==="wheelSound")&&on){
+      this.unlockAudio();
+      if(kind==="wheelSound")this.wheelTick("tooth");
+    }
+    render();
+  },
   logOnce(kind,e){
     if(this._errLogged[kind])return;this._errLogged[kind]=true;
     try{if(typeof pushElog==="function")pushElog(kind+" feedback failed: "+(e&&e.message||e),"bad")}catch(x){}
@@ -7799,7 +7795,7 @@ const Feedback={
   ctx(){
     const C=window.AudioContext||window.webkitAudioContext;
     if(!C)return null;
-    if(!this.audio||this.audio.state==="closed")this.audio=new C();
+    if(!this.audio||this.audio.state==="closed"){this.audio=new C();this._tickBuf=null;this._tickBufCtx=null;}
     return this.audio;
   },
   resume(){
@@ -7807,8 +7803,25 @@ const Feedback={
     if(!a||a.state==="running"||a.state==="closed")return;
     try{const r=a.resume();if(r&&r.catch)r.catch(e=>this.logOnce("audio",e))}catch(e){this.logOnce("audio",e)}
   },
+  _ensureTickBuf(a){
+    try{
+      if(!a||typeof a.createBuffer!=="function")return null;
+      if(this._tickBuf&&this._tickBufCtx===a)return this._tickBuf;
+      const sr=a.sampleRate||44100;
+      const len=Math.max(16,Math.round(sr*0.014));
+      const buf=a.createBuffer(1,len,sr);
+      const ch=buf.getChannelData(0);
+      const tau=sr*0.0022;
+      for(let i=0;i<len;i++){
+        const env=Math.exp(-i/tau);
+        ch[i]=(i<2?0.9:(Math.random()*2-1))*env;
+      }
+      this._tickBuf=buf;this._tickBufCtx=a;
+      return buf;
+    }catch(e){return null}
+  },
   unlockAudio(){
-    try{if(!this.ctx())return;this.resume();this.audioUnlocked=true}catch(e){this.logOnce("audio",e)}
+    try{const a=this.ctx();if(!a)return null;this.resume();this._ensureTickBuf(a);this.audioUnlocked=true;return a}catch(e){this.logOnce("audio",e);return null}
   },
   tone(type){
     if(!this.prefs().sound)return;
@@ -7832,27 +7845,71 @@ const Feedback={
       this._lastTone=Date.now();
     }catch(e){this.logOnce("audio",e)}
   },
-  wheelTick(kind){
-    if(!this.prefs().sound)return;
-    const a=this.audio;
+  _playWheelTick(a,kind){
     if(!a||a.state!=="running")return;
+    const nowMs=Date.now();
+    if(kind==="tooth"&&nowMs-this._lastWheelTick<24)return;
+    this._lastWheelTick=nowMs;
     try{
-      const osc=a.createOscillator(),gain=a.createGain();
       const t=a.currentTime;
-      const isHeavy=kind==="detent"||kind==="edge";
-      const dur=isHeavy?0.0055:0.003;
-      const f0=isHeavy?1320:(kind==="engage"?1600:1950);
-      const f1=isHeavy?480:780;
-      const vol=isHeavy?0.026:(kind==="engage"?0.013:0.017);
+      const isDetent=kind==="detent",isEdge=kind==="edge",isEngage=kind==="engage";
+      if(typeof a.createBuffer==="function"&&typeof a.createBufferSource==="function"&&typeof a.createBiquadFilter==="function"){
+        const buf=this._ensureTickBuf(a);
+        if(buf){
+          const src=a.createBufferSource();
+          src.buffer=buf;
+          const bp=a.createBiquadFilter();
+          bp.type="bandpass";
+          bp.frequency.setValueAtTime(isEdge?1150:isDetent?1850:isEngage?2500:3150,t);
+          bp.Q.setValueAtTime(isEdge?1.5:isDetent?1.9:2.2,t);
+          const ng=a.createGain();
+          const nv=isEdge?0.16:isDetent?0.145:isEngage?0.075:0.095;
+          ng.gain.setValueAtTime(nv,t);
+          ng.gain.exponentialRampToValueAtTime(0.0001,t+(isEdge||isDetent?0.013:0.008));
+          src.connect(bp).connect(ng).connect(a.destination);
+          src.start(t);src.stop(t+0.015);
+        }
+      }
+      const osc=a.createOscillator(),gain=a.createGain();
+      const dur=isEdge?0.016:isDetent?0.012:isEngage?0.008:0.0065;
+      const f0=isEdge?640:isDetent?1120:isEngage?1450:2050;
+      const f1=isEdge?210:isDetent?390:isEngage?720:860;
+      const vol=isEdge?0.09:isDetent?0.075:isEngage?0.032:0.042;
       osc.type="triangle";
       osc.frequency.setValueAtTime(f0,t);
-      osc.frequency.exponentialRampToValueAtTime(f1,t+dur);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(60,f1),t+dur);
       gain.gain.setValueAtTime(0.0001,t);
-      gain.gain.exponentialRampToValueAtTime(vol,t+0.0007);
+      gain.gain.exponentialRampToValueAtTime(vol,t+0.0008);
       gain.gain.exponentialRampToValueAtTime(0.0001,t+dur);
       osc.connect(gain).connect(a.destination);
-      osc.start(t);osc.stop(t+dur+0.004);
+      osc.start(t);osc.stop(t+dur+0.005);
     }catch(e){}
+  },
+  wheelTick(kind){
+    if(!this.wheelSoundEnabled())return;
+    const a=this.audio||this.ctx();
+    if(!a)return;
+    if(a.state==="running"){
+      this._playWheelTick(a,kind);
+      return;
+    }
+    if(a.state==="suspended"&&typeof a.resume==="function"){
+      this._pendingWheelKind=kind;
+      if(this._resumingWheel)return;
+      this._resumingWheel=true;
+      try{
+        const p=a.resume();
+        if(p&&typeof p.then==="function"){
+          p.then(()=>{
+            this._resumingWheel=false;
+            const k=this._pendingWheelKind;this._pendingWheelKind=null;
+            if(k&&this.wheelSoundEnabled())this._playWheelTick(a,k);
+          },()=>{this._resumingWheel=false;this._pendingWheelKind=null;});
+        }else{
+          this._resumingWheel=false;
+        }
+      }catch(e){this._resumingWheel=false;}
+    }
   },
   iosPulse(){
     try{
@@ -7861,7 +7918,7 @@ const Feedback={
       if(!this._iosSw){
         const lbl=document.createElement("label");
         lbl.setAttribute("aria-hidden","true");
-        lbl.style.cssText="position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden;";
+        lbl.style.cssText="position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden;contain:strict;";
         const inp=document.createElement("input");
         inp.type="checkbox";
         inp.setAttribute("switch","");
@@ -7910,7 +7967,7 @@ const Feedback={
 };
 function feedbackWake(){
   if(document.visibilityState!=="visible")return;
-  if(!Feedback.audioUnlocked||!Feedback.prefs().sound)return;
+  if(!Feedback.audioUnlocked||(!Feedback.prefs().sound&&!Feedback.wheelSoundEnabled()))return;
   if(Feedback.audio&&Feedback.audio.state==="closed"){Feedback.audio=null;Feedback.audioUnlocked=false;return} // next gesture recreates it
   Feedback.resume();
 }
@@ -18125,7 +18182,7 @@ function wsPtScrubberHtml(sections){
     <div class="ws-scrub-pill" aria-hidden="true"><b class="ws-scrub-pill-name"></b><span class="ws-scrub-pill-cnt"></span></div>
     <div class="ws-rotary-housing" role="slider" aria-label="Drag wheel to scroll ward sections" tabindex="0">
       <div class="ws-rotary-well">
-        <canvas class="ws-rotary-canvas" width="92" height="585" aria-hidden="true"></canvas>
+        <canvas class="ws-rotary-canvas" width="52" height="320" aria-hidden="true"></canvas>
       </div>
       <div class="ws-rotary-index-dot" aria-hidden="true"></div>
     </div>
@@ -18144,69 +18201,106 @@ function wsCommitSectionId(secId){
     }catch(e){}
   }
 }
-function wsDrawRotaryCanvas(canvas,phase,isDark){
+function wsDrawRotaryCanvas(canvas,phase){
   if(!canvas||typeof canvas.getContext!=="function")return;
   const ctx=canvas.getContext("2d");
   if(!ctx||typeof ctx.createImageData!=="function")return;
-  const w=canvas.width||92,h=canvas.height||585;
-  const m=isDark
-    ? {base:[176,148,92],hi:[248,232,184],lo:[42,33,18],edge:[110,89,50]}
-    : {base:[132,140,152],hi:[236,242,248],lo:[42,48,58],edge:[92,100,112]};
-  const img=ctx.createImageData(w,h);
-  const d=img.data;
-  const rimW=12,chanW=2;
-  for(let py=0;py<h;py++){
-    const u=(py/(h-1))*2-1;
-    const phi=Math.asin(Math.max(-0.99,Math.min(0.99,u)));
-    const cosPhi=Math.cos(phi);
-    const keySpec=Math.exp(-Math.pow((u+0.20)/0.28,2));
-    const fillSpec=Math.exp(-Math.pow((u-0.56)/0.22,2))*0.24;
-    const ambient=0.20+0.80*Math.pow(cosPhi,1.32);
-    const wellOccl=Math.min(1,py/34)*Math.min(1,(h-1-py)/34);
-    const occlFade=0.16+0.84*Math.pow(wellOccl,0.72);
-    const rotPhi=phi+phase;
-    const grain=(Math.sin(py*1.7+phase*18)+Math.sin(py*0.63))*0.016;
+  const w=canvas.width||52,h=canvas.height||320;
+  let lut=canvas._wsLut;
+  if(!lut||lut.w!==w||lut.h!==h){
+    const img=ctx.createImageData(w,h);
+    const m={base:[176,148,92],hi:[248,232,184],lo:[42,33,18],edge:[110,89,50]};
+    const rimW=Math.max(4,Math.round(w*0.13)),chanW=1;
+    const occPx=Math.max(12,Math.round(h*0.06));
+    const rows=new Array(h);
+    for(let py=0;py<h;py++){
+      const u=(py/(h-1))*2-1;
+      const phi=Math.asin(Math.max(-0.99,Math.min(0.99,u)));
+      const cosPhi=Math.cos(phi);
+      const keySpec=Math.exp(-Math.pow((u+0.20)/0.28,2));
+      const fillSpec=Math.exp(-Math.pow((u-0.56)/0.22,2))*0.24;
+      const ambient=0.20+0.80*Math.pow(cosPhi,1.32);
+      const wellOccl=Math.min(1,py/occPx)*Math.min(1,(h-1-py)/occPx);
+      const occlFade=0.16+0.84*Math.pow(wellOccl,0.72);
+      const specMix=keySpec*0.90+fillSpec;
+      rows[py]={
+        phi,cosPhi,keySpec,occlFade,
+        rBase:m.lo[0]+(m.base[0]-m.lo[0])*ambient+(m.hi[0]-m.base[0])*specMix,
+        gBase:m.lo[1]+(m.base[1]-m.lo[1])*ambient+(m.hi[1]-m.base[1])*specMix,
+        bBase:m.lo[2]+(m.base[2]-m.lo[2])*ambient+(m.hi[2]-m.base[2])*specMix,
+        rSpecHi:(m.hi[0]-m.edge[0])*keySpec*0.72,
+        gSpecHi:(m.hi[1]-m.edge[1])*keySpec*0.72,
+        bSpecHi:(m.hi[2]-m.edge[2])*keySpec*0.72,
+        grainBase:Math.sin(py*0.63)*0.012
+      };
+    }
+    const cols=new Array(w);
+    const knurlW=Math.max(1,w-2*(rimW+chanW));
     for(let px=0;px<w;px++){
       const xn=(px/(w-1))*2-1;
       const cylW=0.80+0.22*(1-Math.pow(xn+0.16,2));
-      let r=m.lo[0]+(m.base[0]-m.lo[0])*ambient+(m.hi[0]-m.base[0])*(keySpec*0.90+fillSpec);
-      let g=m.lo[1]+(m.base[1]-m.lo[1])*ambient+(m.hi[1]-m.base[1])*(keySpec*0.90+fillSpec);
-      let b=m.lo[2]+(m.base[2]-m.lo[2])*ambient+(m.hi[2]-m.base[2])*(keySpec*0.90+fillSpec);
       if(px<rimW||px>=w-rimW){
         const tRim=px<rimW?(px/(rimW-1)):(1-(w-1-px)/(rimW-1));
         const bevel=Math.sin(tRim*Math.PI);
         const sideFactor=px<rimW?(0.85+0.42*bevel):(0.58+0.22*bevel);
-        r=m.edge[0]*sideFactor*(0.48+0.66*cosPhi)+(m.hi[0]-m.edge[0])*keySpec*0.72;
-        g=m.edge[1]*sideFactor*(0.48+0.66*cosPhi)+(m.hi[1]-m.edge[1])*keySpec*0.72;
-        b=m.edge[2]*sideFactor*(0.48+0.66*cosPhi)+(m.hi[2]-m.edge[2])*keySpec*0.72;
+        cols[px]={kind:1,sfR:m.edge[0]*sideFactor,sfG:m.edge[1]*sideFactor,sfB:m.edge[2]*sideFactor};
       }else if(px<rimW+chanW||px>=w-rimW-chanW){
-        r*=0.34;g*=0.34;b*=0.34;
+        cols[px]={kind:2};
       }else{
-        const kx=((px-rimW-chanW)/(w-2*(rimW+chanW))-0.5)*4.4;
-        const ky=rotPhi*9.8;
-        const a=kx+ky,bv=kx-ky;
-        const fa=a-Math.floor(a)-0.5,fb=bv-Math.floor(bv)-0.5;
-        const peakDist=Math.max(Math.abs(fa),Math.abs(fb));
-        let facetShade=1.0,specAdd=0.0;
-        if(fb<-Math.abs(fa)){facetShade=1.24;specAdd=keySpec*46;}
-        else if(fa<-Math.abs(fb)){facetShade=1.04;specAdd=keySpec*20;}
-        else if(fa>Math.abs(fb)){facetShade=0.70;}
-        else{facetShade=0.44;}
-        const plateau=peakDist<0.11?1.12:1.0;
-        const valley=peakDist>0.41?Math.max(0.28,1-(peakDist-0.41)*7.8):1.0;
-        const factor=(facetShade*plateau*valley+grain)*cylW;
-        r=r*factor+specAdd;
-        g=g*factor+specAdd*0.94;
-        b=b*factor+specAdd*0.82;
+        cols[px]={kind:0,cylW,kx:((px-rimW-chanW)/knurlW-0.5)*4.4};
       }
-      const idx=(py*w+px)*4;
-      d[idx]=Math.max(0,Math.min(255,Math.round(r*occlFade)));
-      d[idx+1]=Math.max(0,Math.min(255,Math.round(g*occlFade)));
-      d[idx+2]=Math.max(0,Math.min(255,Math.round(b*occlFade)));
+    }
+    lut={w,h,img,rows,cols};
+    canvas._wsLut=lut;
+  }
+  const d=lut.img.data,rows=lut.rows,cols=lut.cols;
+  let idx=0;
+  for(let py=0;py<h;py++){
+    const row=rows[py];
+    const occ=row.occlFade,cosPhi=row.cosPhi,keySpec=row.keySpec;
+    const rBase=row.rBase,gBase=row.gBase,bBase=row.bBase;
+    const rotPhi=row.phi+phase;
+    const ky=rotPhi*9.8;
+    const grain=row.grainBase+Math.sin(rotPhi*14.0)*0.012;
+    const rimLighting=0.48+0.66*cosPhi;
+    for(let px=0;px<w;px++){
+      const col=cols[px];
+      let r,g,b;
+      if(col.kind===1){
+        r=(col.sfR*rimLighting+row.rSpecHi)*occ;
+        g=(col.sfG*rimLighting+row.gSpecHi)*occ;
+        b=(col.sfB*rimLighting+row.bSpecHi)*occ;
+      }else if(col.kind===2){
+        const s=0.34*occ;
+        r=rBase*s;g=gBase*s;b=bBase*s;
+      }else{
+        const a=col.kx+ky,bv=col.kx-ky;
+        const fa=a-Math.floor(a)-0.5,fb=bv-Math.floor(bv)-0.5;
+        const peakDist=Math.max(fa<0?-fa:fa,fb<0?-fb:fb);
+        const sT=-fb,sL=-fa,sR=fa,sB=fb;
+        const m1=Math.max(sT,sL,sR,sB);
+        const wT=sT>m1-0.06?(sT-m1+0.06):0;
+        const wL=sL>m1-0.06?(sL-m1+0.06):0;
+        const wR=sR>m1-0.06?(sR-m1+0.06):0;
+        const wB=sB>m1-0.06?(sB-m1+0.06):0;
+        const wSum=wT+wL+wR+wB||1;
+        const facetShade=(wT*1.24+wL*1.04+wR*0.70+wB*0.44)/wSum;
+        const specAdd=keySpec*((wT*46+wL*20)/wSum);
+        const plateau=peakDist<0.12?(1.0+0.12*(1-peakDist/0.12)):1.0;
+        const valley=peakDist>0.40?Math.max(0.28,1-(peakDist-0.40)*7.5):1.0;
+        const factor=(facetShade*plateau*valley+grain)*col.cylW*occ;
+        r=rBase*factor+specAdd*occ;
+        g=gBase*factor+specAdd*0.94*occ;
+        b=bBase*factor+specAdd*0.82*occ;
+      }
+      d[idx]=r<0?0:(r>255?255:(r+0.5)|0);
+      d[idx+1]=g<0?0:(g>255?255:(g+0.5)|0);
+      d[idx+2]=b<0?0:(b>255?255:(b+0.5)|0);
       d[idx+3]=255;
+      idx+=4;
     }
   }
-  ctx.putImageData(img,0,0);
+  ctx.putImageData(lut.img,0,0);
 }
 function wsMountPtScrubber(){
   if(typeof document==="undefined")return;
@@ -18221,12 +18315,14 @@ function wsMountPtScrubber(){
   if(getSegEls().length<2)return;
 
   const isTabletList=!!(sc.classList&&sc.classList.contains("ws-tablet-patient-list"));
+  let metrics=null;
   const syncRailPos=()=>{
     const scR=sc.getBoundingClientRect();
     const vw=(typeof document!=="undefined"&&document.documentElement?document.documentElement.clientWidth:0)||(typeof window!=="undefined"?window.innerWidth:0)||0;
     if(vw&&scR.width){
       rail.style.right=Math.max(0,Math.round(vw-scR.right)+(isTabletList?2:0))+"px";
     }
+    metrics=null;
   };
   rail._syncPos=syncRailPos;
   syncRailPos();
@@ -18238,34 +18334,31 @@ function wsMountPtScrubber(){
     },{passive:true});
   }
 
-  const isDarkTheme=()=>["dark","night","ot"].includes(document.documentElement.getAttribute("data-theme")||"");
-  const haptic=(pat,tickKind)=>{
+  const rotSound=(kind)=>{
     try{
-      if(typeof Feedback==="object"&&Feedback){
-        if(Feedback.vibrate) Feedback.vibrate(pat);
-        if(tickKind&&Feedback.wheelTick) Feedback.wheelTick(tickKind);
-      }
+      if(typeof Feedback==="object"&&Feedback&&Feedback.wheelTick) Feedback.wheelTick(kind||"tooth");
     }catch(e){}
   };
-  const nativeVibrateOnly=(pat)=>{
+  const hapticOnly=(pat)=>{
     try{
-      if(typeof Feedback==="object"&&Feedback&&Feedback.prefs&&Feedback.prefs().haptic&&typeof navigator!=="undefined"&&navigator&&navigator.vibrate){
-        navigator.vibrate(pat);
-      }
+      if(typeof Feedback==="object"&&Feedback&&Feedback.vibrate) Feedback.vibrate(pat);
     }catch(e){}
   };
 
   if(typeof rail._rotPhase!=="number") rail._rotPhase=0;
-  let metrics=null,dragging=false,activeSecIdx=0,pillT=null,idleT=null,rafId=0,momRaf=0;
-  let prevScTop=sc.scrollTop||0;
+  let dragging=false,activeSecIdx=-1,lastPillId="",pillT=null,idleT=null,rafId=0,drawRaf=0,momRaf=0;
+  let prevScTop=sc.scrollTop||0,vScroll=prevScTop;
   const TICK_STEP=0.22;
-  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,detentUntil=0,hitEdge=false,wheelVel=0;
+  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,hitEdge=false,wheelVel=0;
 
   const drawNow=(force)=>{
-    const dark=isDarkTheme();
-    if(!force&&rail._drawnOnce&&rail._drawnPhase===rail._rotPhase&&rail._drawnDark===dark)return;
-    rail._drawnOnce=true;rail._drawnPhase=rail._rotPhase;rail._drawnDark=dark;
-    wsDrawRotaryCanvas(canvas,rail._rotPhase,dark);
+    if(!force&&rail._drawnOnce&&rail._drawnPhase===rail._rotPhase)return;
+    rail._drawnOnce=true;rail._drawnPhase=rail._rotPhase;
+    wsDrawRotaryCanvas(canvas,rail._rotPhase);
+  };
+  const scheduleDraw=()=>{
+    if(drawRaf)return;
+    drawRaf=requestAnimationFrame(()=>{drawRaf=0;drawNow(false);});
   };
   drawNow(false);
 
@@ -18281,10 +18374,12 @@ function wsMountPtScrubber(){
     engage(Math.max(400,ui._wsScrubEngagedUntil-Date.now()));
   }
 
-  const measure=()=>{
+  const measure=(force)=>{
+    const scH=sc.scrollHeight,scC=sc.clientHeight;
+    if(!force&&metrics&&metrics.scH===scH&&metrics.scC===scC)return metrics;
     const segEls=getSegEls();
     const scRect=sc.getBoundingClientRect();
-    const maxSc=Math.max(0,sc.scrollHeight-sc.clientHeight);
+    const maxSc=Math.max(0,scH-scC);
     const rawSegs=segEls.map((el,i)=>{
       const id=el.getAttribute("data-sec-id")||"";
       const label=el.getAttribute("data-sec-label")||"Section";
@@ -18294,12 +18389,12 @@ function wsMountPtScrubber(){
       const top=i===0?0:Math.max(0,rawTop-6);
       return {i,id,label,cnt,block,scrollStart:Math.min(maxSc,top)};
     });
-    metrics={maxSc,segs:rawSegs,segEls};
+    metrics={scH,scC,maxSc,segs:rawSegs,segEls};
     return metrics;
   };
 
   const activeSegAt=(scrollY)=>{
-    const m=metrics||measure();
+    const m=measure();
     if(!m.segs.length)return null;
     let active=m.segs[0];
     for(let i=0;i<m.segs.length;i++){
@@ -18308,62 +18403,73 @@ function wsMountPtScrubber(){
     return active;
   };
 
+  const updateActiveSeg=(seg,m)=>{
+    if(!seg||seg.i===activeSecIdx)return;
+    activeSecIdx=seg.i;
+    const els=(m&&m.segEls)||getSegEls();
+    for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
+  };
+
   const showPill=(seg,lingerMs=950)=>{
     if(!pill||!seg)return;
-    const nm=pill.querySelector(".ws-scrub-pill-name"),cn=pill.querySelector(".ws-scrub-pill-cnt");
-    if(nm)nm.textContent=seg.label;
-    if(cn)cn.textContent=String(seg.cnt);
+    if(lastPillId!==seg.id){
+      lastPillId=seg.id;
+      const nm=pill.querySelector(".ws-scrub-pill-name"),cn=pill.querySelector(".ws-scrub-pill-cnt");
+      if(nm)nm.textContent=seg.label;
+      if(cn)cn.textContent=String(seg.cnt);
+    }
     pill.classList.add("is-show");
     clearTimeout(pillT);
     if(!dragging) pillT=setTimeout(()=>{pill.classList.remove("is-show")},lingerMs);
   };
 
-  const wheelHapticMove=(now,nextSecIdx,atEdge)=>{
-    if(nextSecIdx!==activeSecIdx){
+  const wheelHapticMove=(now,nextSecIdx,pushedEdge)=>{
+    if(activeSecIdx>=0&&nextSecIdx!==activeSecIdx){
       activeSecIdx=nextSecIdx;
-      detentUntil=now+70;
-      lastTickAt=now;
-      lastTooth=Math.floor(rail._rotPhase/TICK_STEP);
-      haptic([10,18,6],"detent");
+      hapticOnly([10,18,6]);
+    }
+    if(pushedEdge){
+      if(!hitEdge){
+        hitEdge=true;
+        hapticOnly(14);
+      }
       return;
     }
-    if(atEdge&&!hitEdge){
-      hitEdge=true;
-      detentUntil=now+70;
-      lastTickAt=now;
-      haptic(14,"edge");
-      return;
-    }
-    if(!atEdge) hitEdge=false;
+    hitEdge=false;
     const tooth=Math.floor(rail._rotPhase/TICK_STEP);
-    if(tooth!==lastTooth&&now>=detentUntil&&now-lastTickAt>=32){
+    if(tooth!==lastTooth&&now-lastTickAt>=32){
       lastTooth=tooth;
       lastTickAt=now;
-      haptic(4,"tooth");
-    }
-  };
-
-  const syncFromScroll=()=>{
-    if(dragging)return;
-    const m=measure();
-    const cur=sc.scrollTop||0;
-    const dy=cur-prevScTop;
-    prevScTop=cur;
-    if(Math.abs(dy)>0.2){
-      rail._rotPhase-=dy*0.012;
-      drawNow(true);
-    }
-    const seg=activeSegAt(cur);
-    if(seg){
-      activeSecIdx=seg.i;
-      (m.segEls||getSegEls()).forEach((el,i)=>el.classList.toggle("is-active",i===seg.i));
+      rotSound("tooth");
     }
   };
 
   const scrollGain=(m)=>Math.max(3.6,Math.min(9.5,((m&&m.maxSc)||800)/220));
 
+  const syncFromScroll=()=>{
+    if(dragging)return;
+    const m=measure();
+    const cur=sc.scrollTop||0;
+    const actualDelta=cur-prevScTop;
+    prevScTop=cur;
+    vScroll=cur;
+    if(m.maxSc>2&&Math.abs(actualDelta)>0.2){
+      const gain=scrollGain(m);
+      rail._rotPhase-=(actualDelta/gain)*0.028;
+      scheduleDraw();
+    }
+    const seg=activeSegAt(cur);
+    if(seg) updateActiveSeg(seg,m);
+  };
+
   const stepMomentum=()=>{
     momRaf=0;
+    if(!dragging&&Math.abs((sc.scrollTop||0)-prevScTop)>3){
+      wheelVel=0;
+      engage(1100);
+      syncFromScroll();
+      return;
+    }
     if(dragging||Math.abs(wheelVel)<=0.18){
       wheelVel=0;
       if(!dragging){
@@ -18373,28 +18479,46 @@ function wsMountPtScrubber(){
       }
       return;
     }
-    const m=metrics||measure();
+    const m=measure();
+    if(m.maxSc<=2){wheelVel=0;engage(1100);return;}
     const gain=scrollGain(m);
-    if(m.maxSc>2){
-      sc.scrollTop=Math.max(0,Math.min(m.maxSc,sc.scrollTop+wheelVel*gain));
-      prevScTop=sc.scrollTop;
+    const prevV=vScroll;
+    vScroll=Math.max(0,Math.min(m.maxSc,vScroll+wheelVel*gain));
+    const actualDelta=vScroll-prevV;
+    sc.scrollTop=vScroll;
+    prevScTop=sc.scrollTop;
+    if(Math.abs(actualDelta)<=1e-5){
+      wheelVel=0;
+      if(!hitEdge){hitEdge=true;hapticOnly(14);}
+      engage(1100);
+      return;
     }
-    rail._rotPhase-=wheelVel*0.028;
-    wheelVel*=0.91;
-    drawNow(true);
-    const seg=activeSegAt(sc.scrollTop);
+    rail._rotPhase-=(actualDelta/gain)*0.028;
+    wheelVel*=0.87;
+    if(drawRaf){cancelAnimationFrame(drawRaf);drawRaf=0;}
+    drawNow(false);
+    const seg=activeSegAt(vScroll);
+    const now=performance.now();
+    const atLimit=(wheelVel<0&&vScroll<=0.05)||(wheelVel>0&&vScroll>=m.maxSc-0.05);
     if(seg){
-      if(seg.i!==activeSecIdx){
-        activeSecIdx=seg.i;
-        nativeVibrateOnly([8,14,5]);
+      const nextIdx=seg.i;
+      const changed=activeSecIdx>=0&&nextIdx!==activeSecIdx;
+      wheelHapticMove(now,nextIdx,false);
+      if(changed){
+        const els=m.segEls||getSegEls();
+        for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
       }
       showPill(seg,900);
       if(seg.block) housing.setAttribute("aria-valuetext",seg.label);
+    }else{
+      wheelHapticMove(now,activeSecIdx,false);
     }
-    if(m.maxSc>2&&(sc.scrollTop<=0||sc.scrollTop>=m.maxSc-1)){
+    if(atLimit){
       wheelVel=0;
-      if(!hitEdge){hitEdge=true;nativeVibrateOnly(12);}
+      if(!hitEdge){hitEdge=true;hapticOnly(14);}
       engage(1100);
+      clearTimeout(pillT);
+      pillT=setTimeout(()=>{if(pill)pill.classList.remove("is-show")},700);
       return;
     }
     momRaf=requestAnimationFrame(stepMomentum);
@@ -18428,21 +18552,22 @@ function wsMountPtScrubber(){
       if(typeof document!=="undefined"&&document.activeElement&&document.activeElement.id==="pq"){
         try{document.activeElement.blur();}catch(err){}
       }
-      if(typeof Feedback==="object"&&Feedback&&Feedback.prefs&&Feedback.prefs().sound&&Feedback.unlockAudio){
+      if(typeof Feedback==="object"&&Feedback&&Feedback.wheelSoundEnabled&&Feedback.wheelSoundEnabled()&&Feedback.unlockAudio){
         try{Feedback.unlockAudio();}catch(err){}
       }
       cancelAnimationFrame(momRaf);momRaf=0;wheelVel=0;
-      measure();
-      const seg=activeSegAt(sc.scrollTop);
-      if(seg) activeSecIdx=seg.i;
+      const m=measure(true);
+      vScroll=sc.scrollTop||0;
+      prevScTop=vScroll;
+      const seg=activeSegAt(vScroll);
+      if(seg) updateActiveSeg(seg,m);
       lastTooth=Math.floor(rail._rotPhase/TICK_STEP);
-      hitEdge=(metrics&&metrics.maxSc>2)&&(sc.scrollTop<=0||sc.scrollTop>=metrics.maxSc-1);
+      hitEdge=false;
       dragging=true;
       rail.classList.add("is-dragging");
       engage(0);
       ptr={active:true,id:e.pointerId,y0:e.clientY,lastY:e.clientY,moved:false,lastAt:performance.now()};
       if(seg) showPill(seg);
-      haptic(6,"engage");
       try{housing.setPointerCapture(e.pointerId)}catch(err){}
     });
     housing.addEventListener("pointermove",e=>{
@@ -18452,39 +18577,49 @@ function wsMountPtScrubber(){
       ptr.lastY=e.clientY;
       if(!ptr.moved&&Math.abs(e.clientY-ptr.y0)<3)return;
       ptr.moved=true;
-      const m=metrics||measure();
+      const m=measure();
       const gain=scrollGain(m);
-      rail._rotPhase-=dy*0.028;
+      const prevV=vScroll;
+      vScroll=m.maxSc>2?Math.max(0,Math.min(m.maxSc,vScroll+dy*gain)):prevV;
+      const actualDelta=vScroll-prevV;
+      if(m.maxSc>2&&Math.abs(actualDelta)>0) sc.scrollTop=vScroll;
+      prevScTop=sc.scrollTop;
       const dt=Math.max(8,now-ptr.lastAt);
       ptr.lastAt=now;
-      wheelVel=dy*(16/dt);
-      if(m.maxSc>2){
-        sc.scrollTop=Math.max(0,Math.min(m.maxSc,sc.scrollTop+dy*gain));
-        prevScTop=sc.scrollTop;
-      }
-      drawNow(true);
-      const seg=activeSegAt(sc.scrollTop);
-      const atEdge=m.maxSc>2&&(sc.scrollTop<=0||sc.scrollTop>=m.maxSc-1);
-      if(seg){
-        wheelHapticMove(now,seg.i,atEdge);
-        showPill(seg);
-        (m.segEls||getSegEls()).forEach((el,i)=>el.classList.toggle("is-active",i===seg.i));
+      if(Math.abs(actualDelta)>1e-5){
+        rail._rotPhase-=(actualDelta/gain)*0.028;
+        const instVel=Math.max(-18,Math.min(18,dy*(16/dt)));
+        wheelVel=wheelVel*0.4+instVel*0.6;
+        scheduleDraw();
       }else{
-        wheelHapticMove(now,activeSecIdx,atEdge);
+        wheelVel=0;
+      }
+      const pushedEdge=(m.maxSc<=2||Math.abs(actualDelta)<=1e-5)&&Math.abs(dy)>0.4;
+      const seg=activeSegAt(vScroll);
+      if(seg){
+        const changed=activeSecIdx>=0&&seg.i!==activeSecIdx;
+        wheelHapticMove(now,seg.i,pushedEdge);
+        if(changed){
+          const els=m.segEls||getSegEls();
+          for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
+        }
+        showPill(seg);
+      }else{
+        wheelHapticMove(now,activeSecIdx,pushedEdge);
       }
     });
     const finishDrag=e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
-      const {moved,id}=ptr;
+      const {moved,id,lastAt}=ptr;
       ptr.active=false;
       dragging=false;
       rail.classList.remove("is-dragging");
       try{housing.releasePointerCapture(id)}catch(err){}
       const seg=activeSegAt(sc.scrollTop);
       if(seg) showPill(seg,moved?950:1800);
-      if(!moved){
+      if(!moved||(performance.now()-lastAt>85)||mAtEdge(measure(),vScroll,wheelVel)){
         wheelVel=0;
-        engage(2000);
+        engage(moved?1400:2000);
         return;
       }
       if(Math.abs(wheelVel)>0.35){
@@ -18495,6 +18630,7 @@ function wsMountPtScrubber(){
         engage(1400);
       }
     };
+    const mAtEdge=(m,pos,vel)=>!m||m.maxSc<=2||(pos<=0.05&&vel<0)||(pos>=m.maxSc-0.05&&vel>0);
     housing.addEventListener("pointerup",finishDrag);
     housing.addEventListener("pointercancel",finishDrag);
     housing.addEventListener("keydown",e=>{
@@ -18504,17 +18640,30 @@ function wsMountPtScrubber(){
       if(!m.segs.length)return;
       const curSeg=activeSegAt(sc.scrollTop);
       const idx=curSeg?curSeg.i:0;
-      const nextIdx=Math.max(0,Math.min(m.segs.length-1,idx+(e.key==="ArrowDown"||e.key==="PageDown"?1:-1)));
+      const isUp=e.key==="ArrowUp"||e.key==="PageUp";
+      const nextIdx=Math.max(0,Math.min(m.segs.length-1,idx+(isUp?-1:1)));
       const target=m.segs[nextIdx];
       if(!target)return;
-      rail._rotPhase+=(nextIdx>idx?-1:1)*0.7;
-      drawNow(true);
-      if(m.maxSc>2&&typeof sc.scrollTo==="function") sc.scrollTo({top:target.scrollStart,behavior:"smooth"});
-      else if(m.maxSc>2) sc.scrollTop=target.scrollStart;
-      activeSecIdx=target.i;
+      const prevTop=sc.scrollTop||0;
+      const destTop=m.maxSc>2?target.scrollStart:prevTop;
+      const delta=destTop-prevTop;
+      if(Math.abs(delta)<=1){
+        hapticOnly(14);
+        showPill(target,1200);
+        engage(1400);
+        return;
+      }
+      const gain=scrollGain(m);
+      vScroll=destTop;
+      rail._rotPhase-=(delta/gain)*0.028;
+      scheduleDraw();
+      if(typeof sc.scrollTo==="function") sc.scrollTo({top:destTop,behavior:"smooth"});
+      else sc.scrollTop=destTop;
+      updateActiveSeg(target,m);
       showPill(target,1400);
       engage(1600);
-      haptic([10,18,6],"detent");
+      rotSound("tooth");
+      hapticOnly([10,18,6]);
     });
   }
   if(typeof document!=="undefined"&&!window._wsScrubDocWired){
@@ -28865,6 +29014,10 @@ function setupView(){
         <div class="feedback-row">
           <div><b>Sound effects</b><p class="tiny">Short confirmation/error tones. Off by default for quiet ward environments.</p></div>
           <button class="feedback-toggle ${Feedback.prefs().sound?"on":""}" aria-pressed="${Feedback.prefs().sound}" onclick="Feedback.set('sound',!Feedback.prefs().sound)"><span></span>${Feedback.prefs().sound?"On":"Off"}</button>
+        </div>
+        <div class="feedback-row">
+          <div><b>Rotary wheel sound</b><p class="tiny">Subtle mechanical ratchet ticks while scrolling the patient wheel.</p></div>
+          <button class="feedback-toggle ${Feedback.prefs().wheelSound!==false?"on":""}" aria-pressed="${Feedback.prefs().wheelSound!==false}" onclick="Feedback.set('wheelSound',!(Feedback.prefs().wheelSound!==false))"><span></span>${Feedback.prefs().wheelSound!==false?"On":"Off"}</button>
         </div>
         <p class="feedback-note">Stays on this phone.</p>
       </div>`;
