@@ -221,7 +221,7 @@ async function networkFirst(req) {
   try {
     const fresh = await Promise.race([
       fetch(req),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("nav-timeout")), isNav ? 4000 : 12000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error("nav-timeout")), isNav ? 10000 : 12000))
     ]);
     if (fresh && fresh.ok) cache.put(req, fresh.clone());
     return fresh;

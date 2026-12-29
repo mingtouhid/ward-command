@@ -780,8 +780,9 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
   assert.equal(busyCalls, 0, 'Ward Chat send/edit/delete must never trigger full-screen blocking veil');
 
   // Shell renders Ward Chat fullscreen: hides <header class="top">, side-nav, and bottom <nav class="nav">
+  const appOverlaysFn = html.match(/function appOverlaysHtml\(mode\)\{[\s\S]*?\n\}/)?.[0];
   const shellFn = html.match(/function shell\(inner, shellOpts\)\{[\s\S]*?\n\}/)?.[0];
-  assert.ok(shellFn, 'shell() must exist');
+  assert.ok(appOverlaysFn && shellFn, 'appOverlaysHtml() and shell() must exist');
   const shellCtx = {
     Set, Date, String,
     user: () => ({ displayName: 'Dr Alom', role: 'resident', designation: 'PG2' }),
@@ -827,10 +828,11 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
     'seFormOverlay', 'disPreviewOverlay', 'consEditOverlay', 'pickOverlay',
     'confirmOverlay', 'bdftAdminSheetOverlay', 'bdftResidentModalOverlay',
     'bdftBedPickerOverlay', 'bdftOccupiedModalOverlay', 'bdftUnavailableModalOverlay',
-    'bdftConsecPopupOverlay', 'busyVeil'
+    'bdftConsecPopupOverlay', 'wsAnnouncementOverlay', 'wsPopupHistoryOverlay',
+    'r17DischargeWarnHtml', 'busyVeil'
   ].forEach((fn) => { shellCtx[fn] = () => ''; });
   vm.createContext(shellCtx);
-  vm.runInContext(shellFn, shellCtx);
+  vm.runInContext(appOverlaysFn + '\n' + shellFn, shellCtx);
   const fullShellHtml = shellCtx.shell('<div class="wchat-shell">chat</div>');
   assert.ok(!fullShellHtml.includes('<header class="top'), 'Ward Chat fullscreen must hide app header bar');
   assert.ok(!fullShellHtml.includes('<aside class="side-nav'), 'Ward Chat fullscreen must hide side nav');
@@ -844,10 +846,19 @@ test('WhatsApp-like Ward Chat module supports chronological bubbles, replies, re
   assert.ok(!bdftShellHtml.includes('<nav class="nav'), 'BDFT fullscreen must hide bottom navigation');
   assert.ok(bdftShellHtml.includes('<main class="main bdft-full-main">'), 'BDFT must use bdft-full-main');
 
-  shellCtx.route.page = 'home';
-  const normalShellHtml = shellCtx.shell('<div>home</div>');
-  assert.ok(normalShellHtml.includes('<header class="top'), 'Other pages keep header bar');
-  assert.ok(normalShellHtml.includes('<nav class="nav">'), 'Other pages keep bottom navigation');
+  for (const rootTab of ['home', 'patients', 'more']) {
+    shellCtx.route.page = rootTab;
+    const out = shellCtx.shell(`<div>${rootTab}</div>`);
+    assert.ok(out.includes('<header class="top'), `${rootTab} keeps header bar`);
+    assert.ok(out.includes('<nav class="nav">'), `${rootTab} keeps bottom navigation`);
+  }
+
+  for (const moreSub of ['handover', 'census', 'observe', 'ect', 'tasks', 'activity', 'setup', 'ward', 'users', 'about', 'connection', 'myorders', 'fixedbeds', 'profile', 'pgts', 'rosters', 'pgrosters', 'facultyrosters', 'reports', 'announcements']) {
+    shellCtx.route.page = moreSub;
+    const subOut = shellCtx.shell(`<div>${moreSub}</div>`);
+    assert.ok(!subOut.includes('<nav class="nav'), `More subpage ${moreSub} must hide bottom navigation`);
+    assert.ok(subOut.includes('ws-no-nav-main'), `More subpage ${moreSub} should drop bottom nav padding clearance`);
+  }
 });
 
 test('BDFT 4-step guided wizard flows through Beds -> Staff -> Review/Reassign -> Publish with Undo and Edit mode', () => {
@@ -1462,10 +1473,11 @@ test('Unified navigation stack, onscreen Back, sub-state restoration, and Androi
 });
 
 test('Compact, Intern, Nurse, BDFT, and Tablet sub-pages keep onscreen Back fixed in the header bar', () => {
+  const appOverlaysFn = html.match(/function appOverlaysHtml\(mode\)\{[\s\S]*?\n\}/)?.[0];
   const shellFn = html.match(/function shell\(inner, shellOpts\)\{[\s\S]*?\n\}/)?.[0];
   const internFn = html.match(/function internShell\(inner\)\{[\s\S]*?\n\}/)?.[0];
   const nurseFn = html.match(/function nurseShell\(inner\)\{[\s\S]*?\n\}/)?.[0];
-  assert.ok(shellFn && internFn && nurseFn, 'shell, internShell, and nurseShell must exist');
+  assert.ok(appOverlaysFn && shellFn && internFn && nurseFn, 'appOverlaysHtml, shell, internShell, and nurseShell must exist');
 
   // 1. Resident / Consultant / Admin shell()
   const shellCtx = {
@@ -1513,10 +1525,11 @@ test('Compact, Intern, Nurse, BDFT, and Tablet sub-pages keep onscreen Back fixe
     'seFormOverlay', 'disPreviewOverlay', 'consEditOverlay', 'pickOverlay',
     'confirmOverlay', 'bdftAdminSheetOverlay', 'bdftResidentModalOverlay',
     'bdftBedPickerOverlay', 'bdftOccupiedModalOverlay', 'bdftUnavailableModalOverlay',
-    'bdftConsecPopupOverlay', 'busyVeil'
+    'bdftConsecPopupOverlay', 'wsAnnouncementOverlay', 'wsPopupHistoryOverlay',
+    'r17DischargeWarnHtml', 'busyVeil'
   ].forEach((fn) => { shellCtx[fn] = () => ''; });
   vm.createContext(shellCtx);
-  vm.runInContext(shellFn, shellCtx);
+  vm.runInContext(appOverlaysFn + '\n' + shellFn, shellCtx);
 
   // Root tabs omit .ws-fixed-back
   for (const rootPage of ['home', 'patients', 'more']) {
@@ -1567,6 +1580,8 @@ test('Compact, Intern, Nurse, BDFT, and Tablet sub-pages keep onscreen Back fixe
     livePanels: () => '',
     wsUpdateBannerHtml: () => '',
     wsUpdateConfirmOverlay: () => '',
+    wsAnnouncementOverlay: () => '',
+    wsPopupHistoryOverlay: () => '',
     stampSheetEnter: (s) => s,
     vitalsSheetOverlay: () => '',
     pickOverlay: () => '',
@@ -1576,7 +1591,7 @@ test('Compact, Intern, Nurse, BDFT, and Tablet sub-pages keep onscreen Back fixe
     ui: {}
   };
   vm.createContext(internCtx);
-  vm.runInContext(internFn, internCtx);
+  vm.runInContext(appOverlaysFn + '\n' + internFn, internCtx);
 
   for (const rootPage of ['home', 'ivitals', 'ireports']) {
     internCtx.route = { page: rootPage, id: null };
@@ -1607,6 +1622,8 @@ test('Compact, Intern, Nurse, BDFT, and Tablet sub-pages keep onscreen Back fixe
     nurseNavHtml: () => '<nav></nav>',
     wsUpdateBannerHtml: () => '',
     wsUpdateConfirmOverlay: () => '',
+    wsAnnouncementOverlay: () => '',
+    wsPopupHistoryOverlay: () => '',
     stampSheetEnter: (s) => s,
     pickOverlay: () => '',
     confirmOverlay: () => '',
@@ -1615,7 +1632,7 @@ test('Compact, Intern, Nurse, BDFT, and Tablet sub-pages keep onscreen Back fixe
     ui: {}
   };
   vm.createContext(nurseCtx);
-  vm.runInContext(nurseFn, nurseCtx);
+  vm.runInContext(appOverlaysFn + '\n' + nurseFn, nurseCtx);
 
   for (const rootPage of ['home', 'patients']) {
     nurseCtx.route = { page: rootPage, id: null };
@@ -2933,4 +2950,164 @@ test('Push notification routing deterministically maps all event types, roles, a
   ctx.notifQueue({ id: 'n_tk_mine', type: 'task', task_id: 't_mine', url: './#/tasks' });
   assert.equal(ctx.route.page, 'tasks');
   assert.equal(ctx.ui.tfilter, 'mine', 'Tapping my open task notification sets Tasks filter to My tasks');
+});
+
+test('App update snooze persists across reloads, wsApplyAppUpdate awaits installing SW, and wsPopupReset clears _wsPopupSig', async () => {
+  const swPath = path.resolve(import.meta.dirname, '../sw.js');
+  const swJs = fs.readFileSync(swPath, 'utf8');
+  assert.ok(swJs.includes('isNav ? 10000 : 12000'), 'sw.js navigation timeout must allow 10s for 3MB index.html');
+
+  const updStart = html.indexOf('/* APP_UPDATE_CHECK_START */');
+  const updEnd = html.indexOf('function pushLaunchPromptOverlay()');
+  const popStart = html.indexOf('// ==================== ADMIN SERVER PUSH & POPUP ANNOUNCEMENTS ====================');
+  const popEnd = html.indexOf('async function wsLoadAdminPopups');
+  assert.ok(updStart > 0 && updEnd > updStart && popStart > updEnd && popEnd > popStart);
+
+  const ssMap = new Map();
+  const lsMap = new Map();
+  const swListeners = [];
+  let skipWaitingCalled = false;
+  let reloadCalled = false;
+  const instListeners = new Set();
+  const installingWorker = {
+    state: 'installing',
+    addEventListener: (_e, fn) => instListeners.add(fn),
+    removeEventListener: (_e, fn) => instListeners.delete(fn)
+  };
+  const waitingWorker = {
+    postMessage: (msg) => {
+      if (msg && msg.type === 'SKIP_WAITING') {
+        skipWaitingCalled = true;
+        swListeners.slice().forEach((fn) => fn());
+      }
+    }
+  };
+  const reg = {
+    installing: installingWorker,
+    waiting: null,
+    update: async () => {},
+    addEventListener: () => {}
+  };
+  let renderCount = 0;
+
+  const ctx = {
+    APP_VERSION: '2.5',
+    APP_BUILD: 'psychoasis-pwa-2.5',
+    S: { userId: 'u_res_1', residents: [{ id: 'u_res_1', role: 'resident', displayName: 'Dr Res' }] },
+    ui: { appUpdateBanner: false, appUpdateModal: false, appUpdateWarnConfirm: false, wsPopupItems: [] },
+    route: { page: 'home', id: null },
+    OA: {}, FB: {}, pending: [],
+    myOutbox: () => [],
+    typingTarget: () => false,
+    overlayOpen: () => false,
+    wsShouldBlockWithInstallGate: () => false,
+    isOfficeAdmin: () => false,
+    isIntern: () => false,
+    isNurse: () => false,
+    canAdmin: () => false,
+    canBroadcast: () => true,
+    sessionVerified: true,
+    sessionTok: 'tok-upd',
+    sb: {
+      channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+      removeChannel: () => {},
+      rpc: async (fn) => {
+        if (fn === 'ward_popup_inbox') {
+          return {
+            data: {
+              ok: true,
+              items: [{
+                id: 'pop_sig_1', kind: 'notice', theme: 'auto', title: 'Notice', body: 'Hi',
+                is_live: true, active: true, updated_at: '2026-12-28T10:00:00Z',
+                dismissed_at: '2026-12-28T10:01:00Z', seen_at: '2026-12-28T10:00:30Z'
+              }]
+            },
+            error: null
+          };
+        }
+        return { data: { ok: true }, error: null };
+      }
+    },
+    user: () => ({ id: 'u_res_1', role: 'resident', displayName: 'Dr Res' }),
+    ico: () => '<ico/>',
+    esc: (s) => String(s ?? ''),
+    stamp: () => '28 Dec',
+    go: () => {},
+    toast: () => {},
+    setBusy: () => {},
+    render: () => { renderCount++; },
+    flushPending: async () => {},
+    sessionStorage: {
+      getItem: (k) => (ssMap.has(k) ? ssMap.get(k) : null),
+      setItem: (k, v) => ssMap.set(k, String(v)),
+      removeItem: (k) => ssMap.delete(k)
+    },
+    localStorage: {
+      getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+      setItem: (k, v) => lsMap.set(k, String(v)),
+      removeItem: (k) => lsMap.delete(k)
+    },
+    location: { protocol: 'https:', reload: () => { reloadCalled = true; } },
+    navigator: {
+      onLine: true,
+      serviceWorker: {
+        controller: {},
+        getRegistration: async () => reg,
+        addEventListener: (ev, fn) => { if (ev === 'controllerchange') swListeners.push(fn); }
+      }
+    },
+    fetch: async () => ({ ok: true, json: async () => ({ version: '2.6', build: 'psychoasis-pwa-2.6' }) }),
+    AbortController: class { abort() {} },
+    Date, Math, Promise, Set, Array, Object, Number, String, JSON,
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; },
+    clearTimeout
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(
+    html.slice(updStart, updEnd) + '\n' + html.slice(popStart, popEnd) +
+    '\nObject.assign(this, { wsCheckForUpdates, wsDismissUpdatePrompt, wsApplyAppUpdate, wsUpdateState, wsLoadPopups, wsPopupReset });',
+    ctx
+  );
+
+  // 1. Auto check finds 2.6 -> dismiss with "Later" -> simulated reload keeps snooze active!
+  await ctx.wsCheckForUpdates();
+  assert.equal(ctx.ui.appUpdateModal, true);
+  ctx.wsDismissUpdatePrompt();
+  assert.equal(ctx.ui.appUpdateModal, false);
+  assert.equal(ctx.ui.appUpdateBanner, false);
+
+  ctx.ui.appUpdate = null;
+  ctx.ui.appUpdateModal = false;
+  ctx.ui.appUpdateBanner = false;
+  await ctx.wsCheckForUpdates({ manual: false });
+  // Trigger bypass debounce by resetting _wsUpdateLastCheckAt
+  vm.runInContext('_wsUpdateLastCheckAt = 0;', ctx);
+  await ctx.wsCheckForUpdates();
+  assert.equal(ctx.ui.appUpdateModal, false, 'Snoozed version must not re-open automatically after reload in same session');
+  assert.equal(ctx.ui.appUpdateBanner, false, 'Snoozed version must not show banner automatically after reload');
+  assert.equal(ctx.wsUpdateState().hasUpdate, true, 'About page must still know an update is available');
+
+  // Manual check clears snooze and opens modal
+  await ctx.wsCheckForUpdates({ manual: true });
+  assert.equal(ctx.ui.appUpdateModal, true);
+
+  // 2. wsApplyAppUpdate awaits reg.installing -> reg.waiting -> SKIP_WAITING -> reload
+  const applyP = ctx.wsApplyAppUpdate(false);
+  setTimeout(() => {
+    reg.installing = null;
+    reg.waiting = waitingWorker;
+    installingWorker.state = 'installed';
+    instListeners.forEach((fn) => fn());
+  }, 20);
+  await applyP;
+  assert.equal(skipWaitingCalled, true, 'wsApplyAppUpdate must await installing SW and send SKIP_WAITING');
+  assert.equal(reloadCalled, true, 'wsApplyAppUpdate must reload after activating SW');
+
+  // 3. wsPopupReset clears _wsPopupSig so login reload re-renders bell button for dismissed popups
+  await ctx.wsLoadPopups({ force: true });
+  const beforeResetRenders = renderCount;
+  ctx.wsPopupReset();
+  await ctx.wsLoadPopups({ force: true });
+  assert.ok(renderCount > beforeResetRenders, 'wsLoadPopups after wsPopupReset must call render() even when popup items are dismissed');
 });

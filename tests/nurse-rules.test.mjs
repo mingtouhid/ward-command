@@ -86,6 +86,8 @@ const {
   bdftParseSpaceSeparatedBeds,
   bdftTokenAtCursor,
   bdftSuggestBeds,
+  bdftPrepareBedSearch,
+  bdftMatchBedSearch,
   bdftNormDoctorName,
   bdftDocInitials,
   bdftCanonicalBatch,
@@ -2555,17 +2557,42 @@ test('Nurse medication action popover uses Temporarily withdraw, compact anchore
   assert.equal(testCtx.ui.confirm.ok, 'Temporarily withdraw');
 
   nurseFlag = false;
+  testCtx.window.innerWidth = 390;
+  testCtx.document.documentElement.clientWidth = 390;
+  let wsPopBox = {
+    offsetWidth: 218,
+    offsetHeight: 164,
+    style: {},
+  };
+  let wsSheetNode = {
+    classList: { contains: (c) => c === 'ws-med-popover' },
+    querySelector: (sel) => (sel.includes('ws-med-pop-box') ? wsPopBox : null),
+  };
+  const origGetById = testCtx.document.getElementById;
+  triggerRect = { left: 310, top: 240, right: 338, bottom: 266, width: 28, height: 26 };
   testCtx.r146MedMenu('o-act', mockTrigger);
   assert.ok(!testCtx.ui.sheet.includes('nurse-med-popover'));
-  assert.ok(testCtx.ui.sheet.includes('>Pause<'));
+  assert.ok(testCtx.ui.sheet.includes('ws-med-popover') && testCtx.ui.sheet.includes('ws-med-pop-box'));
+  assert.ok(testCtx.ui.sheet.includes('>Pause<') && testCtx.ui.sheet.includes('>Edit<') && testCtx.ui.sheet.includes('>Stop<'));
+  assert.ok(!testCtx.ui.sheet.includes('>Close<'));
+  assert.equal(testCtx.ui.nuMedAnchor.oid, 'o-act');
+  testCtx.document.getElementById = (id) => (id === 'r146MedSheet' ? wsSheetNode : origGetById(id));
+  testCtx.nursePlaceMedMenu();
+  assert.equal(wsPopBox.style.left, '120px'); // 338 - 218
+  assert.equal(wsPopBox.style.top, '272px'); // 266 + 6
+  assert.match(wsPopBox.style.transformOrigin, /^\d+px 0px$/);
+  testCtx.document.getElementById = origGetById;
+
   testCtx.holdMed('o-act');
   assert.equal(testCtx.ui.confirm.title, 'Pause medication');
   assert.equal(testCtx.ui.confirm.ok, 'Pause');
 
-  // 6. Nurse MAR & SOS trigger buttons pass `this` and `data-med-more`, and r151After invokes nursePlaceMedMenu
+  // 6. Nurse MAR/SOS & Resident Med trigger buttons pass `this` and `data-med-more`, and r151After invokes nursePlaceMedMenu
   assert.match(html, /data-med-more="\$\{esc\(o\.id\)\}" aria-label="Manage \$\{esc\(o\.drug\)\}" onclick="r146MedMenu\('\$\{o\.id\}',this\)"/);
+  assert.match(html, /data-med-more="\$\{esc\(o\.id\)\}" type="button" aria-label="Actions for \$\{esc\(o\.drug\)\}" title="Pause, edit or stop" onclick="r146MedMenu\('\$\{o\.id\}',this\)"/);
   assert.match(html, /function r151After\(\)[\s\S]{0,200}nursePlaceMedMenu\(\)/);
   assert.match(html, /html\.ws-nurse \.sheet\.nurse-med-popover \.box\.nurse-med-pop-box/);
+  assert.match(html, /\.sheet\.ws-med-popover \.box\.ws-med-pop-box/);
 });
 
 test('Nurse round rows show Given and Not given, and Not given opens anchored reason-selection popup', () => {
@@ -2878,8 +2905,9 @@ test('Nurse Scheduled Medications MAR chart adapts cleanly to narrow mobile widt
 });
 
 test('Nurse header hides display name from greeting and renders generic nurse profile avatar', () => {
+  const ovMatch = html.match(/function appOverlaysHtml\(mode\)\{[\s\S]*?\n\}/);
   const fnMatch = html.match(/function nurseShell\(inner\)\{[\s\S]*?\n\}/);
-  assert.ok(fnMatch, 'nurseShell must exist in index.html');
+  assert.ok(ovMatch && fnMatch, 'appOverlaysHtml and nurseShell must exist in index.html');
   const testCtx = {
     esc: (s) => String(s ?? ''),
     user: () => ({ id: 'n1', username: 'sister', displayName: 'Sister', role: 'nurse' }),
@@ -2892,6 +2920,9 @@ test('Nurse header hides display name from greeting and renders generic nurse pr
     greet: () => 'Good morning',
     homeSyncSlot: () => '<span id="home-sync"></span>',
     nurseNavHtml: () => '<nav></nav>',
+    wsUpdateConfirmOverlay: () => '',
+    wsAnnouncementOverlay: () => '',
+    wsPopupHistoryOverlay: () => '',
     stampSheetEnter: (s) => s,
     pickOverlay: () => '',
     confirmOverlay: () => '',
@@ -2900,7 +2931,7 @@ test('Nurse header hides display name from greeting and renders generic nurse pr
     ui: {},
   };
   vm.createContext(testCtx);
-  vm.runInContext(fnMatch[0], testCtx);
+  vm.runInContext(ovMatch[0] + '\n' + fnMatch[0], testCtx);
 
   const out = testCtx.nurseShell('<div>Body</div>');
   assert.ok(out.includes('nurse-home-avatar'));
@@ -3101,6 +3132,7 @@ test('Add drug modal provides clean header, inline 1-tap route/frequency/dose pi
     html.match(/const WS_MED_QUICK_ROUTES=[^\n]+/)?.[0],
     html.match(/const WS_MED_QUICK_FREQS=[^\n]+/)?.[0],
     html.match(/function wsMedDoseChipsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedRfPillsHtml\([\s\S]*?\n\}/)?.[0],
     html.match(/function wsMedPickDose\([\s\S]*?\n\}/)?.[0],
     html.match(/function wsMedSyncSheetUi\([\s\S]*?\n\}/)?.[0],
     html.match(/function wsMedSyncSheetExtras\([\s\S]*?\n\}/)?.[0],
@@ -3190,7 +3222,7 @@ test('Add drug modal provides clean header, inline 1-tap route/frequency/dose pi
     { drug: testCtx.S.orders[0].drug, dose: testCtx.S.orders[0].dose, route: testCtx.S.orders[0].route, freq: testCtx.S.orders[0].freq },
     { drug: 'Inj. Thiamine', dose: '100mg', route: 'IM', freq: 'BD' }
   );
-  assert.match(html, /html\.ws-nurse:not\(\.ws-resident-tablet\) \.sheet\.ws-med-form-sheet/);
+  assert.match(html, /html:not\(\.ws-resident-tablet\) \.sheet\.ws-med-form-sheet/);
 
   // 4. Custom frequency popup opened from Add drug omits duplicate OD/BD/TDS/QID/HS & shows open taper grid + other schedules
   const freqSnips = [
@@ -3351,7 +3383,7 @@ test('Nurse patient card header places bed, name, age/sex, and Chart button in r
   assert.match(html, /\.nurse-rcard-dx\{margin:0;width:100%;/);
 });
 
-test('Non-nurse roles preserve legacy sync copy, unrestricted charting, Add drug modal, pickers, and MAR edit sheet', () => {
+test('Non-nurse roles preserve legacy sync copy, unrestricted charting, and MAR edit sheet while sharing unified Add drug modal & clean pickers', () => {
   // 1. Sync status for non-nurse returns Live / Ready / Synced just now
   const syncSnips = [
     html.match(/function liveOutboxCount\(\)[^\n]+/)?.[0],
@@ -3466,13 +3498,14 @@ test('Non-nurse roles preserve legacy sync copy, unrestricted charting, Add drug
   assert.ok(marCtx.ui.sheet.includes('nurse-ex-sheet'), 'Non-nurse keeps legacy dose edit sheet');
   assert.ok(!marCtx.ui.sheet.includes('nurse-ex-edit-popover'), 'Non-nurse must not receive nurse compact dose popover');
 
-  // 3. Add drug modal & custom frequency / route pickers for non-nurse
+  // 3. Add drug modal & custom frequency / route pickers unlocked for Residents & Admins too
   const formSnips = [
     html.match(/const esc=s=>[^\n]+/)?.[0],
     html.match(/const WS_MED_QUICK_ROUTES=[^\n]+/)?.[0],
     html.match(/const WS_MED_QUICK_FREQS=[^\n]+/)?.[0],
+    html.match(/function wsMedDoseChipsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedRfPillsHtml\([\s\S]*?\n\}/)?.[0],
     html.match(/function medInputsGridHtml\([\s\S]*?\n\}/)?.[0],
-    html.match(/function legacyMedSheetHtml\([\s\S]*?\n\}/)?.[0],
     html.match(/function medSheetHtml\([\s\S]*?\n\}/)?.[0],
     html.match(/function freqPickDraftInit\([\s\S]*?\n\}/)?.[0],
     html.match(/function freqEmptyGridRow\(\)\{[^\n]+\}/)?.[0],
@@ -3489,15 +3522,17 @@ test('Non-nurse roles preserve legacy sync copy, unrestricted charting, Add drug
       fields: { md: '', mds: '', mroute: 'PO', mfreq: 'BD' },
       pickDefs: { mfreq: { rows: [['OD', 'OD'], ['BD', 'BD']], title: 'Frequency', freq: true, customOnly: true }, mroute: { rows: [['PO', 'PO'], ['IM', 'IM']], title: 'Route', cleanSheet: true } },
     },
+    patient: () => ({ id: 'p1', name: 'Ranjay Sundi' }),
+    bedNoOf: () => 'D-01',
+    findMedEntryForDose: () => ({ name: 'Tab. Lorazepam', doses: ['1mg', '2mg'] }),
+    labelOf: (rows, v) => ((rows || []).find((r) => r[0] === v) || [])[1] || '—',
+    freqLabel: (f) => String(f || ''),
+    freqIsCustom: (f) => !['OD', 'BD', 'TDS', 'QID', 'HS', 'SOS', 'STAT'].includes(f),
     val: (id) => formCtx.ui.fields[id] || '',
-    picker: (id, rows, cur, title) => {
-      formCtx.ui.pickDefs[id] = { rows, title, freq: id.includes('freq') };
-      return `<button id="${id}" data-val="${cur}">${title}</button>`;
-    },
     snapshotMedInputs: () => {},
     freqParts: () => ({ reg: 'BD', custom: '', cust: false, other: [] }),
     freqCustomOf: () => '',
-    freqCustomPickHtml: () => 'NURSE_CUSTOM',
+    freqCustomPickHtml: () => 'UNIFIED_CUSTOM_FREQ',
     freqPickHtml: () => 'OLD_FULL_MENU',
     pickGridCols: () => 2,
     toast: () => {},
@@ -3506,20 +3541,19 @@ test('Non-nurse roles preserve legacy sync copy, unrestricted charting, Add drug
   vm.createContext(formCtx);
   vm.runInContext(formSnips.join('\n'), formCtx);
 
-  const legacyMedHtml = formCtx.medSheetHtml('p1');
-  assert.ok(legacyMedHtml.includes('<b>Medication</b>'));
-  assert.ok(legacyMedHtml.includes('placeholder="Drug"') && legacyMedHtml.includes('placeholder="Dose"'));
-  assert.ok(!legacyMedHtml.includes('ws-med-dose-chips'));
-  assert.ok(!legacyMedHtml.includes('Add medication'));
+  const residentMedHtml = formCtx.medSheetHtml('p1');
+  assert.ok(residentMedHtml.includes('ws-med-form') && residentMedHtml.includes('Add medication'));
+  assert.ok(residentMedHtml.includes('placeholder="Search drug…"') && residentMedHtml.includes('placeholder="Dose (e.g. 500mg)"'));
+  assert.ok(residentMedHtml.includes('ws-med-dose-chips') && residentMedHtml.includes("wsMedQuickPick('mfreq','BD')"));
 
   formCtx.openPick('mfreq');
-  assert.equal(formCtx.ui.pick.customOnly, false);
+  assert.equal(formCtx.ui.pick.customOnly, true);
   const resFreqOverlay = formCtx.pickOverlay();
-  assert.ok(resFreqOverlay.includes('OLD_FULL_MENU') && !resFreqOverlay.includes('wsCustomFreqPick'));
+  assert.ok(resFreqOverlay.includes('wsCustomFreqPick') && resFreqOverlay.includes('UNIFIED_CUSTOM_FREQ'));
 
   formCtx.openPick('mroute');
-  assert.equal(formCtx.ui.pick.cleanSheet, false);
-  assert.ok(!formCtx.pickOverlay().includes('ws-pick-clean'));
+  assert.equal(formCtx.ui.pick.cleanSheet, true);
+  assert.ok(formCtx.pickOverlay().includes('ws-pick-clean'));
 
   // 4. Clinical snapView and CSS stay free of global nurse leaks
   const snapFn = html.match(/function snapView\(\)\{[\s\S]*?\n\}\nfunction nurse/)?.[0] || html.match(/function snapView\(\)\{[\s\S]*?\n\}/)?.[0];
@@ -3586,4 +3620,1595 @@ test('Pack A Clinical Duotone icon suite covers all More items & subitems while 
       assert.ok(el.includes('stroke="none"') || el.includes('stroke="currentColor"'), `Fill shape in #icon-${sid} must set explicit stroke="none" or stroke="currentColor": ${el}`);
     }
   }
+});
+
+test('Patient search bed translator resolves shorthand, hashtags, prefixes, sections, and inactive beds', () => {
+  const sampleSections = [
+    { id: 'sec_m', name: 'Male Ward', sortOrder: 1, active: true },
+    { id: 'sec_f', name: 'Female Ward', sortOrder: 2, active: true },
+    { id: 'sec_i', name: 'Isolation', sortOrder: 3, active: true },
+    { id: 'sec_pc', name: 'Paying Cabin', sortOrder: 4, active: true },
+    { id: 'sec_d', name: 'De-addiction', sortOrder: 5, active: true },
+    { id: 'sec_e', name: 'E Ward', sortOrder: 6, active: true }
+  ];
+  const sampleBeds = [
+    { id: 'b_m01', no: 'M-01', sectionId: 'sec_m', active: true },
+    { id: 'b_m02', no: 'M-02', sectionId: 'sec_m', active: true },
+    { id: 'b_m20', no: 'M-20', sectionId: 'sec_m', active: true },
+    { id: 'b_mx05', no: 'MX-05', sectionId: 'sec_m', active: false },
+    { id: 'b_f25', no: 'F-25', sectionId: 'sec_f', active: true },
+    { id: 'b_iso26', no: 'Iso-26', sectionId: 'sec_i', active: true },
+    { id: 'b_pc01', no: 'PC-01', sectionId: 'sec_pc', active: true },
+    { id: 'b_d03', no: 'D-03', sectionId: 'sec_d', active: true },
+    { id: 'b_e28', no: 'E-28', sectionId: 'sec_e', active: true }
+  ];
+
+  // Exact shorthand translations (including spaces, hyphens, #, and "bed" prefix)
+  for (const [q, expectedBed, expectedLabel] of [
+    ['m2', sampleBeds[1], 'M-02'],
+    ['M 02', sampleBeds[1], 'M-02'],
+    ['#m2', sampleBeds[1], 'M-02'],
+    ['bed m2', sampleBeds[1], 'M-02'],
+    ['bed: #M-02', sampleBeds[1], 'M-02'],
+    ['male2', sampleBeds[1], 'M-02'],
+    ['#f25', sampleBeds[4], 'F-25'],
+    ['female 25', sampleBeds[4], 'F-25'],
+    ['i26', sampleBeds[5], 'Iso-26'],
+    ['iso26', sampleBeds[5], 'Iso-26'],
+    ['p1', sampleBeds[6], 'PC-01'],
+    ['cabin1', sampleBeds[6], 'PC-01'],
+    ['paying 1', sampleBeds[6], 'PC-01'],
+    ['ddc3', sampleBeds[7], 'D-03'],
+    ['ddc 3', sampleBeds[7], 'D-03'],
+    ['ew28', sampleBeds[8], 'E-28']
+  ]) {
+    const meta = bdftPrepareBedSearch(q, sampleBeds, sampleSections);
+    assert.equal(meta.resolvedCode, expectedBed.no, `Query "${q}" should resolve to ${expectedBed.no}`);
+    assert.equal(meta.translatedLabel, expectedLabel, `Query "${q}" should surface translatedLabel ${expectedLabel}`);
+    assert.equal(bdftMatchBedSearch(expectedBed, meta, sampleSections), true, `Query "${q}" must match ${expectedBed.no}`);
+    assert.equal(bdftMatchBedSearch(sampleBeds[0], meta, sampleSections), false, `Query "${q}" must not match M-01`);
+  }
+
+  // Exact canonical code produces no redundant arrow translation label
+  const exactMeta = bdftPrepareBedSearch('M-02', sampleBeds, sampleSections);
+  assert.equal(exactMeta.resolvedCode, 'M-02');
+  assert.equal(exactMeta.translatedLabel, '');
+  assert.equal(bdftMatchBedSearch(sampleBeds[1], exactMeta, sampleSections), true);
+  assert.equal(bdftMatchBedSearch(sampleBeds[2], exactMeta, sampleSections), false);
+
+  // Shorthand "m2" matches M-02 without flooding M-20, while "m20" resolves cleanly to M-20
+  const m2Meta = bdftPrepareBedSearch('m2', sampleBeds, sampleSections);
+  assert.equal(bdftMatchBedSearch(sampleBeds[2], m2Meta, sampleSections), false);
+  const m20Meta = bdftPrepareBedSearch('m20', sampleBeds, sampleSections);
+  assert.equal(bdftMatchBedSearch(sampleBeds[2], m20Meta, sampleSections), true);
+
+  // Multi-letter ward/alias queries match without false-matching Female on "male" or on 2-letter non-aliases
+  const ddcMeta = bdftPrepareBedSearch('ddc', sampleBeds, sampleSections);
+  assert.equal(bdftMatchBedSearch(sampleBeds[7], ddcMeta, sampleSections), true);
+  assert.equal(bdftMatchBedSearch(sampleBeds[1], ddcMeta, sampleSections), false);
+
+  const maleMeta = bdftPrepareBedSearch('male', sampleBeds, sampleSections);
+  assert.equal(bdftMatchBedSearch(sampleBeds[1], maleMeta, sampleSections), true);
+  assert.equal(bdftMatchBedSearch(sampleBeds[4], maleMeta, sampleSections), false);
+
+  const feMeta = bdftPrepareBedSearch('fe', sampleBeds, sampleSections);
+  assert.equal(bdftMatchBedSearch(sampleBeds[4], feMeta, sampleSections), false);
+
+  // Inactive and historical structural fallback match historical bed strings, never "—"
+  const inactMeta = bdftPrepareBedSearch('mx5', sampleBeds, sampleSections);
+  assert.equal(inactMeta.inactiveCode, 'MX-05');
+  assert.equal(bdftMatchBedSearch('MX-05', inactMeta, sampleSections), true);
+  assert.equal(bdftMatchBedSearch('—', inactMeta, sampleSections), false);
+
+  const histMeta = bdftPrepareBedSearch('z99', sampleBeds, sampleSections);
+  assert.equal(bdftMatchBedSearch('Z-99', histMeta, sampleSections), true);
+  assert.equal(bdftMatchBedSearch('M-02', histMeta, sampleSections), false);
+});
+
+test('Patient search views across Resident, Intern, Nurse, Tasks, Activity, Observation, and Discharges translate bed numbers', () => {
+  const extractFn = (name) => {
+    const m = html.match(new RegExp(`function ${name}\\([^)]*\\)\\{[\\s\\S]*?\\n\\}`));
+    assert.ok(m, `Function ${name} must exist in index.html`);
+    return m[0];
+  };
+
+  const sections = [
+    { id: 'sec_m', name: 'Male Ward', sortOrder: 1, active: true },
+    { id: 'sec_f', name: 'Female Ward', sortOrder: 2, active: true },
+    { id: 'sec_i', name: 'Isolation', sortOrder: 3, active: true },
+    { id: 'sec_pc', name: 'Paying Cabin', sortOrder: 4, active: true },
+    { id: 'sec_d', name: 'De-addiction', sortOrder: 5, active: true }
+  ];
+  const beds = [
+    { id: 'b_m01', no: 'M-01', sectionId: 'sec_m', active: true, patientId: 'p1' },
+    { id: 'b_m02', no: 'M-02', sectionId: 'sec_m', active: true, patientId: 'p2' },
+    { id: 'b_m03', no: 'M-03', sectionId: 'sec_m', active: true, patientId: null },
+    { id: 'b_m20', no: 'M-20', sectionId: 'sec_m', active: true, patientId: 'p7' },
+    { id: 'b_mx05', no: 'MX-05', sectionId: 'sec_m', active: false, patientId: null },
+    { id: 'b_f25', no: 'F-25', sectionId: 'sec_f', active: true, patientId: 'p3' },
+    { id: 'b_iso26', no: 'Iso-26', sectionId: 'sec_i', active: true, patientId: 'p4' },
+    { id: 'b_pc01', no: 'PC-01', sectionId: 'sec_pc', active: true, patientId: 'p5' },
+    { id: 'b_d03', no: 'D-03', sectionId: 'sec_d', active: true, patientId: 'p6' }
+  ];
+  const patients = [
+    { id: 'p1', name: 'Arjun Das', hospitalNo: 'H-101', mrdNo: '', diagnosis: 'Mania', admittedAt: '2026-12-01T06:00:00Z', status: 'admitted' },
+    { id: 'p2', name: 'Bikash Roy', hospitalNo: 'H-102', mrdNo: '', diagnosis: 'Psychosis', admittedAt: '2026-12-02T06:00:00Z', status: 'admitted' },
+    { id: 'p3', name: 'Chitra Sen', hospitalNo: 'H-103', mrdNo: '', diagnosis: 'Depression', admittedAt: '2026-12-03T06:00:00Z', status: 'admitted' },
+    { id: 'p4', name: 'Dev Bora', hospitalNo: 'H-104', mrdNo: '', diagnosis: 'Delirium', admittedAt: '2026-12-04T06:00:00Z', status: 'observation' },
+    { id: 'p5', name: 'Esha Ali', hospitalNo: 'H-105', mrdNo: '', diagnosis: 'OCD', admittedAt: '2026-12-05T06:00:00Z', status: 'admitted' },
+    { id: 'p6', name: 'Farhan Khan', hospitalNo: 'H-106', mrdNo: '', diagnosis: 'Alcohol withdrawal', admittedAt: '2026-12-06T06:00:00Z', status: 'admitted' },
+    { id: 'p7', name: 'Gopal Nath', hospitalNo: 'P104', mrdNo: '', diagnosis: 'Schizophrenia', admittedAt: '2026-12-06T08:00:00Z', status: 'admitted' },
+    { id: 'p_dis', name: 'Hari Kalita', hospitalNo: 'H-090', mrdNo: '', diagnosis: 'BPAD', admittedAt: '2026-11-20T06:00:00Z', dischargedAt: '2026-12-05T10:00:00Z', dischargeMode: 'advice', dischargeOutcome: 'improved', status: 'discharged' },
+    { id: 'p_obs_prev', name: 'Indira Devi', hospitalNo: 'H-091', mrdNo: '', diagnosis: 'Acute stress', admittedAt: '2026-11-25T06:00:00Z', dischargedAt: '2026-11-26T10:00:00Z', dischargeMode: 'advice', dischargeOutcome: 'improved', status: 'discharged' }
+  ];
+
+  const vCtx = {
+    Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, JSON,
+    BACK_ICON: '<svg/>',
+    TAGS: [],
+    DISCHARGE_MODES: [['advice', 'On advice']],
+    DISCHARGE_OUTCOMES: [['improved', 'Improved']],
+    ADMIT_REASONS: [],
+    DIS_WIZ_STEPS: [{ id: 1, title: 'Step 1' }],
+    S: {
+      userId: 'u1',
+      sections,
+      beds,
+      patients,
+      snaps: {},
+      vitals: [],
+      orders: [{ id: 'o1', pid: 'p2', drug: 'Olanzapine', stop: null }],
+      doses: [],
+      tasks: [{ id: 't1', pid: 'p2', title: 'Check Lithium', detail: '', pri: 'high', status: 'open', to: 'u1', by: 'u1', at: '2026-12-07T06:00:00Z' }],
+      events: [{ id: 'e1', pid: 'p6', title: 'CIWA scored', by: 'u1', actorName: 'Dr U', at: '2026-12-07T06:00:00Z' }],
+      assignments: [{ id: 'a1', patientId: 'p_dis', bedId: 'b_mx05', at: '2026-11-20T06:00:00Z', released: '2026-12-05T10:00:00Z' }],
+      obsStays: [{ id: 'obs1', pid: 'p_obs_prev', bedId: 'b_m02', outcome: 'disposed', at: '2026-11-25T06:00:00Z', endedAt: '2026-11-26T10:00:00Z' }],
+      internTasks: []
+    },
+    ui: { q: '', iq: '', nuQ: '', disQ: '', obsPrevQ: '', tq: '', aq: '', tfilter: 'open', akind: 'all', ctab: 'out', disListOnly: true, obsTab: 'prev' },
+    route: { page: 'patients', id: null },
+    nav: { root: 'patients', stack: [] },
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    escAttr: (s) => String(s ?? ''),
+    patient: (id) => patients.find((p) => p.id === id) || null,
+    onWard: (id) => { const p = patients.find((x) => x.id === id); return !!(p && p.status === 'admitted'); },
+    bedObj: (pid) => beds.find((b) => b.patientId === pid),
+    bedOf: (pid) => { const b = beds.find((x) => x.patientId === pid); return b ? b.no : '—'; },
+    bedNoOf: (pid) => { const b = beds.find((x) => x.patientId === pid); return b ? String(b.no) : ''; },
+    lastBedObj: (pid) => {
+      const cur = beds.find((x) => x.patientId === pid);
+      if (cur) return cur;
+      const asg = vCtx.S.assignments.find((a) => a.patientId === pid);
+      if (asg) return beds.find((x) => x.id === asg.bedId) || null;
+      const st = vCtx.S.obsStays.find((s) => s.pid === pid);
+      return st ? beds.find((x) => x.id === st.bedId) || null : null;
+    },
+    lastBedNo: (pid) => { const b = vCtx.lastBedObj(pid); return b ? b.no : '—'; },
+    onBed: (b) => (b && b.patientId ? patients.find((p) => p.id === b.patientId) || null : null),
+    occupied: () => beds.filter((b) => b.active && b.patientId),
+    unplacedPatients: () => [],
+    patientCard: (p, b) => `<div data-pid="${p.id}" data-bed="${b ? b.no : ''}">${p.name}</div>`,
+    sectionLabel: (s) => s,
+    normMrd: (s) => String(s || ''),
+    tagSearchIds: () => [],
+    hasSnapTag: () => false,
+    ectPlan: () => null,
+    restrainHeld: () => false,
+    isDelirium: () => false,
+    isConsultant: () => false,
+    canWrite: () => true,
+    r146Active: () => patients.filter((p) => p.status !== 'discharged').map((p) => ({ p, b: vCtx.bedObj(p.id) })),
+    r146PF: () => true,
+    r146IsMine: () => false,
+    r146IsFlagged: () => false,
+    r146IsDue: () => false,
+    r17Ops: () => [],
+    r17IstDay: () => '2026-12-07',
+    r17VitalsBoard: (people) => ({ rows: people.map((p) => ({ pid: p.id, name: p.name, bed: p.bed })), due: 0, done: 0, filteredEmpty: false }),
+    r17InternTasksHtml: () => '',
+    r17VisibleInternTasks: () => [],
+    r17TaskFromRow: (r) => r,
+    rname: () => 'Dr U',
+    pairRestrainEvents: () => [],
+    eventKind: () => 'note',
+    recDelEventInfo: () => null,
+    colorSafe: () => '#94a3b8',
+    kindLabel: () => 'Note',
+    rel: () => '1m ago',
+    fmt: (s) => String(s || ''),
+    localStamp: () => '2026-12-07 10:00',
+    emptyBeds: () => beds.filter((b) => b.active && !b.patientId),
+    openObsStays: () => [],
+    obsOnlyDischarge: () => false,
+    labelOf: (_rows, id) => id,
+    transferReferralOf: () => null,
+    recentDischargeGroups: (list) => [{ title: 'Recent', items: list }],
+    disWizClampStep: (s) => s,
+    disDefaultTreat: () => 'conservative',
+    disMedsReset: () => {}
+  };
+
+  const snips = [
+    html.match(/\/\* BDFT_RULES_START[\s\S]*?\/\* BDFT_TRANSLATOR_END \*\//)?.[0],
+    extractFn('patientListHasFilters'),
+    extractFn('patientFilterPill'),
+    extractFn('patientsView'),
+    extractFn('r17HomeBoard'),
+    extractFn('internSortedList'),
+    extractFn('nurseSortedPatients'),
+    extractFn('tasksView'),
+    extractFn('activityView'),
+    extractFn('censusView'),
+    extractFn('observeView')
+  ];
+  assert.ok(snips.every(Boolean), 'All patient search views and BDFT translator must extract cleanly');
+  vm.createContext(vCtx);
+  vm.runInContext(snips.join('\n'), vCtx);
+
+  // 1. Primary patientsView + patientFilterPill
+  vCtx.ui.q = 'm2 ';
+  let out = vCtx.patientsView();
+  assert.ok(out.includes('data-pid="p2"') && !out.includes('data-pid="p1"') && !out.includes('data-pid="p7"'), 'patientsView("m2 ") must match M-02 only');
+  assert.ok(out.includes('Search: m2 → M-02'), 'patientFilterPill must show m2 → M-02');
+
+  vCtx.ui.q = '#f25';
+  out = vCtx.patientsView();
+  assert.ok(out.includes('data-pid="p3"') && !out.includes('data-pid="p2"'));
+  assert.ok(out.includes('Search: #f25 → F-25'));
+
+  vCtx.ui.q = 'ddc3';
+  out = vCtx.patientsView();
+  assert.ok(out.includes('data-pid="p6"'));
+  assert.ok(out.includes('Search: ddc3 → D-03'));
+
+  vCtx.ui.q = 'i26';
+  out = vCtx.patientsView();
+  assert.ok(out.includes('data-pid="p4"'));
+  assert.ok(out.includes('Search: i26 → Iso-26'));
+
+  // Searching "p1" matches both PC-01 (p5) via bed translation AND Hospital No P104 (p7) via text
+  vCtx.ui.q = 'p1';
+  out = vCtx.patientsView();
+  assert.ok(out.includes('data-pid="p5"') && out.includes('data-pid="p7"'), 'patientsView("p1") must match PC-01 and P104');
+
+  // Empty active bed and inactive bed show helpful messages
+  vCtx.ui.q = 'm3';
+  out = vCtx.patientsView();
+  assert.ok(out.includes('Bed <b>M-03</b> is currently empty.'));
+  vCtx.ui.q = 'mx5';
+  out = vCtx.patientsView();
+  assert.ok(out.includes('Bed <b>MX-05</b> is inactive in Ward Setup.'));
+
+  // 2. Intern Home Vitals & Intern Reports search
+  const ib = vCtx.r17HomeBoard('m2');
+  assert.deepEqual(Array.from(ib.rows.map((r) => r.pid)), ['p2']);
+  assert.deepEqual(Array.from(vCtx.internSortedList('ddc3').map((p) => p.id)), ['p6']);
+  assert.deepEqual(Array.from(vCtx.internSortedList('iso26').map((p) => p.id)), ['p4']);
+
+  // 3. Nurse Round & Charts search (bed shorthand + drug still works)
+  assert.deepEqual(Array.from(vCtx.nurseSortedPatients('m2').map((p) => p.id)), ['p2']);
+  assert.deepEqual(Array.from(vCtx.nurseSortedPatients('p1').map((p) => p.id)), ['p7', 'p5']);
+  assert.deepEqual(Array.from(vCtx.nurseSortedPatients('olanzapine').map((p) => p.id)), ['p2']);
+
+  // 4. Tasks, Activity, Recent Discharges, Previous Observations
+  vCtx.ui.tq = 'm2';
+  assert.ok(vCtx.tasksView().includes('Check Lithium'));
+  vCtx.ui.aq = 'ddc3';
+  assert.ok(vCtx.activityView().includes('CIWA scored'));
+  vCtx.ui.disQ = 'mx5';
+  assert.ok(vCtx.censusView().includes('Hari Kalita'));
+  vCtx.ui.obsPrevQ = 'm2';
+  assert.ok(vCtx.observeView().includes('Indira Devi'));
+});
+
+test('Vitals chart renders all 5 vital graphs, autonomic Temp+PR overlay, crosshair scrub inspector, and mobile Cards vs Table filters', () => {
+  const vcBlock = html.match(/\/\* VC_CHART_START \*\/([\s\S]*?)\/\* VC_CHART_END \*\//)?.[1];
+  const vitRulesBlock = html.match(/const VIT_RULES=\{[\s\S]*?function vitalsPendingId\(id\)\{[^\n]+\}/)?.[0];
+  assert.ok(vcBlock, 'VC_CHART block must exist in index.html');
+  assert.ok(vitRulesBlock, 'VIT_RULES and vitalsAbn helpers must exist in index.html');
+
+  // Verify SVG label backdrop halo adapts via var(--panel) rather than hardcoded white
+  const haloCss = html.match(/\.vc-svg \.reflbl,\.vc-svg \.last\{[^}]+\}/)?.[0] || '';
+  assert.ok(haloCss.includes('stroke:var(--panel)'), 'SVG reference/last halos must use var(--panel)');
+  assert.ok(!/#fff\b/i.test(haloCss), 'SVG halos must not hardcode #fff');
+
+  const now = Date.now();
+  const isoAgo = (hours) => new Date(now - hours * 3600e3).toISOString();
+  const vcPatients = [
+    { id: 'p_dt', name: 'Pranab <script>x</script> Gogoi', status: 'admitted', admittedAt: isoAgo(72) },
+    { id: 'p_cloz', name: 'Bijoy Pegu', status: 'admitted', admittedAt: isoAgo(72) },
+    { id: 'p_empty', name: 'Empty Patient', status: 'admitted', admittedAt: isoAgo(12) }
+  ];
+  const vcVitals = [
+    { id: 'r1', pid: 'p_dt', at: isoAgo(30), sys: 120, dia: 76, pr: 78, rr: 16, spo2: 99, temp: 98.2, by: 'u1', byName: 'Intern A' },
+    { id: 'r2', pid: 'p_dt', at: isoAgo(12), sys: 154, dia: 96, pr: 118, rr: 23, spo2: 94, temp: 100.9, by: 'u2', byName: 'Intern <img onerror=1> B' },
+    { id: 'r3', pid: 'p_dt', at: isoAgo(2), sys: 132, dia: 84, pr: 92, rr: 18, spo2: 98, temp: 98.8, by: 'u1', byName: 'Intern A' },
+    { id: 'r4', pid: 'p_dt', at: isoAgo(1), sys: 130, dia: 82, pr: null, rr: 18, spo2: 98, temp: 99.7, by: 'u1', byName: 'Intern A' },
+    { id: 'c1', pid: 'p_cloz', at: isoAgo(50), sys: 116, dia: 74, pr: 82, rr: 16, spo2: 99, temp: 98.3, by: 'u1', byName: 'Intern A' }
+  ];
+  let renderCalls = 0;
+  const pendingOps = [];
+  const vcCtx = {
+    Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Intl, Infinity, isFinite,
+    window: { innerWidth: 390 },
+    S: { vitals: vcVitals, beds: [{ id: 'b1', patientId: 'p_dt', no: 'M-10' }], residents: [] },
+    ui: {},
+    route: { page: 'vchart', id: 'p_dt' },
+    pending: pendingOps,
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    rname: () => '',
+    rel: (iso) => iso,
+    patient: (id) => vcPatients.find((x) => x.id === id) || null,
+    isIntern: () => false,
+    vitalsOpen: () => {},
+    opFor: () => null,
+    syncChip: () => '<span>sync</span>',
+    go: () => {},
+    render: () => { renderCalls += 1; }
+  };
+  vm.createContext(vcCtx);
+  vm.runInContext(vitRulesBlock + '\n' + vcBlock, vcCtx);
+
+  // 1. Default mobile vchartView renders all 5 graphs, inspector strip, and Cards log
+  let htmlMobile = vcCtx.vchartView();
+  assert.ok(htmlMobile.includes('class="card vc-inspect"'), 'Mobile view must render Latest/Selected inspector card');
+  assert.ok(htmlMobile.includes('Latest reading ·'), 'Default inspector title must indicate Latest reading');
+  assert.ok(htmlMobile.includes('class="vc-mstrip"'), 'Metric focus pill strip must render');
+  for (const g of ['bp', 'pr', 'temp', 'spo2', 'rr']) {
+    assert.ok(htmlMobile.includes(`data-graph="${g}"`), `Default All 5 view must include ${g} graph`);
+  }
+  assert.ok(!htmlMobile.includes('data-graph="auto"'), 'Autonomic overlay should only appear when selected');
+  assert.ok(htmlMobile.includes('class="bp-stem') && htmlMobile.includes('class="ln2"'), 'BP chart must include dumbbell connectors and diastolic curve');
+  assert.ok(htmlMobile.includes('class="vc-lcards"'), 'Mobile view must default log format to Cards');
+  assert.ok(!htmlMobile.includes('class="vc-tbl"'), 'Mobile view should not render table while Cards is active');
+  assert.ok(!htmlMobile.includes('<img onerror=1>'), 'Recorder strings must be HTML-escaped');
+
+  // 2. Crosshair scrubbing via data-vc-pts snaps to nearest reading ID and updates inspector + graphs
+  const bpSvgPtsMatch = htmlMobile.match(/class="vc-svg bp"[^>]*data-vc-pts="([^"]+)"/);
+  assert.ok(bpSvgPtsMatch, 'BP SVG must expose data-vc-pts coordinates');
+  const pairs = bpSvgPtsMatch[1].split('|').map((s) => {
+    const i = s.lastIndexOf(':');
+    return [s.slice(0, i), Number(s.slice(i + 1))];
+  });
+  const r2Pair = pairs.find(([id]) => id === 'r2');
+  assert.ok(r2Pair, 'Reading r2 must be mapped in BP SVG coordinates');
+  assert.equal(vcCtx.vcNearestIdFromSvgX(bpSvgPtsMatch[1], r2Pair[1] + 0.4), 'r2');
+
+  vcCtx.vcSelectReading('r2', 'p_dt');
+  assert.equal(renderCalls, 1);
+  htmlMobile = vcCtx.vchartView();
+  assert.ok(htmlMobile.includes('Selected reading ·'), 'Scrubbing away from latest must update inspector label');
+  assert.ok(htmlMobile.includes('class="vc-jump"'), 'Scrubbing away from latest must expose Latest jump button');
+  assert.ok(htmlMobile.includes('154/96'), 'Scrubbed BP reading must appear in inspector/header');
+  assert.ok(htmlMobile.includes('<circle class="halo bad"'), 'Selected abnormal point must display halo ring');
+  assert.ok(htmlMobile.includes('data-vc-rid="r2"'), 'Reading r2 card must remain highlighted in log');
+
+  // 3. Autonomic Temp + PR overlay handles partial missing PR (r4 has temp without pr)
+  vcCtx.vcSetMetric('auto', 'p_dt');
+  htmlMobile = vcCtx.vchartView();
+  assert.ok(htmlMobile.includes('data-graph="auto"'), 'Metric pill auto must render Autonomic Overlay');
+  assert.ok(htmlMobile.includes('ln-auto-t') && htmlMobile.includes('ln-auto-p'), 'Autonomic overlay must plot both Temp and PR series');
+  assert.ok(!htmlMobile.includes('data-graph="spo2"'), 'Focused metric view must hide unselected graphs');
+
+  // 4. Abnormal-only log filter and Cards <-> Table toggle
+  vcCtx.vcToggleAbn('p_dt');
+  htmlMobile = vcCtx.vchartView();
+  assert.ok(htmlMobile.includes('READINGS · 2 of 4'), 'Abnormal filter must count r2 (multiple) and r4 (raised temp 99.7)');
+  assert.ok(!htmlMobile.includes('data-vc-rid="r1"'), 'Normal reading r1 must be excluded when Abnormal only is active');
+
+  vcCtx.vcSetFormat('table', 'p_dt');
+  htmlMobile = vcCtx.vchartView();
+  assert.ok(htmlMobile.includes('class="vc-tbl"'), 'Format toggle must switch to Table layout');
+
+  // 5. Tablet Results column defaults to Table with compact inspector bar & resets per patient
+  vcCtx.window.innerWidth = 1024;
+  let tabletHtml = vcCtx.wsResultsVitalsHtml(vcPatients[0]);
+  assert.ok(tabletHtml.includes('class="card snap-vitals vc-card"'), 'Tablet Results keeps top summary vitalsCardHtml');
+  assert.ok(tabletHtml.includes('class="vc-insp-bar"'), 'Tablet Results uses compact inspector bar instead of duplicate 5-cell card');
+
+  // Switching to patient p_cloz (last vitals 50h ago, only in "All" range) resets metric/filter/selection
+  const clozTablet = vcCtx.wsResultsVitalsHtml(vcPatients[1]);
+  assert.equal(vcCtx.ui.vcPid, 'p_cloz');
+  assert.equal(vcCtx.ui.vcMetric, 'all');
+  assert.equal(vcCtx.ui.vcAbnOnly, false);
+  assert.ok(clozTablet.includes('class="vc-tbl"'), 'Tablet Results must default new patient to Table format');
+  assert.ok(clozTablet.includes('One reading so far'), 'Single-reading series must show friendly hint');
+
+  // When Abnormal only is enabled on p_cloz (who has zero abnormal readings), show friendly empty log message
+  vcCtx.vcToggleAbn('p_cloz');
+  assert.ok(vcCtx.wsResultsVitalsHtml(vcPatients[1]).includes('No abnormal readings in this range.'));
+
+  // Empty patient renders clean empty-state page
+  vcCtx.route = { page: 'vchart', id: 'p_empty' };
+  assert.ok(vcCtx.vchartView().includes('No vitals recorded yet'));
+});
+
+test('Patients 3D section carousel, hidden resident filter chips, unified Notes+MSE+Scales tabs, and 3-tier FAB menu', () => {
+  const extractFn = (name) => {
+    const fnMatch = html.match(new RegExp(`function ${name}\\([^)]*\\)\\{[\\s\\S]*?\\n\\}`));
+    assert.ok(fnMatch, `Function ${name} must exist in index.html`);
+    return fnMatch[0];
+  };
+  const carouselBlock = html.match(/\/\* WS_SEC_CAROUSEL_START \*\/([\s\S]*?)\/\* WS_SEC_CAROUSEL_END \*\//)?.[1];
+  const r16RangeStart = html.indexOf('const R146_I={');
+  const r16RangeEnd = html.indexOf('function r146Mse(pid)');
+  assert.ok(carouselBlock && r16RangeStart >= 0 && r16RangeEnd > r16RangeStart, 'Carousel and R16 blocks must exist');
+  const r16EndLineEnd = html.indexOf('\n', r16RangeEnd) + 1;
+  const r16Block = html.slice(r16RangeStart, r16EndLineEnd);
+
+  const secs = [
+    { id: 'sec_m', name: 'Male Ward', active: true },
+    { id: 'sec_f', name: 'Female Ward', active: true },
+    { id: 'sec_3zt6x5', name: 'Isolation', active: true },
+    { id: 'sec_dqxvz7', name: 'De-addiction', active: true },
+    { id: 'sec_3g3xnt', name: 'Paying Cabin', active: true },
+    { id: 'sec_rc0ol2', name: 'E Ward', active: true }
+  ];
+  const beds = [
+    { id: 'bpc1', no: 'PC-01', sectionId: 'sec_3g3xnt', active: true, patientId: 'p6' },
+    { id: 'bd1', no: 'D-01', sectionId: 'sec_dqxvz7', active: true, patientId: 'p5' },
+    { id: 'bi1', no: 'I-01', sectionId: 'sec_3zt6x5', active: true, patientId: 'p4' },
+    { id: 'bf1', no: 'F-01', sectionId: 'sec_f', active: true, patientId: 'p2' },
+    { id: 'bm1', no: 'M-01', sectionId: 'sec_m', active: true, patientId: 'p1' },
+    { id: 'be1', no: 'E-01', sectionId: 'sec_rc0ol2', active: true, patientId: 'p3' }
+  ];
+  const pts = [
+    { id: 'p1', name: 'Ramesh Kalita', age: 28, sex: 'M', diagnosis: 'Psychosis', hospitalNo: 'H-1', mrdNo: 'MRD-1', admittedAt: new Date(Date.now() - 2 * 864e5).toISOString(), status: 'admitted' },
+    { id: 'p2', name: 'Mina Devi', age: 42, sex: 'F', diagnosis: 'Depression', hospitalNo: 'H-2', admittedAt: new Date(Date.now() - 864e5).toISOString(), status: 'admitted' },
+    { id: 'p3', name: 'Bikram Nath', age: 31, sex: 'M', diagnosis: 'Mania', hospitalNo: 'H-3', admittedAt: new Date().toISOString(), status: 'admitted' },
+    { id: 'p4', name: 'Lina Bora', age: 25, sex: 'F', diagnosis: 'Acute stress', hospitalNo: 'H-4', admittedAt: new Date(Date.now() - 3 * 864e5).toISOString(), status: 'admitted' },
+    { id: 'p5', name: 'Raju Saikia', age: 35, sex: 'M', diagnosis: 'Alcohol dependence', hospitalNo: 'H-5', admittedAt: new Date(Date.now() - 4 * 864e5).toISOString(), status: 'admitted' },
+    { id: 'p6', name: 'Meera Sen', age: 50, sex: 'F', diagnosis: 'Bipolar II', hospitalNo: 'H-6', admittedAt: new Date(Date.now() - 5 * 864e5).toISOString(), status: 'admitted' }
+  ];
+
+  let consultant = false;
+  let renders = 0;
+  const vibCalls = [];
+  const pCtx = {
+    Date, Math, Set, Map, Array, Object, String, Number, Boolean, RegExp, Intl, Infinity, isFinite,
+    window: { innerWidth: 390, WardMLDocs: null, wardCriticalStatus: null },
+    document: undefined,
+    Feedback: { vibrate: (p) => vibCalls.push(p) },
+    S: { userId: 'u1', sections: secs, beds, patients: pts, snaps: { p1: { tags: [] }, p2: { tags: ['restrained'] } }, orders: [], doses: [], ect: [], events: [], obsStays: [], labs: [] },
+    ui: { q: '', ptag: '', psec: '', preason: '', pcon: '', pf: '', r16More: null, ptab: 'summary', ptabPid: null, r16NotesSub: 'pgt' },
+    route: { page: 'patients', id: null },
+    nav: { tab: 'patients', root: 'patients', stack: [] },
+    R151_TABS: ['summary', 'meds', 'notes', 'results'],
+    r151TabFrom: -1,
+    SCALE_DEFS: { ciwa: { id: 'ciwa', short: 'CIWA-Ar' }, hamd: { id: 'hamd', short: 'HAM-D' } },
+    TAGS: [{ id: 'delirium', label: 'Delirium' }, { id: 'suicidal', label: 'Suicidal' }, { id: 'obs', label: '1:1 obs' }, { id: 'npo', label: 'NPO' }, { id: 'intake', label: 'Low intake' }],
+    R146_RED_TAGS: { suicidal: 'Suicidal watch' },
+    R146_H: 3600000,
+    VC_H: 3600000,
+    WARD_ORDER: [[/^male(\s+ward)?$/i, 'sec_m'], [/^female(\s+ward)?$/i, 'sec_f'], [/^(iso|isolation)(\s+ward)?$/i, 'sec_3zt6x5'], [/^(pc|paying(\s+cabins?)?|cabins?|private(\s+cabins?)?)$/i, 'sec_3g3xnt']],
+    BACK_ICON: '<svg/>',
+    PEDIT_ICON: '<svg/>',
+    ico: (k) => `<svg data-ico="${k}"/>`,
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    r146Q: (s) => `'${s}'`,
+    vcFmt: (t, o) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, o)).format(new Date(t)),
+    vcDay: () => '28 Dec',
+    vcTime: () => '14:00',
+    r146T: (x) => Date.parse(x || '') || 0,
+    patient: (id) => pts.find((p) => p.id === id) || null,
+    bedObj: (pid) => beds.find((b) => b.patientId === pid) || null,
+    bedOf: (pid) => (beds.find((b) => b.patientId === pid) || {}).no || '—',
+    onBed: (b) => (b && b.patientId ? pts.find((p) => p.id === b.patientId) || null : null),
+    occupied: () => beds.filter((b) => b.active && b.patientId),
+    unplacedPatients: () => [],
+    wardLocalDayKey: (raw) => { const d = new Date(raw); return Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
+    patientCard: (p, b) => `<div class="patient-card" data-pid="${p.id}">${b ? b.no : '—'} ${p.name}</div>`,
+    flags: () => ({ risk: 'low' }),
+    isConsultant: () => consultant,
+    canWrite: () => !consultant,
+    canEditPatient: () => !consultant,
+    isIntern: () => false,
+    isMyPatient: () => true,
+    hasSnapTag: (pid, t) => ((pCtx.S.snaps[pid] || {}).tags || []).includes(t),
+    patientHasReason: () => false,
+    patientHasConsultant: () => false,
+    tagSearchIds: () => [],
+    normMrd: (s) => s || '',
+    mrdLabel: () => '',
+    ectPlan: () => null,
+    restrainHeld: (pid) => ((pCtx.S.snaps[pid] || {}).tags || []).includes('restrained'),
+    isDelirium: () => false,
+    mseRiskActive: (pid) => pid === 'p1',
+    mseRiskPill: () => '',
+    legalBadgesHtml: () => '',
+    r146LegalOpHtml: () => '',
+    r146Chips: () => '',
+    r146Reasons: (p) => (p.id === 'p1' ? [{ key: 'scale', lvl: 0, kind: 'flag', txt: 'CIWA 16', act: 'Rate now', fn: "srateOpen('p1','ciwa')" }] : []),
+    r146Active: () => [{ p: pts[0], b: beds[0] }, { p: pts[1], b: beds[1] }],
+    r146IsMine: () => true,
+    r146IsFlagged: () => false,
+    r146IsDue: (p) => p.id === 'p1',
+    medSupersededIds: () => new Set(),
+    medHistoryHtml: () => '',
+    nurseIstDay: () => '2026-12-28',
+    nurseOrderSlots: () => ({ slots: ['hs'], slotQty: {} }),
+    nurseFindSlotDose: () => ({ status: 'pending', dose: {} }),
+    NURSE_SLOT_META: { hs: { shortLabel: 'HS' } },
+    NURSE_STATUS_META: { pending: { cls: 'pend', lbl: 'Due' } },
+    r17Ops: () => [],
+    isPrn: () => false,
+    isStat: () => false,
+    statDone: () => false,
+    freqShort: (f) => f || 'OD',
+    freqParts: () => ({ reg: true }),
+    freqIsCustom: () => false,
+    oFreq: (o) => o.freq,
+    medChain: () => [],
+    fmt: () => '27 Dec',
+    stamp: () => '28 Dec',
+    rel: () => '1h ago',
+    rname: () => 'Dr A',
+    pgtNotes: (pid) => (pid === 'p1' ? [{ at: '2026-12-28T09:00:00Z', byName: 'Dr R', text: 'Resting well' }] : []),
+    pgtLatestHtml: () => '<p>Latest note</p>',
+    adviceFor: () => [],
+    adviceCardHtml: () => '',
+    mseEntries: (pid) => (pid === 'p1' ? [{ id: 'mse1', at: '2026-12-28T08:00:00Z', byName: 'Dr R', kind: 'routine', highRisk: true, data: {}, summary: 'Guarded rapport' }] : []),
+    mseLsGet: () => null,
+    mseDraftKey: () => 'k',
+    mseAny: () => false,
+    msePreviewHtml: (d) => (d && d.p) || '',
+    scalesOf: (pid) => (pid === 'p1' ? [{ id: 'sc1', sid: 'ciwa', at: '2026-12-28T07:00:00Z', byName: 'Intern A', total: 16, ans: {} }] : []),
+    scCalcOf: () => ({ tone: 'crit', band: 'Severe withdrawal', total: 16 }),
+    scShortVal: (_d, c) => String(c.total),
+    scT: (r) => Date.parse(r.at || ''),
+    scAlertHtml: (p) => (p.id === 'p1' ? '<div class="sc-alert crit">CIWA-Ar alert</div>' : ''),
+    scalesCardHtml: (p) => `<div class="card sc-card" data-scales="${p.id}">Scales card</div>`,
+    scCanRateAny: () => !consultant,
+    scCanRate: () => !consultant,
+    scSuggest: () => ['hamd'],
+    r146DueCard: () => '',
+    vitalsCardHtml: () => '<div class="card snap-vitals">Vitals</div>',
+    labsCardHtml: () => '<div class="card">Labs</div>',
+    r146SinceHtml: () => '',
+    r146MedsMini: () => '',
+    snapDxHtml: () => '',
+    dxHistoryHtml: () => '',
+    snapAdmitRows: () => '',
+    tagHtml: () => '',
+    labReports: () => [],
+    vitalsOf: (pid) => (pid === 'p1' ? [{ id: 'v1', pid: 'p1', at: new Date(Date.now() - 3600e3).toISOString(), sys: 146, dia: 92, pr: 104, rr: 18, spo2: 98, temp: 98.6 }] : []),
+    vcFlags: (v) => ({ bp: v.sys >= 140, pr: v.pr > 100, rr: false, spo2: false, temp: false, n: (v.sys >= 140 ? 1 : 0) + (v.pr > 100 ? 1 : 0), ab: ['BP high', 'Pulse high'] }),
+    vcT: (v) => Date.parse(v.at || '') || 0,
+    vcStrip: (v) => `<div class="vc-strip"><div class="vc-c bad"><span>BP</span><b>${v.sys}/${v.dia}</b></div><div class="vc-c bad"><span>PR</span><b>${v.pr}</b></div><div class="vc-c"><span>SpO₂</span><b>${v.spo2}%</b></div></div>`,
+    go: (page, id) => { pCtx.route = { page, id: id || null }; },
+    render: () => { renders += 1; }
+  };
+
+  const snips = [
+    extractFn('wardRank'),
+    extractFn('wardSort'),
+    extractFn('sectionLabel'),
+    extractFn('clearPatientListFilters'),
+    extractFn('patientListHasFilters'),
+    extractFn('patientFilterPill'),
+    extractFn('wsPtAdmDay'),
+    extractFn('patientCard'),
+    carouselBlock,
+    extractFn('patientsView'),
+    extractFn('r16NormalizeTab'),
+    extractFn('r146Open'),
+    extractFn('r146Tab'),
+    r16Block,
+    extractFn('r16StatusVitalsCardHtml'),
+    extractFn('snapView')
+  ];
+  vm.createContext(pCtx);
+  vm.runInContext(snips.join('\n'), pCtx);
+
+  // 1. Residents do NOT see pf-row chips; list is ordered Paying cabin -> Deaddiction -> Iso -> Female -> Male -> Extra inside separate section containers
+  let listHtml = pCtx.patientsView();
+  assert.ok(!listHtml.includes('class="pf-row'), 'Resident patientsView must omit all/my/flagged/due filter chips');
+  assert.ok(listHtml.includes('ws-pt-sec-box'), 'Each ward section must render inside its own section container');
+  assert.ok(listHtml.includes('ws-scrub-rail') && listHtml.includes('ws-rotary-housing') && listHtml.includes('ws-rotary-well') && listHtml.includes('ws-rotary-canvas'), 'Recessed knurled rotary scrollwheel must render');
+  assert.ok(listHtml.includes('ws-scrub-seg is-even') && listHtml.includes('ws-scrub-seg is-odd'), 'Hidden section metadata segments must render for section jumps/detents');
+  assert.ok(html.includes('.ws-rotary-housing{') && html.includes('width:33px;') && html.includes('opacity:.36;'), 'Rotary housing must use slim 33px rim and semi-transparent idle state');
+  assert.ok(html.includes('.ws-scrub-rail{') && html.includes('position:fixed') && html.includes('height:clamp(192px,27svh,232px)'), 'Rotary rail must be fixed vertically to prevent scroll jump');
+  assert.ok(html.includes('wheelTick(kind)') && html.includes('const TICK_STEP=0.22;') && html.includes('rail._rotPhase-=dy*0.028'), 'Rotary wheel must wire multi-tier angle-step haptics, sound tick, and finger-matched rotation');
+  assert.ok(html.includes('.ws-pt-list-wrap.has-scrub,\n.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:0}'), 'Patients list must remain full width without reserving right lane');
+
+  const expectedOrder = ['id="sec-sec_3g3xnt"', 'id="sec-sec_dqxvz7"', 'id="sec-sec_3zt6x5"', 'id="sec-sec_f"', 'id="sec-sec_m"', 'id="sec-sec_rc0ol2"'];
+  const positions = expectedOrder.map((id) => listHtml.indexOf(id));
+  assert.ok(positions.every((p) => p >= 0), 'All 6 ward sections must render');
+  for (let i = 1; i < positions.length; i++) {
+    assert.ok(positions[i] > positions[i - 1], `Section ${expectedOrder[i]} must follow ${expectedOrder[i - 1]}`);
+  }
+  ['Paying cabin', 'Deaddiction', 'Iso', 'Female', 'Male', 'Extra'].forEach((lbl) => {
+    assert.ok(listHtml.includes(lbl), `Section label ${lbl} must appear`);
+  });
+
+  // Compact card keeps strictly bed chip, bold name, age/sex, diagnosis, admission day (zero hospitalNo/mrd/tags/state quotes)
+  assert.ok(listHtml.includes('ws-pt-bed') && listHtml.includes('M-01') && listHtml.includes('Ramesh Kalita') && listHtml.includes('28M') && listHtml.includes('Psychosis') && listHtml.includes('Day 3'));
+  assert.ok(listHtml.includes('Day 1') && listHtml.includes('is-today'), 'Same-day admission renders Day 1 today badge');
+  assert.ok(!listHtml.includes('H-1') && !listHtml.includes('MRD-1') && !listHtml.includes('patient-state') && !listHtml.includes('patient-tags'), 'Compact patient card omits non-essential metadata and tags');
+
+  // Empty or single section filter offers reset pill & Show all wards
+  pCtx.wsCommitSectionId('sec_f');
+  listHtml = pCtx.patientsView();
+  assert.ok(listHtml.includes('go(\'snap\',\'p2\')') && !listHtml.includes('go(\'snap\',\'p1\')'), 'Section filter isolates Female');
+  assert.ok(listHtml.includes('filter-pill-row') && listHtml.includes('Filtered: Female'), 'Filtered single-section view offers clear reset pill');
+  pCtx.wsCommitSectionId('');
+
+  // Consultant role retains pf-row filter chips
+  consultant = true;
+  assert.ok(pCtx.patientsView().includes('class="pf-row pf-cons"'), 'Consultant patientsView retains filter chips');
+  consultant = false;
+
+  // 2. Patient View consolidates MSE + Scales under Notes (4 top-level tabs), combines Latest Status & Vitals on Summary & combines alerts onto Notes dot
+  pCtx.route = { page: 'snap', id: 'p1' };
+  let snapHtml = pCtx.snapView();
+  assert.equal((snapHtml.match(/role="tab"/g) || []).length, 4, 'Patient view must have exactly 4 tabs (Summary, Meds, Notes, Results)');
+  assert.ok(snapHtml.includes('data-ptab="notes"><i class="pt-dot"></i></button>') || snapHtml.includes('Notes<i class="pt-dot"></i>'));
+  assert.ok(!snapHtml.includes('data-ptab="mse"') && !snapHtml.includes('data-ptab="scales"'));
+  assert.ok(snapHtml.includes('r16-status-vitals') && snapHtml.includes('LATEST STATUS &amp; VITALS'), 'Summary must show combined Latest Status & Vitals card');
+  assert.ok(snapHtml.includes('Notes, MSE &amp; Scales') && snapHtml.includes('146/92') && snapHtml.includes('Vitals chart'), 'Combined card includes status link and embedded vitals tiles');
+  assert.equal((snapHtml.match(/data-vitals="/g) || []).length, 1, 'Summary must not render a duplicate standalone vitals card');
+  assert.ok(pCtx.r16StatusVitalsCardHtml(pts[1]).includes('No vitals recorded yet'), 'Combined card shows empty-vitals footer when no readings exist');
+
+  // Clicking/opening MSE or Scales redirects seamlessly into Notes sub-views
+  pCtx.r146Tab('mse');
+  assert.equal(pCtx.ui.ptab, 'notes');
+  assert.equal(pCtx.ui.r16NotesSub, 'mse');
+  snapHtml = pCtx.snapView();
+  assert.ok(snapHtml.includes('data-mse="mse1"') && snapHtml.includes('New MSE'));
+
+  pCtx.r146Tab('scales');
+  assert.equal(pCtx.ui.ptab, 'notes');
+  assert.equal(pCtx.ui.r16NotesSub, 'scales');
+  snapHtml = pCtx.snapView();
+  assert.ok(snapHtml.includes('CIWA-Ar alert') && snapHtml.includes('data-scales="p1"') && snapHtml.includes('Rate scale'));
+
+  pCtx.r146Tab('notes');
+  pCtx.r16NotesSub('pgt');
+  snapHtml = pCtx.snapView();
+  assert.ok(!snapHtml.includes('NOTES, MSE &amp; SCALES') && !snapHtml.includes('newest first'), 'Notes card must omit removed header and newest first texts');
+  assert.ok(!snapHtml.includes('data-nsub="all"') && !snapHtml.includes('All 3'), 'Notes card must omit the All sub-tab');
+  assert.ok(snapHtml.includes('Notes 1') && snapHtml.includes('MSE 1') && snapHtml.includes('Scales 1'));
+  assert.ok(snapHtml.includes('Resting well'));
+  pCtx.r16NotesSub('unknown');
+  assert.equal(pCtx.ui.r16NotesSub, 'pgt', 'Unknown Notes sub-tab falls back to Notes (pgt)');
+
+  // 3. Meds rows support compact mobile Cards (inline Route/Freq + Give SOS action line + anchored trigger data-med-more)
+  pCtx.S.orders.push({ id: 'o1', pid: 'p1', drug: 'Olanzapine', dose: '10mg', route: 'PO', freq: 'HS', start: '2026-12-27' });
+  pCtx.S.orders.push({ id: 'o2', pid: 'p1', drug: 'Inj. Haloperidol', dose: '5mg', route: 'IM', freq: 'SOS', start: '2026-12-27' });
+  pCtx.r146Tab('meds');
+  const medsHtml = pCtx.snapView();
+  assert.ok(medsHtml.includes('class="med-row') && medsHtml.includes('data-col="Route"') && medsHtml.includes('data-col="Freq"'));
+  assert.ok(medsHtml.includes('med-inline-rf') && medsHtml.includes('med-rf-pill'));
+  assert.ok(medsHtml.includes('PO · HS') && medsHtml.includes('med-act-line'));
+  assert.ok(medsHtml.includes('data-med-more="o1"') && medsHtml.includes(`onclick="r146MedMenu('o1',this)"`));
+
+  // 4. Redesigned 3-tier FAB menu (+ button + top 4 actions + 2-col care rows + safety footer)
+  const closedFab = pCtx.r146QuickBar(pts[0]);
+  assert.ok(closedFab.includes('class="pt-qfab"') && !closedFab.includes('r16-fab-v2'));
+  pCtx.ui.r16More = 'p1';
+  const openFab = pCtx.r146QuickBar(pts[0]);
+  assert.ok(openFab.includes('r16-fab-v2') && openFab.includes('r16-fab-t1') && openFab.includes('r16-fab-t2') && openFab.includes('r16-fab-t3'));
+  assert.ok(openFab.includes('Close') && openFab.includes('Clinical note') && openFab.includes('Critical value') && openFab.includes('Discharge'));
+});
+
+test('Custom / taper / titration frequency grid uses anchored dropdown buttons and tactile option keypad for 0, 1/2, 1, 2, 3, 4, 5', () => {
+  const snips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/function freqGridRowsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function freqGridDdHtml\([\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(snips.every(Boolean), 'freqGridRowsHtml and freqGridDdHtml must be extractable from index.html');
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(snips.join('\n'), ctx);
+
+  // 1. Trigger buttons have large tap target class (.freq-sel), aria-haspopup="listbox", and no <input>/<select>
+  const emptyHtml = ctx.freqGridRowsHtml([{ am: '', pm: '', hs: '', days: '' }], []);
+  assert.ok(!emptyHtml.includes('<input') && !emptyHtml.includes('<select'), 'Uses custom dropdown buttons instead of raw inputs or unstyled <select>');
+  assert.equal((emptyHtml.match(/aria-haspopup="listbox"/g) || []).length, 4, 'Row renders 4 accessible dropdown triggers (Morn, Noon, Night, Days)');
+  assert.ok(emptyHtml.includes('class="freq-sel"') && emptyHtml.includes('class="freq-sel freq-sel-days"'));
+
+  // 2. Normalizes 0.5 / ½ -> 1/2 with active .is-set highlight and preserves legacy tokens
+  const prefillHtml = ctx.freqGridRowsHtml([{ am: '0.5', pm: '2', hs: '1 amp', days: '3' }], []);
+  assert.ok(prefillHtml.includes('class="freq-sel is-set" data-fcol="am"'));
+  assert.ok(prefillHtml.includes('<span class="freq-sel-val">1/2</span>'));
+  assert.ok(prefillHtml.includes('<span class="freq-sel-val">2</span>'));
+  assert.ok(prefillHtml.includes('<span class="freq-sel-val">1 amp</span>'));
+  assert.ok(prefillHtml.includes('<span class="freq-sel-val">3</span>'));
+
+  // 3. Tactile dose popover grid includes 1/2, 1, 2, 3, 4, 5, and 0 (None), plus selected state on matching option
+  const doseDd = ctx.freqGridDdHtml(0, 'am', '0.5', 2);
+  assert.ok(doseDd.includes('Morning dose · STEP 1') && doseDd.includes('role="listbox"'));
+  ['1/2', '1', '2', '3', '4', '5'].forEach((opt) => {
+    assert.ok(doseDd.includes(`>${opt}</button>`), `Popover keypad includes ${opt}`);
+  });
+  assert.ok(doseDd.includes('<span>0</span><small>None</small>'));
+  assert.ok(doseDd.includes('class="ws-freq-dd-opt on" role="option" aria-selected="true" onclick="freqGridDdChoose(0,\'am\',\'1/2\')"'));
+
+  const legDd = ctx.freqGridDdHtml(0, 'hs', '1 amp', 1);
+  assert.ok(legDd.includes('data-dd-val="1 amp"') && legDd.includes('>1 amp</button>'));
+
+  // 4. Duration popover includes Ongoing (—) and clinical day presets
+  const dayDd = ctx.freqGridDdHtml(0, 'days', '5', 1);
+  assert.ok(dayDd.includes('Ongoing (—)') && dayDd.includes('class="ws-freq-dd-opt on" role="option" aria-selected="true" onclick="freqGridDdChoose(0,\'days\',\'5\')"'));
+});
+
+test('Phase 1 UI fixes: ghost Cancel in confirmOverlay, My Advices copy, in-app ECT/OA confirms, quickPrn shortcut, and merged Home BDFT card', async () => {
+  // 1. confirmOverlay Cancel uses btn ghost and compact ws-confirm-box class
+  const confSnips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/function confirmOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(confSnips.every(Boolean));
+  const confCtx = { ui: { confirm: { fn: 'logout', title: 'Log out', ok: 'Log out', body: 'Sign out?' } } };
+  vm.createContext(confCtx);
+  vm.runInContext(confSnips.join('\n'), confCtx);
+  const confHtml = confCtx.confirmOverlay();
+  assert.ok(confHtml.includes('class="box ws-confirm-box"'));
+  assert.ok(confHtml.includes('<button type="button" class="btn ghost" onclick="dismissOverlay()">Cancel</button>'));
+  assert.ok(confHtml.includes('<button type="button" class="btn danger" onclick="confirmYes()">Log out</button>'));
+
+  // 2. myOrdersView & shell labels consistently say My Advices
+  const ordMatch = html.match(/function myOrdersView\(\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(ordMatch);
+  let isCons = false;
+  const ordCtx = {
+    BACK_ICON: '<',
+    ui: { myOrders: [] },
+    isConsultant: () => isCons,
+    esc: (s) => String(s ?? ''),
+    moDayLabel: () => 'Today',
+    stamp: () => '',
+    loadMyOrders: () => Promise.resolve(),
+    render: () => {},
+  };
+  vm.createContext(ordCtx);
+  vm.runInContext(ordMatch, ordCtx);
+  assert.ok(ordCtx.myOrdersView().includes('My Advices') && !ordCtx.myOrdersView().includes('My orders'));
+  isCons = true;
+  assert.ok(ordCtx.myOrdersView().includes('My Advices') && !ordCtx.myOrdersView().includes('My orders'));
+  assert.match(html, /myorders:"My Advices"/);
+
+  // 3. ECT non-routine day prompt & OA unsaved draft leave use in-app modals instead of browser confirm()
+  const ectSnips = [
+    html.match(/async function markEctDone\(id\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/async function markEctNotDone\(id\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function confirmYes\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(ectSnips.every(Boolean));
+  assert.ok(!ectSnips[0].includes('window.confirm') && !ectSnips[1].includes('window.confirm'));
+  let queued = 0;
+  const ectCtx = {
+    Date, Math, Object, Array, String, Boolean, Promise,
+    needWrite: () => true,
+    ectLoggedToday: () => false,
+    ectNotDoneToday: () => false,
+    isEctDay: () => false,
+    ectDays: () => [2, 6],
+    ectDayNames: () => 'Tue · Sat',
+    nextEctAt: () => '2026-12-29T02:30:00Z',
+    wardLocalDayKey: () => '2026-12-28',
+    uid: () => 'e1',
+    now: () => '2026-12-28T05:00:00Z',
+    qEctSession: () => { queued++; },
+    qEct: () => { queued++; },
+    ev: () => {},
+    save: () => {},
+    render: () => {},
+    toast: () => {},
+    dismissOverlay: ({ after }) => { ectCtx.ui.confirm = null; if (after) after(); },
+    sb: null,
+    sessionTok: null,
+    ui: {},
+    S: { userId: 'res_1', ect: [{ id: 'ect_1', pid: 'p1', sessionsDone: 1, nextAt: '2026-12-28T02:30:00Z' }], ectSessions: [] },
+  };
+  vm.createContext(ectCtx);
+  vm.runInContext(ectSnips.join('\n'), ectCtx);
+  await ectCtx.markEctDone('ect_1');
+  assert.equal(ectCtx.ui.confirm?.fn, 'ectDone');
+  assert.equal(queued, 0, 'Non-routine ECT day opens in-app confirmation before recording');
+  await ectCtx.confirmYes();
+  assert.equal(queued, 1, 'confirmYes executes ECT session recording cleanly');
+  ectCtx.S.ect[0].nextAt = '2026-12-28T02:30:00Z';
+  await ectCtx.markEctNotDone('ect_1');
+  assert.equal(ectCtx.ui.confirm?.fn, 'ectNotDone');
+  assert.equal(queued, 1, 'Non-routine ECT not-done opens in-app confirmation before queueing');
+  await ectCtx.confirmYes();
+  assert.equal(queued, 2, 'confirmYes executes ECT not-done action cleanly');
+
+  const oaSnips = [
+    html.match(/function oaConfirmModal\([\s\S]*?\n\}/)?.[0],
+    html.match(/function oaConfirmModalGo\([\s\S]*?\n\}/)?.[0],
+    html.match(/function oaPageNow\(p\)\{[^\n]+\}/)?.[0],
+    html.match(/function oaPage\(p\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function oaBackToRosterListNow\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function oaBackToRosterList\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(oaSnips.every(Boolean));
+  assert.ok(!oaSnips[3].includes('confirm(') && !oaSnips[5].includes('confirm('));
+  const oaModalEl = { innerHTML: '', classList: { show: false, add(c) { this[c] = true; }, remove(c) { this[c] = false; } } };
+  let oaLoads = 0;
+  const oaCtx = {
+    OA: { page: 'rosters', editing: { status: 'draft' }, rosterDirty: true },
+    document: { getElementById: (id) => (id === 'oaModal' ? oaModalEl : null) },
+    oaEsc: (s) => String(s ?? ''),
+    oaHideSheetAutocomplete: () => {},
+    oaCloseModal: () => { oaCtx.OA._confirmFn = null; oaModalEl.classList.remove('show'); },
+    oaNavPush: () => {},
+    oaLoad: () => { oaLoads++; },
+  };
+  vm.createContext(oaCtx);
+  vm.runInContext(oaSnips.join('\n'), oaCtx);
+  oaCtx.oaPage('groups');
+  assert.equal(oaModalEl.classList.show, true);
+  assert.ok(oaModalEl.innerHTML.includes('Leave unsaved roster?'));
+  assert.equal(oaLoads, 0);
+  oaCtx.oaConfirmModalGo();
+  assert.equal(oaCtx.OA.page, 'groups');
+  assert.equal(oaLoads, 1);
+
+  // 4. quickPrn opens modern openMedForm pre-seeded with PRN directly when no PRN order exists, or shows chips + button when present
+  const prnSnips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const WS_CLOSE_X_SVG=[^\n]+/)?.[0],
+    html.match(/function wsModalHeadHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function quickPrn\(id\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function openPrnMedForm\(pid\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(prnSnips.every(Boolean));
+  let medOpened = null;
+  let prnList = [];
+  const prnCtx = {
+    needMedWrite: () => true,
+    prnOrders: () => prnList,
+    prnStats: () => ({ last: null, today: 0 }),
+    prnLabel: () => 'SOS',
+    rel: () => '1h ago',
+    openMedForm: (pid, opts) => { medOpened = { pid, opts }; },
+    dismissOverlay: ({ after }) => { prnCtx.ui.sheet = null; if (after) after(); },
+    render: () => {},
+    ui: {},
+  };
+  vm.createContext(prnCtx);
+  vm.runInContext(prnSnips.join('\n'), prnCtx);
+  prnCtx.quickPrn('p1');
+  assert.equal(medOpened?.pid, 'p1');
+  assert.equal(medOpened?.opts?.freq, 'PRN');
+  prnList = [{ id: 'o_sos', drug: 'Tab. Lorazepam', dose: '2mg' }];
+  prnCtx.quickPrn('p1');
+  assert.ok(prnCtx.ui.sheet.includes("givePrn('o_sos')") && prnCtx.ui.sheet.includes("openPrnMedForm('p1')") && !prnCtx.ui.sheet.includes('prn_d'));
+
+  // 5. Home evening BDFT reminder is merged inside .r2-bdft instead of rendering a separate card
+  assert.doesNotMatch(html, /<section class="card" data-home="make-bdft"/);
+  assert.match(html, /class="r2-bdft\$\{showBdftPrompt\?" has-make-prompt":""\}[\s\S]{0,650}class="r2-bdft-prompt" data-home="make-bdft"/);
+});
+
+test('Phase 2 menu & modal unification: BDFT popover, shared modal headers, inline segmented pickers, and More-details disclosures', () => {
+  // 1. bdftAdminSheetOverlay uses compact anchored popover (.ws-bdft-popover) instead of large two-card modal
+  const bdftPopSnips = [
+    html.match(/function nurseMedPopIco\(k\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nurseCaptureRect\(el\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function nursePlacePopover\([^\n]+\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function bdftPlaceAdminMenu\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function bdftAdminPick\([^\n]*\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function bdftAdminSheetOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(bdftPopSnips.every(Boolean), 'BDFT compact popover helpers must extract cleanly');
+  let bdftCanAdmin = true;
+  const popBoxStyle = {};
+  const popBox = { offsetWidth: 232, offsetHeight: 152, style: popBoxStyle };
+  const sheetEl = {
+    classList: { contains: (c) => c === 'ws-bdft-popover' || c === 'ws-med-popover' },
+    querySelector: (s) => (s === '.ws-bdft-pop-box' ? popBox : null),
+  };
+  const bCtx = {
+    Math,
+    ui: { bdftAdminSheet: false },
+    bdftCanSetup: () => bdftCanAdmin,
+    render: () => {},
+    document: {
+      activeElement: null,
+      documentElement: { clientWidth: 390, clientHeight: 844 },
+      getElementById: (id) => (id === 'bdftAdminSheet' ? sheetEl : null),
+    },
+    window: { innerWidth: 390, innerHeight: 844, visualViewport: { width: 390, height: 844 } },
+  };
+  vm.createContext(bCtx);
+  vm.runInContext(bdftPopSnips.join('\n'), bCtx);
+
+  bCtx.bdftAdminPick({ getBoundingClientRect: () => ({ left: 260, top: 64, right: 374, bottom: 98, width: 114, height: 34 }) });
+  const adminMenu = bCtx.bdftAdminSheetOverlay();
+  assert.ok(adminMenu.includes('ws-bdft-popover') && adminMenu.includes('ws-bdft-pop-box'));
+  assert.ok(adminMenu.includes('See BDFT') && adminMenu.includes('Make BDFT') && adminMenu.includes('BDFT Settings'));
+  assert.ok(!adminMenu.includes('Cancel'), 'Popover relies on backdrop mask and Escape rather than extra Cancel button');
+  bCtx.bdftPlaceAdminMenu();
+  assert.ok(popBoxStyle.left && popBoxStyle.top && popBoxStyle.transformOrigin, 'bdftPlaceAdminMenu computes anchored coordinates');
+  bdftCanAdmin = false;
+  assert.ok(!bCtx.bdftAdminSheetOverlay().includes('BDFT Settings'));
+
+  // 2. Shared modal header helper (wsModalHeadHtml) + standardized clinical/account overlays
+  const modSnips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const WS_CLOSE_X_SVG=[^\n]+/)?.[0],
+    html.match(/function wsModalHeadHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function panelBox\([\s\S]*?\n\}/)?.[0],
+    html.match(/function giveSheet\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function myPhoneOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function consEditOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function criticalStatusForm\([\s\S]*?\n\}/)?.[0],
+    html.match(/function seFormOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function wsSegPickHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsSegPick\([\s\S]*?\n\}/)?.[0],
+    html.match(/function userEditOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function addUserOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(modSnips.every(Boolean), 'Standardized modal builders and wsSegPickHtml must extract cleanly');
+  let rerenders = 0;
+  const segEls = {};
+  const mCtx = {
+    Math, Array, Object, String, Number, Boolean, Date,
+    S: {
+      residents: [{ username: 'u_res', displayName: 'Dr Touhid', role: 'resident' }],
+      consultants: [{ id: 'c1', name: 'Dr Sen', designation: 'Professor' }],
+      beds: [{ id: 'b1', no: 'M-01', active: true }],
+      patients: [{ id: 'p1', name: 'Bitu Chauhan' }],
+      seLogs: [],
+    },
+    SE_FIELDS: { lithium: ['Tremor', 'Polyuria'] },
+    seActiveOrders: () => [{ med: 'lithium', start: '2026-12-20' }],
+    seChartHtml: () => '',
+    dmy: (s) => s,
+    user: () => ({ username: 'admin1', displayName: 'Admin' }),
+    normRole: (r) => r || 'resident',
+    phoneField: () => '<input id="ph"/>',
+    phoneSaved: new Map(),
+    patient: (id) => mCtx.S.patients.find((x) => x.id === id),
+    bedObj: () => ({ no: 'M-01' }),
+    giveHandoverForm: () => '<form/>',
+    nextShift: () => 'night',
+    val: (k) => (mCtx.ui.fields && mCtx.ui.fields[k]) || '',
+    render: () => { rerenders++; },
+    ui: { fields: {}, panel: { kind: 'admit' }, giveOpen: true, myPhone: { loading: false, has: true }, consEdit: 'c1', userEdit: 'u_res', addUser: 'resident', seForm: { pid: 'p1', med: 'lithium', effects: [] } },
+    document: { getElementById: (id) => segEls[id] || null },
+  };
+  vm.createContext(mCtx);
+  vm.runInContext(modSnips.join('\n'), mCtx);
+
+  [mCtx.panelBox('Admit', '<p>Body</p>'), mCtx.giveSheet(), mCtx.myPhoneOverlay(), mCtx.consEditOverlay(), mCtx.seFormOverlay(), mCtx.userEditOverlay(), mCtx.addUserOverlay()].forEach((markup) => {
+    assert.ok(markup.includes('ws-modal-head') && markup.includes('ws-modal-x'), 'Standardized modal renders compact header and top close button');
+  });
+  mCtx.criticalStatusForm('p1');
+  assert.ok(mCtx.ui.sheet.includes('ws-modal-head') && !mCtx.ui.sheet.includes('btn-danger'), 'criticalStatusForm drops duplicate btn-danger class');
+
+  const uHtml = mCtx.userEditOverlay();
+  assert.ok(uHtml.includes('id="erole"') && uHtml.includes('class="ws-seg-pick') && !uHtml.includes("openPick('erole')"));
+  assert.ok(mCtx.addUserOverlay().includes('id="nrole"') && mCtx.addUserOverlay().includes('id="nbatch"'));
+
+  // wsSegPick updates ui.fields and triggers rerender when configured (erole)
+  rerenders = 0;
+  mCtx.wsSegPick('erole', 'admin');
+  assert.equal(mCtx.ui.fields.erole, 'admin');
+  assert.equal(rerenders, 1);
+
+  // 3. Edit Medication, medRowHtml (Admit/Observe), and More-details disclosures
+  const mfSnips = [
+    html.match(/const esc=s=>[^\n]+/)?.[0],
+    html.match(/const OPT_LBL=[^\n]+/)?.[0],
+    html.match(/const WS_MED_QUICK_ROUTES=[^\n]+/)?.[0],
+    html.match(/const WS_MED_QUICK_FREQS=[^\n]+/)?.[0],
+    html.match(/const WS_CLOSE_X_SVG=[^\n]+/)?.[0],
+    html.match(/function wsModalHeadHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMoreDetailsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function wsMedRfPillsHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function medRowHtml\([\s\S]*?\n\}/)?.[0],
+    html.match(/function medEditSheetHtml\([\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(mfSnips.every(Boolean));
+  const mfCtx = {
+    Math, Array, Object, String, Number, Boolean,
+    MED_ROUTES: [['PO', 'PO'], ['IM', 'IM'], ['IV', 'IV']],
+    MED_FREQS: [['OD', 'OD'], ['BD', 'BD'], ['HS', 'HS']],
+    S: { orders: [{ id: 'o1', pid: 'p1', drug: 'Tab. Olanzapine', dose: '10mg', route: 'PO', freq: 'HS', time: '21:00', indication: 'Psychosis' }] },
+    ui: { fields: {}, pickDefs: {} },
+    patient: () => ({ id: 'p1', name: 'Asha' }),
+    bedNoOf: () => 'F-04',
+    labelOf: (rows, v) => ((rows || []).find((r) => r[0] === v) || [])[1] || '—',
+    freqLabel: (f) => String(f || ''),
+    freqIsCustom: () => false,
+    medInputsGridHtml: (c) => `<input id="${c.drugId}" value="${c.drugVal}"/><input id="${c.doseId}" value="${c.doseVal}"/>`,
+  };
+  vm.createContext(mfCtx);
+  vm.runInContext(mfSnips.join('\n'), mfCtx);
+
+  const rowHtml = mfCtx.medRowHtml('a', 0, { drug: 'Inj. Haloperidol', dose: '5mg', route: 'IM', freq: 'SOS' });
+  assert.ok(rowHtml.includes('data-pick-for="aroute0"') && rowHtml.includes('data-pick-for="afreq0"'));
+  assert.ok(rowHtml.includes("wsMedQuickPick('aroute0','IM')") && rowHtml.includes("wsMedQuickPick('afreq0','SOS')"));
+
+  const editHtml = mfCtx.medEditSheetHtml('o1');
+  assert.ok(editHtml.includes('ws-med-form') && editHtml.includes('ws-modal-head'));
+  assert.ok(editHtml.includes('data-pick-for="med_route"') && editHtml.includes('data-pick-for="med_freq"'));
+  assert.ok(editHtml.includes('class="ws-more-details"') && editHtml.includes('2 filled') && editHtml.includes(' open'));
+  assert.match(html, /function censusView\(\)\{[\s\S]*wsMoreDetailsHtml\(/);
+  assert.match(html, /function observeView\(\)\{[\s\S]*wsMoreDetailsHtml\(/);
+  assert.match(html, /function obsAdmitForm\([\s\S]*wsMoreDetailsHtml\(/);
+});
+
+test('Phase 3 structural and CSS consolidation: shared overlays, unified IPD-first duty team, dynamic sections, More schema, OA SVG icons, dead code removal, and merged style tags', () => {
+  // 1. Shared overlays helper
+  const ovMatch = html.match(/function appOverlaysHtml\(mode\)\{[\s\S]*?\n\}/);
+  assert.ok(ovMatch, 'appOverlaysHtml must exist');
+  const ovCtx = {
+    ui: { sheet: '<s>S</s>', r17Gate: { pid: 'p1', review: 'ok' } },
+    livePanels: () => '<lp/>',
+    confirmOverlay: () => '<co/>',
+    notifySetOverlay: () => '<no/>',
+    userEditOverlay: () => '<ue/>',
+    addUserOverlay: () => '<au/>',
+    myPhoneOverlay: () => '<mp/>',
+    consEditOverlay: () => '<ce/>',
+    pickOverlay: () => '<po/>',
+    pushLaunchPromptOverlay: () => '<pl/>',
+    wsUpdateConfirmOverlay: () => '<uc/>',
+    wsAnnouncementOverlay: () => '<an/>',
+    wsPopupHistoryOverlay: () => '<ph/>',
+    wchatMsgActionsOverlay: () => '<wc/>',
+    photoOverlays: () => '<po2/>',
+    seFormOverlay: () => '<se/>',
+    disPreviewOverlay: () => '<dp/>',
+    bdftAdminSheetOverlay: () => '<ba/>',
+    bdftResidentModalOverlay: () => '<br/>',
+    bdftBedPickerOverlay: () => '<bp/>',
+    bdftOccupiedModalOverlay: () => '<bo/>',
+    bdftUnavailableModalOverlay: () => '<bu/>',
+    bdftConsecPopupOverlay: () => '<bc/>',
+    patient: (id) => ({ id, name: 'Bitu' }),
+    bedObj: () => ({ no: 'M-01' }),
+    esc: (s) => String(s ?? ''),
+    r17DischargeWarnHtml: (r) => `<rw>${r}</rw>`,
+  };
+  vm.createContext(ovCtx);
+  vm.runInContext(ovMatch[0], ovCtx);
+  assert.equal(ovCtx.appOverlaysHtml('minimal'), '<lp/><s>S</s><co/>');
+  assert.ok(ovCtx.appOverlaysHtml('intern').includes('<uc/><an/><ph/>') && !ovCtx.appOverlaysHtml('intern').includes('<po/>'));
+  assert.ok(ovCtx.appOverlaysHtml('nurse').includes('<uc/><an/><ph/><po/><co/>') && !ovCtx.appOverlaysHtml('nurse').includes('<lp/>'));
+  assert.ok(ovCtx.appOverlaysHtml('sub').includes('<no/>') && !ovCtx.appOverlaysHtml('sub').includes('<ba/>'));
+  assert.ok(ovCtx.appOverlaysHtml('full').includes('<rw>ok</rw>'));
+  for (const fnName of ['shell', 'internShell', 'nurseShell', 'vchartShell', 'scOverlays']) {
+    const fnRx = new RegExp(`function ${fnName}\\([^)]*\\)\\{[\\s\\S]*?appOverlaysHtml\\(`);
+    assert.match(html, fnRx, `${fnName} must delegate overlay rendering to appOverlaysHtml`);
+  }
+
+  // 2. Unified On-duty team (IPD -> OPD order across resident, card, and landscape) + Dynamic S.sections
+  const dutySnips = [
+    html.match(/function wsDutyGroups\(open\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function wsDutyTeamHtml\(opts\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function dutyResidentGrid\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function dutyCardBody\(\)\{[\s\S]*?\n\}/)?.[0],
+  ];
+  assert.ok(dutySnips.every(Boolean), 'All unified duty helpers must exist');
+  const dutyCtx = {
+    Map, String, Array,
+    S: {
+      userId: 'u1',
+      residents: [
+        { id: 'u1', displayName: 'Dr IPD', designation: 'PG2', role: 'resident' },
+        { id: 'u2', displayName: 'Dr OPD', designation: 'PG1', role: 'resident' },
+      ],
+    },
+    dutyOpen: () => [
+      { userId: 'u2', name: 'Dr OPD', area: 'opd', role: 'PG1' },
+      { userId: 'u1', name: 'Dr IPD', area: 'ipd', role: 'PG2' },
+    ],
+    dutyRecord: () => ({ userId: 'u1', area: 'ipd' }),
+    currentShift: () => 'morning',
+    shiftLabel: () => 'Morning',
+    dutyShiftLabel: (x) => (x.area || '').toUpperCase(),
+    pgtLoad: () => {},
+    pgtPeople: () => [
+      { id: 'u1', name: 'Dr IPD', role: 'PG2', photo: '' },
+      { id: 'u2', name: 'Dr OPD', role: 'PG1', photo: '' },
+    ],
+    myPhotoData: () => '',
+    pgtFace: (p, cls) => `<div class="${cls}">${p.name}</div>`,
+    rname: (id) => id,
+    normRole: (r) => r || 'resident',
+    callChip: () => '',
+    canWrite: () => true,
+    isConsultant: () => false,
+    esc: (s) => String(s ?? ''),
+  };
+  vm.createContext(dutyCtx);
+  vm.runInContext(dutySnips.join('\n'), dutyCtx);
+  for (const out of [dutyCtx.dutyResidentGrid(), dutyCtx.dutyCardBody(), dutyCtx.wsDutyTeamHtml({ mode: 'landscape' })]) {
+    const ipdIdx = out.indexOf('IPD · Ward');
+    const opdIdx = out.indexOf('OPD');
+    assert.ok(ipdIdx >= 0 && opdIdx > ipdIdx, 'Morning shift must render IPD before OPD across all duty surfaces');
+    assert.ok(out.indexOf('Dr IPD') < out.indexOf('Dr OPD'));
+  }
+  assert.ok(dutyCtx.wsDutyTeamHtml({ mode: 'landscape' }).includes('ws-team-area-group'), 'Landscape team wraps groups cleanly');
+
+  const landMatch = html.match(/const MOBILE_HERO_WARD_SLOTS=\[[\s\S]*?function mobileHeroWards\(wards\)\{[\s\S]*?\n\}/);
+  const landHomeMatch = html.match(/function wsResidentLandscapeHome\(\)\{[\s\S]*?\n\}/);
+  assert.ok(landMatch && landHomeMatch, 'mobileHeroWards and wsResidentLandscapeHome must exist');
+  const secList = [
+    { id: 'sec_m', name: 'Male Ward', active: true },
+    { id: 'sec_custom', name: 'Neuro Psychiatry', active: true },
+    { id: 'sec_off', name: 'Closed Wing', active: false },
+  ];
+  const bedList = [
+    { id: 'b1', no: 'M-01', sectionId: 'sec_m', patientId: 'p1' },
+    { id: 'b2', no: 'N-02', sectionId: 'sec_custom', patientId: 'p2' },
+  ];
+  const landCtx = {
+    Set, Map, Array, Object, String, Number,
+    S: {
+      userId: 'u1',
+      sections: secList,
+      patients: [
+        { id: 'p1', name: 'Pat M', status: 'admitted' },
+        { id: 'p2', name: 'Pat N', status: 'admitted' },
+        { id: 'p3', name: 'Pat X', status: 'admitted' },
+      ],
+      ect: [],
+    },
+    occupied: () => bedList,
+    patient: (id) => landCtx.S.patients.find((p) => p.id === id) || null,
+    tidySectionNames: () => {},
+    sectionLabel: (n) => n,
+    wardTodayAdmissionCount: () => 1,
+    wardTodayDischargeCount: () => 0,
+    bdftGetActiveDistribution: () => null,
+    bdftDayOffset: () => null,
+    bdftGetMyAssignedBeds: () => null,
+    r146TodayRows: () => ({ rows: [] }),
+    r146LegalOp: () => [],
+    isDelirium: () => false,
+    hasSnapTag: () => false,
+    restrainHeld: () => false,
+    opinionCount: () => 0,
+    hasResidentPermission: () => true,
+    isConsultant: () => false,
+    isIntern: () => false,
+    isOfficeAdmin: () => false,
+    canWrite: () => true,
+    isEveningDuty: () => false,
+    wsDutyTeamHtml: () => '<div class="mock-team"></div>',
+    wsFacultyDutyCard: () => '',
+    wchatHomeCard: () => '',
+    esc: (s) => String(s ?? ''),
+  };
+  vm.createContext(landCtx);
+  vm.runInContext(landMatch[0] + '\n' + landHomeMatch[0], landCtx);
+  const landHtml1 = landCtx.wsResidentLandscapeHome();
+  assert.ok(landHtml1.includes('Neuro Psychiatry') && landHtml1.includes('data-unit="sec_custom"'));
+  assert.ok(!landHtml1.includes('Closed Wing') && !landHtml1.includes('data-unit="OTHER"'));
+  bedList.push({ id: 'b3', no: 'X-09', sectionId: 'sec_off', patientId: 'p3' });
+  const landHtml2 = landCtx.wsResidentLandscapeHome();
+  assert.ok(landHtml2.includes('data-unit="OTHER"') && landHtml2.includes('X-09'));
+
+  // 3. wsMoreSchema, Office Admin SVG icons, and dead code removal
+  assert.ok(html.includes('function wsMoreSchema('));
+  const oaViewFn = html.match(/function officeAdminView\(\)\{[\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(oaViewFn.includes('<span class="oa-side-icon">${ico('), 'Office Admin sidebar must use ico() SVGs');
+  assert.ok(!/[▤⎙▦⌂◫♙]/.test(oaViewFn), 'Office Admin sidebar must not use Unicode fallback glyphs');
+  for (const dead of ['function openFab', 'function fabForm', 'function fabFormBody', 'function runFab', 'function r16MsePage', 'p.kind==="fab"']) {
+    assert.ok(!html.includes(dead), `Dead symbol ${dead} must be removed`);
+  }
+
+  // 4. Consolidated CSS sections + preserved contract IDs
+  for (const id of [
+    'ward-sync-r213-nav-icons',
+    'ward-sync-header-shadow-and-more-polish',
+    'ward-sync-roster-annotations-v1',
+    'ward-sync-shell-polish-v2',
+    'ward-sync-oa-workspace-consolidated',
+    'ward-sync-tablet-and-roster-v1',
+    'ward-sync-discharge-and-history-v1',
+    'ward-sync-r217-patient-button-gradients',
+    'ward-sync-r218-theme-tokens',
+    'ward-sync-white-splash-loader-v1',
+    'ward-sync-desktop-persistent-nav',
+    'ward-sync-minimal-theme-v1',
+  ]) {
+    assert.ok(html.includes(`<style id="${id}">`), `Expected style block #${id} must exist`);
+  }
+  for (const removedId of [
+    'ward-sync-r215-more-dark-text-contrast',
+    'ward-sync-r216-patient-fab-menu',
+    'ward-sync-soft-shadow-fix-r220',
+    'ward-sync-more-page-refinement-r221',
+    'ward-sync-r223-more-and-inner-header',
+    'ward-sync-r225-header-and-shadow-polish',
+    'oa-published-roster-cleanup-v9',
+    'oa-roster-column-controls-v1',
+    'resident-pgt-roster-personal-annotations-v1',
+    'canonical-pgt-resident-identity',
+    'ward-sync-header-shadow-final',
+    'ward-sync-compact-home-header',
+    'ward-sync-clean-admit-discharge-dots',
+    'ward-sync-snap-fab-and-avatar',
+    'ward-sync-office-admin-scroll-v2',
+    'oa-roster-builder-styles',
+    'oa-pgt-roster-form-styles',
+    'oa-pgt-roster-mobile-accessibility-v3',
+    'oa-pgt-desktop-only-table-fix',
+    'oa-landscape-workspace-v5',
+    'oa-desktop-workbench-v6',
+    'oa-office-workspace-v7',
+    'oa-roster-workflow-v8',
+    'ward-sync-oa-roster-redesign-v1',
+    'ward-sync-resident-tablet-v1',
+    'ward-sync-resident-tablet-refinements-v2',
+    'ward-sync-tablet-workspace-fix-v3',
+    'ward-sync-resident-roster-polish-v1',
+    'ward-sync-discharge-list-emphasis-v1',
+    'ward-sync-discharge-summary-page-v1',
+    'ws-clinical-history-sheet-v1',
+  ]) {
+    assert.ok(!html.includes(`id="${removedId}"`), `Consolidated style ID #${removedId} should no longer exist separately`);
+  }
+});
+
+test('3-Step Admit, Observation, and Obs-Admit Intake Wizards validate per-step, preserve drafts, support searchable beds, and integrate Back navigation', () => {
+  const intakeBlock = html.match(/const WS_INTAKE_STEPS=\[[\s\S]*?function wsIntakeSubmitObsAdmit\([^)]*\)\{[\s\S]*?\n\}/)?.[0];
+  const bedBlock = html.match(/function bedSortKey\(b\)\{[\s\S]*?function filterObsNewBeds\([^)]*\)\{[\s\S]*?\n\}/)?.[0];
+  const obsAdmitBlock = html.match(/function obsBedChoices\([^)]*\)\{[\s\S]*?function obsAdmitForm\(\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(intakeBlock && bedBlock && obsAdmitBlock, '3-step intake wizard, bed accordion, and obsAdmitForm blocks must extract cleanly');
+
+  const toasts = [];
+  const subPushes = [];
+  const subPops = [];
+  let backCalls = 0;
+  let closedPanel = 0;
+  const secList = [
+    { id: 'sec_m', name: 'Male Ward', active: true },
+    { id: 'sec_f', name: 'Female Ward', active: true },
+  ];
+  const bedList = [
+    { id: 'b1', no: 'M-01', sectionId: 'sec_m', active: true, patientId: null },
+    { id: 'b2', no: 'F-01', sectionId: 'sec_f', active: true, patientId: null },
+    { id: 'b3', no: 'F-02', sectionId: 'sec_f', active: true, patientId: 'p_obs' },
+  ];
+  const ptList = [
+    { id: 'p_obs', hospitalNo: 'UH-OBS', code: 'UH-OBS', mrdNo: 'MRD-10', name: 'Kiran Das', age: 29, sex: 'F', diagnosis: 'Acute mania', status: 'observation', address: 'Guwahati', phone: '9999900001' },
+  ];
+
+  const iCtx = {
+    Math, Date, Array, Object, String, Number, Set, JSON, Boolean,
+    S: { beds: bedList, sections: secList, patients: ptList, consultants: [] },
+    ui: {
+      census: { reasons: [], treat: ['conservative'], meds: [{ drug: '', dose: '', route: 'PO', freq: 'OD' }] },
+      obs: { meds: [{ drug: '', dose: '', route: 'PO', freq: 'OD' }] },
+      obsForm: true,
+      obsAdmit: null,
+      fields: {},
+      bedUI: {},
+    },
+    route: { page: 'census', id: null },
+    nav: { stack: [{ page: 'more' }, { page: 'census' }] },
+    ADMIT_REASONS: [['suicidal', 'Suicidal risk'], ['aggression', 'Aggression']],
+    LEGAL_TAGS: [['ml', 'Medicolegal']],
+    patient: (id) => ptList.find((x) => x.id === id) || null,
+    emptyBeds: () => bedList.filter((b) => b.active && !b.patientId),
+    obsDraft: () => {},
+    obsAdmitDraft: () => {},
+    censusDraft: () => {},
+    bedDirtyIds: () => ({}),
+    sectionLabel: (s) => s,
+    normMrd: (v) => String(v || '').trim(),
+    mrdRetId: () => '',
+    mrdOwner: () => null,
+    mrdDupMsg: (o) => 'Duplicate MRD ' + (o && o.name),
+    mrdFieldHtml: (id, v) => `<input id="${id}" value="${v || ''}"/>`,
+    hospMatchBannerHtml: (kind, h) => h === 'RET' ? '<div class="hosp-autofill">Autofill</div>' : '',
+    addrFieldHtml: (_lbl, id, v) => `<input id="${id}" value="${v || ''}"/>`,
+    wsSegPickHtml: (id, opts, valStr) => `<div id="${id}" data-val="${valStr}">${opts.map((o) => o[0]).join(',')}</div>`,
+    dmyField: (id, v) => `<input id="${id}" value="${v || ''}"/>`,
+    dmyDays: (v) => (String(v).startsWith('2020-') ? 10 : 0),
+    dmyShow: (v) => String(v || ''),
+    localStamp: () => '2026-12-28T10:00',
+    dxFieldHtml: (_lbl, id, v) => `<input id="${id}" value="${v || ''}"/>`,
+    dxExtraFieldsHtml: () => '<div class="dx-extra"></div>',
+    legalChipsHtml: () => '<div class="legal-chips"></div>',
+    wsMoreDetailsHtml: (o) => `<details class="ws-more-details"${o.open ? ' open' : ''}><summary>${o.label}</summary>${o.body}</details>`,
+    facultyList: () => [{ id: 'c1', label: 'Dr Sen' }],
+    facultyOptions: () => [['Dr Sen', 'Dr Sen']],
+    picker: (id, _opts, v) => `<div id="${id}" data-val="${v || ''}"></div>`,
+    labelOf: (_rows, id) => id,
+    dmSectionHtml: (pid, kind) => `<div data-dm="${pid}:${kind}">Med checklist</div>`,
+    medRowHtml: (p, i, m) => `<div class="med-row" data-med="${p}:${i}"><input id="${p}drug${i}" value="${m.drug || ''}"/></div>`,
+    legalTagsOf: () => [],
+    navPushSubStep: (p) => subPushes.push(p),
+    navPopSubStepTo: (p, fn) => { subPops.push(p); return fn({ admitStep: 1, obsForm: true, obsStep: 1 }); },
+    back: () => { backCalls++; },
+    closePanel: () => { closedPanel++; },
+    render: () => {},
+    toast: (m, t) => toasts.push({ m, t }),
+    setTimeout: (fn) => fn(),
+    esc: (s) => String(s ?? ''),
+    escAttr: (s) => String(s ?? ''),
+    document: { getElementById: () => null },
+  };
+  vm.createContext(iCtx);
+  vm.runInContext(bedBlock + '\n' + intakeBlock + '\n' + obsAdmitBlock, iCtx);
+
+  // 1. Admit Wizard: Step 1 -> validation block -> fill -> Step 2 (auto-open bed accordion) -> Step 3 review + Clear
+  const step1 = iCtx.wsIntakeWizardHtml('admit');
+  assert.ok(step1.includes('Step 1 of 3') && step1.includes('Patient identity &amp; contact'.replace('&amp;', '&') || step1.includes('ahosp')));
+  assert.ok(step1.includes('id="ahosp"') && step1.includes('id="aname"') && step1.includes('id="aadate"') && step1.includes('id="aphone"'));
+  assert.ok(step1.includes('grid-template-columns:minmax(90px,auto) 1fr') || step1.includes('Continue →'));
+
+  // Missing hosp & name blocks forward advance to Step 2
+  iCtx.wsIntakeGo('admit', 2);
+  assert.equal(iCtx.ui.admitStep || 1, 1);
+  assert.equal(iCtx.ui.admitStepErrors.length, 3); // hosp, name, missing adate
+
+  // Populate Step 1 and advance cleanly to Step 2
+  Object.assign(iCtx.ui.census, { hosp: 'IP-901', name: 'Asha Devi', age: '28', sex: 'F', adate: '2026-12-28T10:00', phone: '9876500001' });
+  iCtx.wsIntakeGo('admit', 2);
+  assert.equal(iCtx.ui.admitStep, 2);
+  assert.deepEqual(subPushes, ['census']);
+
+  const step2 = iCtx.wsIntakeWizardHtml('admit');
+  assert.ok(step2.includes('Step 2 of 3'), 'Step 2 renders header');
+  assert.ok(!step2.includes('ws-intake-pt-strip'), 'Patient details strip must not appear inside the Admit wizard card');
+  assert.ok(step2.includes('Secondary Dx, flags & referral') && /<details class="ws-more-details" open>/.test(step2), 'Secondary Dx section must be expanded by default on Step 2');
+  iCtx.ui.census._moreOpen = false;
+  assert.ok(!/<details class="ws-more-details" open>/.test(iCtx.wsIntakeWizardHtml('admit')), 'User collapse toggles Secondary Dx shut when _moreOpen is false');
+  delete iCtx.ui.census._moreOpen;
+
+  const ptStrip = iCtx.wsIntakeIdentityBarHtml('admit', iCtx.ui.census);
+  assert.ok(ptStrip.includes('ws-intake-pt-strip') && ptStrip.includes('Asha Devi') && ptStrip.includes('Hospital no. IP-901'));
+  const censusFn = html.match(/function censusView\(\)\{[\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(censusFn && !censusFn.includes('<h2 class="page-title">Admit patient</h2>') && censusFn.includes('wsIntakeIdentityBarHtml("admit",d)'), 'censusView must replace duplicate Admit patient title with compact patient strip');
+
+  assert.ok(step2.includes('id="bedf-census"') && step2.includes('bedf open'), 'Unpicked bed picker auto-opens on Step 2');
+  assert.ok(step2.includes('data-bed="b1"') && step2.includes('M-01'));
+
+  // Advance without picking bed blocks cleanly; picking bed lets Step 3 render review summary
+  iCtx.wsIntakeGo('admit', 3);
+  assert.equal(iCtx.ui.admitStep, 2);
+  iCtx.ui.census.bed = 'b1';
+  iCtx.ui.census.dx = 'Bipolar affective disorder';
+  iCtx.wsIntakeGo('admit', 3);
+  assert.equal(iCtx.ui.admitStep, 3);
+
+  const step3 = iCtx.wsIntakeWizardHtml('admit');
+  assert.ok(step3.includes('Step 3 of 3') && step3.includes('<b>Medications</b>'), 'Step 3 shows Medications title');
+  assert.ok(!step3.includes('dis-sum-card') && !step3.includes('1. Identity & Contact') && !step3.includes('2. Clinical & Bed') && !step3.includes('Ready to save'), 'Step 3 must omit review summary cards');
+  assert.ok(step3.includes('id="wsIntakeMedsBox"') && step3.includes('census-submit') && step3.includes('Admit to bed'));
+
+  // Step-back walks cleanly 3 -> 2 -> 1 without dropping values, and Clear resets to Step 1
+  iCtx.wsIntakeBack('admit');
+  assert.equal(iCtx.ui.admitStep, 2);
+  assert.equal(iCtx.ui.census.name, 'Asha Devi');
+  iCtx.wsIntakeClear('admit');
+  assert.equal(iCtx.ui.admitStep, 1);
+  assert.equal(iCtx.ui.census.name, '');
+
+  // 2. Observation Wizard: Step 2 uses searchable bedf-obsNew + Step 3 requires >=1 medication
+  iCtx.route.page = 'observe';
+  Object.assign(iCtx.ui.obs, { hosp: 'IP-777', name: 'Raju Roy', age: '35', sex: 'M' });
+  iCtx.wsIntakeGo('obs', 2);
+  assert.equal(iCtx.ui.obsStep, 2);
+  const obsStep2 = iCtx.wsIntakeWizardHtml('obs');
+  assert.ok(obsStep2.includes('id="bedf-obsNew"') && obsStep2.includes('obsnewbedpills'), 'Observation Step 2 uses searchable ward-grouped bed picker');
+
+  // Empty dx blocks forward jump; filling dx + bed reaches Step 3 where medication is required
+  iCtx.wsIntakeGo('obs', 3);
+  assert.equal(iCtx.ui.obsStep, 2);
+  iCtx.ui.obs.dx = 'Alcohol withdrawal';
+  iCtx.ui.obs.bed = 'b2';
+  iCtx.wsIntakeGo('obs', 3);
+  assert.equal(iCtx.ui.obsStep, 3);
+  assert.equal(iCtx.wsIntakeErrors('obs', 3).length, 1, 'Observation Step 3 requires >= 1 complete medication');
+  iCtx.ui.obs.meds = [{ drug: 'Tab. Lorazepam', dose: '2mg', route: 'PO', freq: 'TDS' }];
+  assert.equal(iCtx.wsIntakeErrors('obs', 3).length, 0);
+
+  // Back from Step 1 of Observe closes obsForm
+  iCtx.ui.obsStep = 1;
+  iCtx.wsIntakeBack('obs');
+  assert.equal(iCtx.ui.obsForm, false);
+
+  // 3. Obs-Admit modal Sheet Wizard: prefills existing patient and renders dmSectionHtml on Step 3
+  iCtx.ui.obsAdmit = { pid: 'p_obs' };
+  iCtx.ui.obsAdmitStep = 1;
+  const oaStep1 = iCtx.obsAdmitForm();
+  assert.ok(oaStep1.includes('ws-intake-wiz is-modal') && oaStep1.includes('UH-OBS') && oaStep1.includes('Kiran Das'));
+  iCtx.wsIntakeGo('obsAdmit', 3);
+  assert.equal(iCtx.ui.obsAdmitStep, 3);
+  const oaStep3 = iCtx.obsAdmitForm();
+  assert.ok(oaStep3.includes('data-dm="p_obs:admit"') && !oaStep3.includes('dis-sum-card'));
+
+  // 4. Navigation sub-step hooks and legacy modal cleanup
+  assert.match(html, /function navCaptureSub\([\s\S]*admitStep:[\s\S]*obsStep:/);
+  assert.match(html, /function back\(\)\{[\s\S]*wsIntakeBack\("admit"\)[\s\S]*wsIntakeBack\("obs"\)/);
+  assert.ok(!html.includes('function admitFormBody') && !html.includes('function admitPatient') && !html.includes('p.kind==="admit"'));
+});
+
+test('Discharge certificate button opens compact popup with Edit, View, Download options and PDF preview overlay', () => {
+  const extractFn = (name) => {
+    const idx = html.indexOf(`function ${name}(`);
+    assert.ok(idx >= 0, `Missing function ${name}`);
+    let depth = 0, start = -1, inStr = '', escCh = false;
+    for (let i = idx; i < html.length; i++) {
+      const ch = html[i];
+      if (inStr) {
+        if (escCh) escCh = false;
+        else if (ch === '\\') escCh = true;
+        else if (ch === inStr) inStr = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+      if (ch === '{') { if (depth === 0) start = i; depth++; }
+      else if (ch === '}') { depth--; if (depth === 0 && start >= 0) return html.slice(idx, i + 1); }
+    }
+    throw new Error(`Unclosed function ${name}`);
+  };
+  const pat = { id: 'p_dis1', name: 'Ranjit Gogoi', status: 'discharged', dischargedAt: '2026-12-29T06:06:00Z', dischargeMode: 'advice', kind: '' };
+  const ctx = {
+    S: { patients: [pat], dischargeCertificates: [{ pid: 'p_dis1', dischargedAt: pat.dischargedAt, version: 2 }] },
+    ui: { dcertMenuPid: null, dcertAnchor: null, dcertView: null, giveOpen: false },
+    URL: { revokeObjectURL: () => {} },
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    escAttr: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    obsOnlyDischarge: () => false,
+    patient: (id) => (id === 'p_dis1' ? pat : null),
+    nurseCaptureRect: () => ({ left: 190, top: 70, right: 350, bottom: 102, width: 160, height: 32 }),
+    nurseMedPopIco: (k) => `<svg data-ico="${k}"/>`,
+    toast: () => {},
+    render: () => {},
+    dismissOverlay: () => { ctx.popTopOverlay(); },
+    go: (page, id) => { ctx._gone = { page, id }; },
+  };
+  const code = [
+    extractFn('certEligible'),
+    extractFn('certSame'),
+    extractFn('certRow'),
+    extractFn('openDischargeCert'),
+    extractFn('openDischargeCertMenu'),
+    extractFn('dcertCloseMenu'),
+    extractFn('dcertCloseViewState'),
+    extractFn('dcertCloseView'),
+    extractFn('dcertMenuOverlay'),
+    extractFn('dcertViewOverlay'),
+    extractFn('certBtnHtml'),
+    extractFn('overlayOpen'),
+    extractFn('popTopOverlay'),
+  ].join('\n');
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+
+  const btn = ctx.certBtnHtml(pat, 'sm');
+  assert.ok(btn.includes(`openDischargeCertMenu('p_dis1',this)`) && btn.includes('data-cert="p_dis1"'), 'Discharge certificate button opens anchored compact popup');
+
+  ctx.openDischargeCertMenu('p_dis1', {});
+  assert.equal(ctx.ui.dcertMenuPid, 'p_dis1');
+  assert.equal(ctx.overlayOpen(), true);
+  const pop = ctx.dcertMenuOverlay();
+  assert.ok(pop.includes('ws-dcert-popover') && pop.includes('ws-dcert-pop-box'));
+  assert.ok(pop.includes(`openDischargeCert('p_dis1')`) && pop.includes('<span>Edit</span>'));
+  assert.ok(pop.includes(`viewDischargeCertPdf('p_dis1')`) && pop.includes('<span>View</span>'));
+  assert.ok(pop.includes(`downloadDischargeCertPdf('p_dis1')`) && pop.includes('<span>Download</span>'));
+
+  ctx.ui.dcertView = { pid: 'p_dis1', name: 'Ranjit.pdf', title: 'Ranjit Gogoi', version: 2, url: 'blob:test' };
+  const pv = ctx.dcertViewOverlay();
+  assert.ok(pv.includes('id="dcertViewSheet"') && pv.includes('ws-dcert-view-frame') && pv.includes('Open PDF') && pv.includes('Download'));
+  assert.equal(ctx.popTopOverlay(), 'dcertView');
+  assert.equal(ctx.ui.dcertView, null);
+  assert.equal(ctx.popTopOverlay(), 'dcertMenu');
+  assert.equal(ctx.ui.dcertMenuPid, null);
+
+  // DAMA / DOR attendant signature sits right-aligned above Case note prepared by with increased vertical gap
+  const bcpStart = html.indexOf('function buildCertPdf(');
+  const bcpEnd = html.indexOf('function runCertPage2Test', bcpStart);
+  const dCertSrc = html.slice(bcpStart, bcpEnd > bcpStart ? bcpEnd : bcpStart + 25000);
+  assert.ok(dCertSrc.includes('line(R-212,sy-52,R,sy-52,0.7)') && dCertSrc.includes('R-certW(as,"T",10.5),sy-38'), 'Attendant signature sits right-aligned above resident signature with 38pt gap');
+  assert.ok(dCertSrc.includes('LIMIT1=hasAttSig?634:688'), 'Page 1 content limit adjusts for higher attendant signature');
+});
+
+test('Resident directory shows batches, PG/Faculty rosters render vertical list with green Current chip, and Administration sections are streamlined', () => {
+  const extractFn = (name) => {
+    const idx = html.indexOf(`function ${name}(`);
+    assert.ok(idx >= 0, `Missing function ${name}`);
+    let depth = 0, start = -1, inStr = '', escCh = false;
+    for (let i = idx; i < html.length; i++) {
+      const ch = html[i];
+      if (inStr) {
+        if (escCh) escCh = false;
+        else if (ch === '\\') escCh = true;
+        else if (ch === inStr) inStr = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+      if (ch === '{') { if (depth === 0) start = i; depth++; }
+      else if (ch === '}') { depth--; if (depth === 0 && start >= 0) return html.slice(idx, i + 1); }
+    }
+    throw new Error(`Unclosed function ${name}`);
+  };
+  const ctx = {
+    S: {
+      residents: [
+        { id: 'r1', username: 'dr.admin', displayName: 'Dr Touhid', role: 'admin', active: true, bdft_batch: '3rd Year', bdft_short: 'TA' },
+        { id: 'r2', username: 'dr.arjun', displayName: 'Dr Arjun Das', role: 'resident', active: true, bdft_batch: '2nd Year', bdft_short: 'AD' },
+        { id: 'r3', username: 'dr.neha', displayName: 'Dr Neha Roy', role: 'resident', active: true, bdft_batch: '1st Year', bdft_short: 'NR' },
+        { id: 'c1', username: 'prof.ghosh', displayName: 'Dr S Ghosh', role: 'consultant', designation: 'Prof & HOD', active: true },
+        { id: 'n1', username: 'sr.mita', displayName: 'Sister Mita', role: 'nurse', active: true },
+      ],
+      unit: { name: 'Psychiatry Ward', code: 'PSY' },
+      sections: [
+        { id: 'sec_m', name: 'Male Ward', active: true },
+        { id: 'sec_f', name: 'Female Ward', active: true },
+      ],
+      beds: [
+        { id: 'b1', no: 'M-01', sectionId: 'sec_m', active: true, patientId: 'p1' },
+        { id: 'b2', no: 'F-01', sectionId: 'sec_f', active: true, patientId: '' },
+      ],
+    },
+    configuration: { batches: [] },
+    ui: {
+      pgtDir: [
+        { id: 'r1', name: 'Dr Touhid', phone: '+919876543210', photo: '', active: true },
+        { id: 'r2', name: 'Dr Arjun Das', phone: '+919822233344', photo: '', active: true },
+        { id: 'r3', name: 'Dr Neha Roy', phone: '', photo: '', active: true },
+      ],
+      pgtRpc: true,
+    },
+    user: () => ({ id: 'r1', username: 'dr.admin', displayName: 'Dr Touhid', role: 'admin' }),
+    canAdmin: () => true,
+    canCfg: () => true,
+    isIntern: () => false,
+    normRole: (r) => String(r || 'resident').toLowerCase(),
+    isResidentRosterRole: (r) => ['resident', 'admin', 'sr'].includes(String((r && r.role) || '').toLowerCase()),
+    pgtLoad: () => {},
+    myPhotoData: () => '',
+    profileInitials: (n) => String(n || '').split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase(),
+    facultyById: () => ({ designation: 'Prof & HOD' }),
+    bdftNormDoctorName: (s) => String(s || '').trim().toLowerCase(),
+    bdftCanonicalBatch: (v) => ['1st Year', '2nd Year', '3rd Year'].find((x) => x.toLowerCase() === String(v || '').trim().toLowerCase()) || '',
+    bdftGetResidentShort: (r) => (r && (r.bdft_short || r.short)) || 'DR',
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    ico: (k) => `<svg data-ico="${k}"/>`,
+    BACK_ICON: '<svg data-ico="back"/>',
+  };
+  const code = [
+    extractFn('wsResidentExplicitBatch'),
+    extractFn('wsBatchToneClass'),
+    extractFn('pgtPeople'),
+    extractFn('pgtFace'),
+    extractFn('pgtsView'),
+    extractFn('usersView'),
+    extractFn('wsWardSettingsHub'),
+  ].join('\n');
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+
+  // 1. Resident directory groups by batch, renders batch filter chips, batch pills, and short codes
+  const dirHtml = ctx.pgtsView();
+  assert.ok(dirHtml.includes('3rd Year') && dirHtml.includes('2nd Year') && dirHtml.includes('1st Year'));
+  assert.ok(dirHtml.includes('ws-dir-chips') && dirHtml.includes('All (3)') && dirHtml.includes('ws-batch-pill'));
+  assert.ok(dirHtml.includes('tel:+919876543210') && dirHtml.includes('id="pgtq"'));
+  ctx.ui.pgtBatch = '2nd Year';
+  const filteredDir = ctx.pgtsView();
+  assert.ok(filteredDir.includes('Dr Arjun Das') && !filteredDir.includes('Dr Neha Roy'));
+
+  // 2. PG/Faculty roster CSS arranges vertically and makes Current badge genuinely green
+  assert.ok(html.includes('.resident-roster-library-grid{display:flex;flex-direction:column;gap:8px}'), 'Roster library grid must stack as a vertical list');
+  assert.ok(html.includes('.roster-library-badge.current{background:rgba(22,163,74,.14)!important;color:#15803d!important'), 'Current roster badge must use explicit green styling in light mode');
+  assert.ok(html.includes('[data-theme="dark"] .roster-library-badge.current') && html.includes('color:#4ade80!important'), 'Current roster badge must use green styling in dark modes');
+
+  // 3. Administration: User Management shows batches & grouped sections, removes old prose
+  const uHtml = ctx.usersView();
+  assert.ok(uHtml.includes('ws-admin-sec-card') && uHtml.includes('id="uq"') && uHtml.includes('3rd Year') && uHtml.includes('Edit'));
+  assert.ok(!uHtml.includes('Residents write · consultants view'), 'User management removes redundant top explainer prose');
+
+  // 4. Administration: Ward Settings removes duplicate Unit mapping & Ward preferences shortcuts
+  const wHtml = ctx.wsWardSettingsHub();
+  assert.ok(wHtml.includes('Ward identity') && wHtml.includes('Ward sections (2)') && wHtml.includes('Ward beds (2)'));
+  assert.ok(!wHtml.includes("go('ward','unit')") && !wHtml.includes('Ward preferences') && !wHtml.includes('Appearance &amp; density') && !wHtml.includes('Flagged patients'));
+
+  // 5. Administration: Fixed Beds removes duplicate header card & uses compact summary strip + in-app confirm; Popups use collapsible optional block
+  assert.ok(!html.match(/function fixedBedsAdminView\(\)[\s\S]{0,600}Fixed Bed Distribution Setup/), 'Fixed beds view removes duplicate setup header card');
+  assert.ok(html.includes('class="fb-sum-pill"') && html.includes("fn: \"fbReload\""), 'Fixed beds uses compact summary pills and in-app confirm');
+  assert.ok(html.includes('class="ws-pop-more"'), 'Push popups composer groups optional link/theme/CTA settings in compact disclosure');
 });
