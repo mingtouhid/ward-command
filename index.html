@@ -6773,8 +6773,8 @@ html.ws-resident-portrait #app.app .ws-avg-wave {
 .main:has(.ws-pt-list-wrap){scrollbar-width:none;-ms-overflow-style:none}
 .main:has(.ws-pt-list-wrap)::-webkit-scrollbar{display:none}
 .ws-pt-list-wrap{position:relative;box-sizing:border-box;width:100%}
-.ws-pt-list-wrap.has-scrub,
-.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:0}
+.ws-pt-list-wrap.has-scrub{padding-right:24px}
+.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:36px}
 .ws-pt-sec-box{
   background:var(--panel);border:1px solid var(--line);border-radius:18px;
   padding:10px 10px 11px;margin:0 0 12px;box-shadow:var(--shadow);contain:layout style;
@@ -6822,7 +6822,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-card.nob
 .ws-pt-adm .today-dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-today{color:var(--ink)}
 
-/* Recessed Edge Satin Ceramic Rotary Scrollwheel (33px bezel docked at screen edge, Obsidian / Porcelain ceramic) */
+/* Milled Page-Cutout Satin Ceramic Rotary Scrollwheel (flush punched slot over dark cavity, Obsidian / Porcelain ceramic) */
 .ws-scrub-anchor{
   position:static;height:0;width:0;overflow:visible;pointer-events:none;
 }
@@ -6831,42 +6831,42 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   height:clamp(192px,27svh,232px);width:36px;z-index:26;
   pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;
   box-sizing:border-box;will-change:transform;contain:layout style;
-  --ws-bezel-bg:linear-gradient(180deg,#f1f1ef 0%,#eaeae8 52%,#e2e2df 100%);
-  --ws-bezel-border:rgba(0,0,0,.13);
-  --ws-bezel-edge:rgba(255,255,255,.88);
-  --ws-bezel-shadow:-4px 6px 16px rgba(0,0,0,.12),inset 1px 1px 0 rgba(255,255,255,.88);
-  --ws-bezel-shadow-act:-6px 9px 22px rgba(0,0,0,.17),inset 1px 1px 0 rgba(255,255,255,.94);
-  --ws-well-bg:#d6d6d2;
-  --ws-well-shadow:inset 0 4px 8px rgba(0,0,0,.15),inset 0 -4px 8px rgba(0,0,0,.12),inset 2px 0 4px rgba(0,0,0,.09),inset -1px 0 3px rgba(0,0,0,.07),0 1px 0 rgba(255,255,255,.85);
+  --ws-well-bg:#c2c6cc;
+  --ws-well-pad:1.5px 0 1.5px 1.5px;
+  --ws-drum-radius:12.5px 0 0 12.5px;
+  --ws-well-shadow:-1px -1px 0 rgba(35,40,50,.12),0 1px 0 rgba(255,255,255,.95);
+  --ws-cutout-wall-shadow:inset 2px 3px 5px rgba(35,40,50,.18),inset -1px -1px 3px rgba(35,40,50,.05);
+  --ws-cutout-overhang:linear-gradient(180deg,rgba(55,60,70,.28) 0%,rgba(55,60,70,.09) 14%,transparent 32%,transparent 68%,rgba(55,60,70,.09) 86%,rgba(55,60,70,.28) 100%);
   --ws-drum-base:#f7f7f5;
-  --ws-drum-cyl-x:linear-gradient(90deg,rgba(0,0,0,.10) 0%,rgba(255,255,255,.55) 18%,rgba(255,255,255,0) 48%,rgba(0,0,0,.07) 86%,rgba(0,0,0,.16) 100%);
-  --ws-ridge-bg:linear-gradient(180deg,#ffffff 0%,rgba(255,255,255,.55) 54%,rgba(0,0,0,.03) 100%);
-  --ws-scallop-bg:linear-gradient(180deg,#c5c5c0 0%,#d2d2ce 48%,#e6e6e2 84%,#f5f5f3 100%);
-  --ws-scallop-shadow:inset 0 2px 3px rgba(0,0,0,.17),inset 0 -1px 2px rgba(255,255,255,.88),0 1px 0 #ffffff,0 -.5px 0 rgba(0,0,0,.06);
-  --ws-cyl-ao-top:rgba(110,110,104,.44);
-  --ws-cyl-ao-bot:rgba(95,95,90,.48);
-  --ws-cyl-sheen:rgba(255,255,255,.46);
+  --ws-drum-cyl-x:linear-gradient(90deg,rgba(35,40,50,.07) 0%,rgba(255,255,255,.60) 18%,rgba(255,255,255,0) 48%,rgba(35,40,50,.05) 86%,rgba(35,40,50,.10) 100%);
+  --ws-ridge-bg:linear-gradient(180deg,#ffffff 0%,rgba(255,255,255,.68) 54%,rgba(55,60,70,.02) 100%);
+  --ws-scallop-bg:linear-gradient(180deg,#d6d9de 0%,#e1e3e7 46%,#eff0f2 84%,#fafaf9 100%);
+  --ws-scallop-shadow:inset 0 1.5px 2.5px rgba(55,60,70,.12),inset 0 -1px 2px rgba(255,255,255,.92),0 1px 0 #ffffff,0 -.5px 0 rgba(55,60,70,.05);
+  --ws-cyl-ao-top:transparent;
+  --ws-cyl-ao-bot:rgba(55,60,70,.04);
+  --ws-cyl-sheen:rgba(255,255,255,.50);
   --ws-dot-color:var(--ok,#15803d);
+  --ws-dot-shadow:inset .8px .9px 1.2px rgba(0,0,0,.44),.5px .6px .8px rgba(255,255,255,.85);
 }
 [data-theme="dark"] .ws-scrub-rail,
 [data-theme="night"] .ws-scrub-rail,
 [data-theme="ot"] .ws-scrub-rail{
-  --ws-bezel-bg:linear-gradient(180deg,#1c1c1f 0%,#161619 52%,#121214 100%);
-  --ws-bezel-border:rgba(255,255,255,.09);
-  --ws-bezel-edge:rgba(255,255,255,.08);
-  --ws-bezel-shadow:-5px 6px 18px rgba(0,0,0,.52),inset 1px 1px 0 rgba(255,255,255,.08);
-  --ws-bezel-shadow-act:-7px 9px 24px rgba(0,0,0,.74),inset 1px 1px 0 rgba(255,255,255,.12);
-  --ws-well-bg:#070709;
-  --ws-well-shadow:inset 0 4px 9px rgba(0,0,0,.92),inset 0 -4px 9px rgba(0,0,0,.88),inset 2px 0 5px rgba(0,0,0,.74),inset -1px 0 4px rgba(0,0,0,.64),0 1px 0 rgba(255,255,255,.06);
+  --ws-well-bg:#040405;
+  --ws-well-pad:2px 0 2px 2px;
+  --ws-drum-radius:12px 0 0 12px;
+  --ws-well-shadow:-1px -1px 0 rgba(0,0,0,.92),0 1px 0 rgba(255,255,255,.11);
+  --ws-cutout-wall-shadow:inset 3px 4px 6px rgba(0,0,0,.92),inset 0 -2px 3px rgba(0,0,0,.55);
+  --ws-cutout-overhang:linear-gradient(180deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.74) 8%,rgba(0,0,0,.26) 19%,transparent 32%,transparent 68%,rgba(0,0,0,.28) 81%,rgba(0,0,0,.76) 92%,rgba(0,0,0,.96) 100%);
   --ws-drum-base:#1e1e22;
   --ws-drum-cyl-x:linear-gradient(90deg,rgba(0,0,0,.50) 0%,rgba(255,255,255,.10) 18%,rgba(255,255,255,.02) 48%,rgba(0,0,0,.24) 86%,rgba(0,0,0,.54) 100%);
   --ws-ridge-bg:linear-gradient(180deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.04) 54%,rgba(0,0,0,.14) 100%);
   --ws-scallop-bg:linear-gradient(180deg,#060608 0%,#0a0a0c 46%,#151518 82%,#242429 100%);
   --ws-scallop-shadow:inset 0 2px 3.5px rgba(0,0,0,.86),inset 0 -1px 2px rgba(255,255,255,.12),0 1px 0 rgba(255,255,255,.12),0 -.5px 0 rgba(0,0,0,.65);
-  --ws-cyl-ao-top:rgba(4,4,6,.86);
-  --ws-cyl-ao-bot:rgba(3,3,5,.90);
+  --ws-cyl-ao-top:rgba(4,4,6,.44);
+  --ws-cyl-ao-bot:rgba(3,3,5,.48);
   --ws-cyl-sheen:rgba(255,255,255,.14);
   --ws-dot-color:var(--ok,#00B85A);
+  --ws-dot-shadow:inset .8px .9px 1.2px rgba(0,0,0,.78),.5px .6px .8px rgba(255,255,255,.14),0 0 5px color-mix(in srgb,var(--ws-dot-color) 30%,transparent);
 }
 .ws-tablet-patient-list .ws-scrub-anchor{position:static;top:auto}
 .ws-tablet-patient-list .ws-scrub-rail{
@@ -6876,24 +6876,29 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 .main:has(.ws-scrub-rail).nav-fwd,.main:has(.ws-scrub-rail).nav-back{animation:wsFadeIn .22s ease both}
 .ws-scrub-segs{display:none!important}
 .ws-rotary-housing{
-  position:absolute;right:0;top:0;bottom:0;width:33px;border-radius:11px 0 0 11px;
-  padding:4px 2px 4px 5px;box-sizing:border-box;
-  display:flex;flex-direction:column;align-items:center;pointer-events:auto;
+  position:absolute;right:0;top:0;bottom:0;width:26px;border-radius:14px 0 0 14px;
+  padding:0;box-sizing:border-box;overflow:visible;
+  display:flex;flex-direction:column;align-items:stretch;pointer-events:auto;
   cursor:grab;touch-action:none;opacity:1;
-  background:var(--ws-bezel-bg);
-  border:1px solid var(--ws-bezel-border);border-right:0;
-  box-shadow:var(--ws-bezel-shadow-act);
-  transition:transform 180ms cubic-bezier(.22,1,.36,1);
+  background:transparent;border:0;box-shadow:none;
+}
+.ws-rotary-housing::before{
+  content:"";position:absolute;left:-10px;right:0;top:-6px;bottom:-6px;pointer-events:auto;
 }
 .ws-scrub-rail.is-dragging .ws-rotary-housing{cursor:grabbing}
 .ws-rotary-housing:focus-visible{outline:2px solid var(--ws-dot-color);outline-offset:2px}
 .ws-rotary-well{
-  width:25px;flex:1;min-height:0;border-radius:7.5px;padding:1px;box-sizing:border-box;
+  width:100%;height:100%;flex:1;min-height:0;border-radius:14px 0 0 14px;padding:var(--ws-well-pad);box-sizing:border-box;
   background:var(--ws-well-bg);position:relative;overflow:hidden;display:flex;align-items:stretch;
   box-shadow:var(--ws-well-shadow);
 }
+.ws-rotary-well::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:5;
+  background:var(--ws-cutout-overhang);
+  box-shadow:var(--ws-cutout-wall-shadow);
+}
 .ws-rotary-drum{
-  position:relative;width:100%;height:100%;border-radius:6.5px;overflow:hidden;
+  position:relative;width:100%;height:100%;border-radius:var(--ws-drum-radius);overflow:hidden;
   background:var(--ws-drum-base);pointer-events:none;
 }
 .ws-rotary-track{
@@ -6910,7 +6915,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   background:var(--ws-scallop-bg);box-shadow:var(--ws-scallop-shadow);
 }
 .ws-rotary-cyl{
-  position:absolute;inset:0;border-radius:6.5px;pointer-events:none;z-index:2;
+  position:absolute;inset:0;border-radius:var(--ws-drum-radius);pointer-events:none;z-index:2;
   background:
     linear-gradient(180deg,
       var(--ws-cyl-ao-top) 0%,
@@ -6919,17 +6924,16 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
       transparent 63%,
       var(--ws-cyl-ao-bot) 100%),
     var(--ws-drum-cyl-x);
-  box-shadow:inset 0 1px 1px var(--ws-bezel-edge);
 }
 .ws-rotary-index-dot{
-  position:absolute;left:1.5px;top:50%;transform:translateY(-50%) scale(1.15);
+  position:absolute;left:-7.5px;top:50%;transform:translateY(-50%) scale(1);
   width:4.5px;height:4.5px;border-radius:50%;pointer-events:none;z-index:4;
   background:var(--ws-dot-color);
-  box-shadow:inset 0 .8px 1.1px rgba(0,0,0,.40),0 0 0 .8px rgba(0,0,0,.15),0 0 6px color-mix(in srgb,var(--ws-dot-color) 48%,transparent);
+  box-shadow:var(--ws-dot-shadow);
   opacity:1;
 }
 .ws-scrub-pill{
-  position:absolute;right:40px;top:50%;transform:translate3d(6px,-50%,0) scale(.94);
+  position:absolute;right:38px;top:50%;transform:translate3d(6px,-50%,0) scale(.94);
   display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
   background:color-mix(in srgb,var(--panel) 94%,transparent);
   border:1px solid color-mix(in srgb,var(--line) 90%,rgba(15,23,42,.18));
@@ -6939,7 +6943,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   transition:opacity 150ms ease,transform 150ms ease;
 }
 .ws-scrub-pill::after{
-  content:"";position:absolute;right:-9px;top:50%;width:9px;height:1px;
+  content:"";position:absolute;right:-7px;top:50%;width:6px;height:1px;
   background:color-mix(in srgb,var(--line) 90%,rgba(15,23,42,.2));
 }
 .ws-scrub-pill.is-show{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
@@ -6956,9 +6960,9 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   100%{transform:translate3d(0,0,0) scaleY(1)}
 }
 @keyframes wsDotImpactPulse{
-  0%{filter:brightness(1);transform:translateY(-50%) scale(1.15)}
-  35%{filter:brightness(1.85);transform:translateY(-50%) scale(1.62);box-shadow:0 0 11px var(--ws-dot-color),0 0 4px rgba(255,255,255,.85)}
-  100%{filter:brightness(1);transform:translateY(-50%) scale(1.15)}
+  0%{filter:brightness(1);transform:translateY(-50%) scale(1)}
+  35%{filter:brightness(1.85);transform:translateY(-50%) scale(1.55);box-shadow:0 0 11px var(--ws-dot-color),0 0 4px rgba(255,255,255,.85)}
+  100%{filter:brightness(1);transform:translateY(-50%) scale(1)}
 }
 .ws-rotary-drum.is-impact-top{animation:wsDrumImpactTop 160ms cubic-bezier(.22,1,.36,1) both}
 .ws-rotary-drum.is-impact-bottom{animation:wsDrumImpactBottom 160ms cubic-bezier(.22,1,.36,1) both}
