@@ -2251,12 +2251,17 @@ test('Published BDFT can be deleted only by its maker, cleans UI/local cache, an
     ctx
   );
 
-  // 1. Non-maker loads published BDFT -> cannot see Edit or Delete buttons and cannot trigger delete
+  // 1. Non-maker loads published BDFT -> cannot see Edit or Delete buttons, renders unified sheet matching Make BDFT Step 4
   currentUserId = 'r-ravi';
   await ctx.bdftLoadFromSupabase(true);
   ctx.bdftMountReadOnly(rootEl);
   assert.equal(ctx.bdftCanDeleteCurrent(), false);
   assert.ok(!rootEl.innerHTML.includes('bdftConfirmDeleteCurrent'), 'Non-maker must not see Delete button on published BDFT');
+  assert.ok(rootEl.innerHTML.includes('id="distribution-card"') && rootEl.innerHTML.includes('id="bdft-export-sheet"'), 'Read-only view keeps both export container IDs');
+  assert.ok(rootEl.innerHTML.includes('bdft-wiz-s3-bar') && rootEl.innerHTML.includes('bdft-wiz-batch-card') && rootEl.innerHTML.includes('bdft-wiz-pub-row'), 'Read-only view shares Step 4 batch card sheet layout');
+  assert.ok(rootEl.innerHTML.includes('Dr Asha') && rootEl.innerHTML.includes('Dr Ravi') && rootEl.innerHTML.includes('bdft-key'), 'Read-only view displays full resident names and legend');
+  assert.ok(!rootEl.innerHTML.includes('Department of Psychiatry, AMCH'), 'Legacy v7 header must be replaced by unified summary card');
+  assert.match(html, /const title=mode==="readonly"\?"BDFT":mode==="setup"\?"BDFT Settings":mode==="menu"\?"BDFT"/, 'Read-only BDFT header must show BDFT title');
   ctx.bdftConfirmDeleteCurrent();
   assert.equal(ctx.ui.confirm, undefined, 'Non-maker must not open delete confirmation modal');
 

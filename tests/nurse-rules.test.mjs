@@ -2444,8 +2444,13 @@ test('BDFT More entry opens 2 options for residents, 3 options for admins (with 
   ctx.bdftMount();
   assert.ok(rootEl.innerHTML.includes('data-mounted="setup"'));
 
-  // 3. Consultant remains read-only
+  // 3. Consultant hides BDFT and Task board from More menus while remaining read-only if BDFT is opened directly
   roleState = { admin: false, write: false, intern: false, consultant: true, evening: false };
+  for (const menuHtml of [ctx.wsMoreMobileView(), ctx.wsMoreMenuHtml('home', { desktop: true }), ctx.wsMoreMenuHtml('ward', { desktop: false })]) {
+    assert.ok(!menuHtml.includes('bdftOpenMenu()') && !/>BDFT</.test(menuHtml), 'Consultant More menus must hide BDFT');
+    assert.ok(!menuHtml.includes("go('tasks')") && !menuHtml.includes("wsSelectMoreItem('tasks')") && !/Task [bB]oard/.test(menuHtml), 'Consultant More menus must hide Task board');
+    assert.ok(/Handovers/.test(menuHtml) && /My [aA]dvices/.test(menuHtml), 'Consultant More menus keep allowed clinical and ward items');
+  }
   ctx.bdftOpenMenu();
   assert.equal(uiObj.bdftMode, 'readonly');
   const consReadView = ctx.bdftView();
@@ -4216,8 +4221,9 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(html.includes('.ws-pt-card[data-active="true"]') && html.includes('#222328') && html.includes('0 12px 26px -6px rgba(15,23,42,.14)') && html.includes('0 14px 28px -4px rgba(0,0,0,.72)') && html.includes('.ws-pt-card[data-active="true"]::before'), 'Active patient card must float cleanly with emerald left bar and distinct Light/Dark shadows');
   assert.ok(html.includes('drumTrack.style.transform=') && html.includes('requestAnimationFrame(()=>{drawRaf=0;drawNow(false);})'), 'Rotary ceramic drum must translate grooves on GPU and coalesce passive scroll updates into requestAnimationFrame');
   assert.ok(html.includes('--ws-drum-base:#f7f7f5') && html.includes('--ws-drum-base:#1e1e22') && html.includes('#d6d9de') && html.includes('#0a0a0c') && html.includes('var(--ok,#15803d)') && html.includes('var(--ok,#00B85A)') && html.includes('left:-7.5px;'), 'Rotary ceramic wheel must adapt bright porcelain Light and Obsidian Dark themes with page-anchored Synced emerald dot outside cutout lip');
+  assert.ok(html.includes('triggerStepDotVisual') && html.includes('wsDotTickA') && html.includes('wsDotTickB') && html.includes('is-tick-a') && html.includes('wsDotImpactPulseAlt') && html.includes('#4ade80') && html.includes('#ef4444'), 'Rotary indicator dot must light green on scroll steps and blink red at scroll end-stops');
   assert.ok(html.includes('.ws-pt-list-wrap.has-scrub{padding-right:28px}') && html.includes('.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:40px}'), 'Patients list must reserve right-side gutter for the milled rotary cutout');
-  assert.ok(html.includes('maxVelIdxPerMs:0.085') && html.includes('coastDecelPerMs:0.9935') && html.includes('Math.pow(decel,dt)'), 'Rotary scroll must use dt-normalized exponential deceleration and maximum scroll speed cap');
+  assert.ok(html.includes('maxScrollPxMs:1.35') && html.includes('maxVelIdxPerMs:0.018') && html.includes('coastDecelPerMs:0.9865') && html.includes('dragDampTauMs:22') && html.includes('softCapStep') && html.includes('effectiveMaxVel') && html.includes('Math.pow(decel,dt)'), 'Rotary scroll must use high-friction exponential damping, softCapStep, dt-normalized deceleration, and strict speed cap');
 
   const expectedOrder = ['id="sec-sec_3g3xnt"', 'id="sec-sec_dqxvz7"', 'id="sec-sec_3zt6x5"', 'id="sec-sec_f"', 'id="sec-sec_m"', 'id="sec-sec_rc0ol2"'];
   const positions = expectedOrder.map((id) => listHtml.indexOf(id));
@@ -4241,9 +4247,12 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(listHtml.includes('filter-pill-row') && listHtml.includes('Filtered: Female'), 'Filtered single-section view offers clear reset pill');
   pCtx.wsCommitSectionId('');
 
-  // Consultant role retains pf-row filter chips
+  // Consultant role keeps only All and Mine search filter chips
   consultant = true;
-  assert.ok(pCtx.patientsView().includes('class="pf-row pf-cons"'), 'Consultant patientsView retains filter chips');
+  const consHtml = pCtx.patientsView();
+  assert.ok(consHtml.includes('class="pf-row pf-cons"'), 'Consultant patientsView keeps pf-row pf-cons');
+  assert.ok(consHtml.includes('data-pf="all"') && consHtml.includes('data-pf="mine"'), 'Consultant keeps All and Mine filter chips');
+  assert.ok(!consHtml.includes('data-pf="flagged"') && !consHtml.includes('data-pf="due"') && !consHtml.includes('data-pf="opinion"'), 'Consultant omits Flagged, Due, and Opinion filter chips');
   consultant = false;
 
   // 2. Patient View consolidates MSE + Scales under Notes (4 top-level tabs), combines Latest Status & Vitals on Summary & combines alerts onto Notes dot

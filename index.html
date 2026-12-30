@@ -3288,7 +3288,7 @@ html[data-theme="dark"],html[data-theme="night"]{--info:#2587D5}
 .r146-mlist{display:flex;flex-direction:column;gap:8px}
 .r146-mi{min-height:46px}
 .pf-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
-.pf-row.pf-cons{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pf-row.pf-cons{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pf-row .pf-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:0;width:100%;padding:6px 2px;min-height:46px;font-size:var(--fs-sm);font-weight:650;line-height:1.15;text-align:center}
 .pf-row .pf-chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-row .pf-chip small{font-size:var(--fs-xs);opacity:.75;font-weight:700}
@@ -3532,11 +3532,15 @@ html[data-accent="purple"][data-theme="dark"] .bed-tag.reassigned,html[data-acce
 html[data-theme="dark"] .bed-tag.consecutive-conflict,html[data-theme="night"] .bed-tag.consecutive-conflict,html[data-theme="ot"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="dark"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="night"] .bed-tag.consecutive-conflict,html[data-accent][data-theme="ot"] .bed-tag.consecutive-conflict{background:rgba(239,68,68,.22)!important;color:#fca5a5!important;border-color:#ef4444!important}
 .pill.consecutive-conflict,.bed-pick .pill.consecutive-conflict,.bdft-panel .pill.consecutive-conflict{background:color-mix(in srgb,var(--danger,#ef4444) 16%,var(--panel))!important;border:1.5px solid var(--danger,#ef4444)!important;color:var(--danger,#b91c1c)!important}
 html[data-theme="dark"] .pill.consecutive-conflict,html[data-theme="night"] .pill.consecutive-conflict,html[data-theme="ot"] .pill.consecutive-conflict{background:rgba(239,68,68,.22)!important;border-color:#ef4444!important;color:#fca5a5!important}
-.doctor-row.has-consecutive-conflict{position:relative;overflow:hidden;border-left:4px solid #ef4444;padding:11px 8px 12px 10px;margin:2px 0;border-radius:10px;background:#fff1f2;box-shadow:inset 0 -10px 18px rgba(239,68,68,.18),0 2px 10px rgba(220,38,38,.12)}
-html[data-theme="dark"] .doctor-row.has-consecutive-conflict,html[data-theme="night"] .doctor-row.has-consecutive-conflict,html[data-theme="ot"] .doctor-row.has-consecutive-conflict{background:#180607;box-shadow:inset 0 -12px 22px rgba(239,68,68,.32),0 2px 12px rgba(239,68,68,.22)}
-.doctor-row.has-consecutive-conflict>.doctor-avatar,.doctor-row.has-consecutive-conflict>.beds-container,.doctor-row.has-consecutive-conflict>.remove-doctor-btn{position:relative;z-index:2}
-.doctor-row.has-consecutive-conflict>.doctor-avatar{background:#ffffff;border:1.5px solid rgba(220,38,38,.55);color:#7f1d1d;box-shadow:0 2px 8px rgba(220,38,38,.18)}
-html[data-theme="dark"] .doctor-row.has-consecutive-conflict>.doctor-avatar,html[data-theme="night"] .doctor-row.has-consecutive-conflict>.doctor-avatar,html[data-theme="ot"] .doctor-row.has-consecutive-conflict>.doctor-avatar{background:rgba(24,8,10,.92);border:1.5px solid rgba(239,68,68,.65);color:#fecaca;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.doctor-row.has-consecutive-conflict,.bdft-wiz-pub-row.has-consecutive-conflict{position:relative;overflow:hidden;border-left:4px solid #ef4444;border-radius:10px;background:#fff1f2;box-shadow:inset 0 -10px 18px rgba(239,68,68,.18),0 2px 10px rgba(220,38,38,.12)}
+.doctor-row.has-consecutive-conflict{padding:11px 8px 12px 10px;margin:2px 0}
+html[data-theme="dark"] .doctor-row.has-consecutive-conflict,html[data-theme="night"] .doctor-row.has-consecutive-conflict,html[data-theme="ot"] .doctor-row.has-consecutive-conflict,
+html[data-theme="dark"] .bdft-wiz-pub-row.has-consecutive-conflict,html[data-theme="night"] .bdft-wiz-pub-row.has-consecutive-conflict,html[data-theme="ot"] .bdft-wiz-pub-row.has-consecutive-conflict{background:#180607;box-shadow:inset 0 -12px 22px rgba(239,68,68,.32),0 2px 12px rgba(239,68,68,.22)}
+.doctor-row.has-consecutive-conflict>.doctor-avatar,.doctor-row.has-consecutive-conflict>.beds-container,.doctor-row.has-consecutive-conflict>.remove-doctor-btn,
+.bdft-wiz-pub-row.has-consecutive-conflict>.doctor-avatar,.bdft-wiz-pub-row.has-consecutive-conflict>.bdft-wiz-pub-doc{position:relative;z-index:2}
+.doctor-row.has-consecutive-conflict>.doctor-avatar,.bdft-wiz-pub-row.has-consecutive-conflict>.doctor-avatar{background:#ffffff;border:1.5px solid rgba(220,38,38,.55);color:#7f1d1d;box-shadow:0 2px 8px rgba(220,38,38,.18)}
+html[data-theme="dark"] .doctor-row.has-consecutive-conflict>.doctor-avatar,html[data-theme="night"] .doctor-row.has-consecutive-conflict>.doctor-avatar,html[data-theme="ot"] .doctor-row.has-consecutive-conflict>.doctor-avatar,
+html[data-theme="dark"] .bdft-wiz-pub-row.has-consecutive-conflict>.doctor-avatar,html[data-theme="night"] .bdft-wiz-pub-row.has-consecutive-conflict>.doctor-avatar,html[data-theme="ot"] .bdft-wiz-pub-row.has-consecutive-conflict>.doctor-avatar{background:rgba(24,8,10,.92);border:1.5px solid rgba(239,68,68,.65);color:#fecaca;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 .doctor-row.has-consecutive-conflict>.remove-doctor-btn{color:#7f1d1d;background:rgba(255,255,255,.78);border-radius:999px}
 html[data-theme="dark"] .doctor-row.has-consecutive-conflict>.remove-doctor-btn,html[data-theme="night"] .doctor-row.has-consecutive-conflict>.remove-doctor-btn,html[data-theme="ot"] .doctor-row.has-consecutive-conflict>.remove-doctor-btn{color:#fecaca;background:rgba(24,8,10,.72)}
 .sheet.mid.bdft-grenade-sheet{z-index:80!important;align-items:center!important;justify-content:center!important;padding:16px!important}
@@ -6966,7 +6970,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 }
 .ws-rotary-index-dot{
   position:absolute;left:-7.5px;top:50%;transform:translateY(-50%) scale(1);
-  width:4.5px;height:4.5px;border-radius:50%;pointer-events:none;z-index:4;
+  width:5px;height:5px;border-radius:50%;pointer-events:none;z-index:4;
   background:var(--ws-dot-color);
   box-shadow:var(--ws-dot-shadow);
   opacity:1;
@@ -6981,17 +6985,37 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   34%{transform:translate3d(0,3px,0) scaleY(.99)}
   100%{transform:translate3d(0,0,0) scaleY(1)}
 }
+@keyframes wsDotTickA{
+  0%{background:#4ade80;filter:brightness(1.7);transform:translateY(-50%) scale(1.55);box-shadow:0 0 9px color-mix(in srgb,var(--ws-dot-color) 92%,transparent),0 0 15px color-mix(in srgb,var(--ws-dot-color) 52%,transparent),0 0 3px rgba(255,255,255,.88)}
+  100%{background:var(--ws-dot-color);filter:brightness(1);transform:translateY(-50%) scale(1);box-shadow:var(--ws-dot-shadow)}
+}
+@keyframes wsDotTickB{
+  0%{background:#4ade80;filter:brightness(1.7);transform:translateY(-50%) scale(1.55);box-shadow:0 0 9px color-mix(in srgb,var(--ws-dot-color) 92%,transparent),0 0 15px color-mix(in srgb,var(--ws-dot-color) 52%,transparent),0 0 3px rgba(255,255,255,.88)}
+  100%{background:var(--ws-dot-color);filter:brightness(1);transform:translateY(-50%) scale(1);box-shadow:var(--ws-dot-shadow)}
+}
 @keyframes wsDotImpactPulse{
-  0%{filter:brightness(1);transform:translateY(-50%) scale(1)}
-  35%{filter:brightness(1.85);transform:translateY(-50%) scale(1.55);box-shadow:0 0 11px var(--ws-dot-color),0 0 4px rgba(255,255,255,.85)}
-  100%{filter:brightness(1);transform:translateY(-50%) scale(1)}
+  0%{background:#ef4444;filter:brightness(1.3);transform:translateY(-50%) scale(1.7);box-shadow:0 0 10px rgba(239,68,68,.95),0 0 18px rgba(239,68,68,.58),0 0 3px rgba(255,255,255,.82)}
+  28%{background:#7f1d1d;filter:brightness(.95);transform:translateY(-50%) scale(1.1);box-shadow:0 0 2px rgba(239,68,68,.35)}
+  54%{background:#ef4444;filter:brightness(1.3);transform:translateY(-50%) scale(1.62);box-shadow:0 0 10px rgba(239,68,68,.95),0 0 18px rgba(239,68,68,.55),0 0 3px rgba(255,255,255,.78)}
+  82%{background:#dc2626;filter:brightness(1.05);transform:translateY(-50%) scale(1.18);box-shadow:0 0 5px rgba(239,68,68,.45)}
+  100%{background:var(--ws-dot-color);filter:brightness(1);transform:translateY(-50%) scale(1);box-shadow:var(--ws-dot-shadow)}
+}
+@keyframes wsDotImpactPulseAlt{
+  0%{background:#ef4444;filter:brightness(1.3);transform:translateY(-50%) scale(1.7);box-shadow:0 0 10px rgba(239,68,68,.95),0 0 18px rgba(239,68,68,.58),0 0 3px rgba(255,255,255,.82)}
+  28%{background:#7f1d1d;filter:brightness(.95);transform:translateY(-50%) scale(1.1);box-shadow:0 0 2px rgba(239,68,68,.35)}
+  54%{background:#ef4444;filter:brightness(1.3);transform:translateY(-50%) scale(1.62);box-shadow:0 0 10px rgba(239,68,68,.95),0 0 18px rgba(239,68,68,.55),0 0 3px rgba(255,255,255,.78)}
+  82%{background:#dc2626;filter:brightness(1.05);transform:translateY(-50%) scale(1.18);box-shadow:0 0 5px rgba(239,68,68,.45)}
+  100%{background:var(--ws-dot-color);filter:brightness(1);transform:translateY(-50%) scale(1);box-shadow:var(--ws-dot-shadow)}
 }
 .ws-rotary-drum.is-impact-top{animation:wsDrumImpactTop 160ms cubic-bezier(.22,1,.36,1) both}
 .ws-rotary-drum.is-impact-bottom{animation:wsDrumImpactBottom 160ms cubic-bezier(.22,1,.36,1) both}
-.ws-rotary-index-dot.is-impact-pulse{animation:wsDotImpactPulse 120ms ease-out both}
+.ws-rotary-index-dot.is-tick-a{animation:wsDotTickA 145ms ease-out both}
+.ws-rotary-index-dot.is-tick-b{animation:wsDotTickB 145ms ease-out both}
+.ws-rotary-index-dot.is-impact-pulse{animation:wsDotImpactPulse 340ms ease-out both}
+.ws-rotary-index-dot.is-impact-pulse-alt{animation:wsDotImpactPulseAlt 340ms ease-out both}
 @media (prefers-reduced-motion:reduce){
   .ws-rotary-housing,.ws-rotary-index-dot{transition:none!important}
-  .ws-rotary-drum.is-impact-top,.ws-rotary-drum.is-impact-bottom,.ws-rotary-index-dot.is-impact-pulse{animation:none!important}
+  .ws-rotary-drum.is-impact-top,.ws-rotary-drum.is-impact-bottom,.ws-rotary-index-dot.is-tick-a,.ws-rotary-index-dot.is-tick-b,.ws-rotary-index-dot.is-impact-pulse,.ws-rotary-index-dot.is-impact-pulse-alt{animation:none!important}
 }
 
 /* 4-Tab Patient Nav & Mobile Summary Clinical Priority */
@@ -18252,11 +18276,17 @@ const ROTARY_SYNC_CONFIG={
   dragSensitivity:1.0,        // Thumb surface tracking ratio (22px drag = 1 scallop = 1 patient)
   cardFloatScale:1.03,        // Floating active card transform scale
   wheelStepMultiplier:1.0,    // Trackpad/mouse wheel notch step in cards
-  maxVelIdxPerMs:0.085,       // Maximum inertial velocity cap (cards/ms)
-  coastDecelPerMs:0.9935,     // Exponential deceleration per ms
-  flickMinVelIdxPerMs:0.0028, // Minimum release velocity to launch coasting
-  coastStopVelIdxPerMs:0.0008,// Speed threshold where coast transitions into gentle spring-snap
-  snapTauMs:42                // Spring-snap time constant toward nearest integer card index
+  dragDampTauMs:22,           // Weighted viscous exponential smoothing during active thumb drag (ms)
+  wheelDampTauMs:30,          // Viscous exponential smoothing for trackpad/mouse wheel glides (ms)
+  keyDampTauMs:30,            // Viscous exponential smoothing for keyboard arrow/page steps (ms)
+  maxScrollPxMs:1.35,         // Tight iOS list pixel speed cap across drag, wheel & coast (px/ms)
+  maxVelIdxPerMs:0.018,       // Tight card transition rate cap (~18 cards/sec)
+  softCapKneeRatio:0.45,      // Early progressive compression knee for rapid mouse-wheel bursts
+  softCapFalloff:0.70,        // Tighter soft-cap asymptotic falloff constant above the knee
+  coastDecelPerMs:0.9865,     // High-friction kinetic deceleration per ms during coasting
+  flickMinVelIdxPerMs:0.0032, // Intentional flick velocity threshold required to launch coasting
+  coastStopVelIdxPerMs:0.0008,// Speed threshold where coast transitions into magnetic spring-snap
+  snapTauMs:52                // Weighted spring-snap time constant toward nearest integer card index
 };
 if(typeof window!=="undefined") window.ROTARY_SYNC_CONFIG=ROTARY_SYNC_CONFIG;
 
@@ -18384,7 +18414,15 @@ function wsMountPtScrubber(){
     HAPTIC_CONFIG._wsPitchSynced=true;
   }
 
-  let impactT=null,dotPulseT=null;
+  let impactT=null,dotPulseT=null,dotPhase=0,endPhase=0;
+  const triggerStepDotVisual=()=>{
+    if(!dotEl||!dotEl.isConnected)return;
+    clearTimeout(dotPulseT);
+    dotEl.classList.remove("is-impact-pulse","is-impact-pulse-alt","is-tick-a","is-tick-b");
+    const cls=(dotPhase^=1)?"is-tick-a":"is-tick-b";
+    dotEl.classList.add(cls);
+    dotPulseT=setTimeout(()=>{dotEl.classList.remove("is-tick-a","is-tick-b");},160);
+  };
   const triggerEndStopVisual=(side)=>{
     if(drumEl){
       const cls=side==="top"?"is-impact-top":"is-impact-bottom";
@@ -18395,13 +18433,12 @@ function wsMountPtScrubber(){
       });
       impactT=setTimeout(()=>{drumEl.classList.remove("is-impact-top","is-impact-bottom");},175);
     }
-    if(dotEl){
-      dotEl.classList.remove("is-impact-pulse");
+    if(dotEl&&dotEl.isConnected){
       clearTimeout(dotPulseT);
-      requestAnimationFrame(()=>{
-        if(dotEl.isConnected) dotEl.classList.add("is-impact-pulse");
-      });
-      dotPulseT=setTimeout(()=>{dotEl.classList.remove("is-impact-pulse");},135);
+      dotEl.classList.remove("is-tick-a","is-tick-b","is-impact-pulse","is-impact-pulse-alt");
+      const cls=(endPhase^=1)?"is-impact-pulse":"is-impact-pulse-alt";
+      dotEl.classList.add(cls);
+      dotPulseT=setTimeout(()=>{dotEl.classList.remove("is-impact-pulse","is-impact-pulse-alt");},360);
     }
   };
 
@@ -18426,12 +18463,32 @@ function wsMountPtScrubber(){
   if(typeof window!=="undefined") window._wsActiveRotaryAudio=audio;
 
   let virtualIndex=typeof rail._virtualIndex==="number"?rail._virtualIndex:0;
+  let targetVirtualIndex=virtualIndex;
   let activeIndex=-1;
-  let dragging=false,coasting=false,snapping=false,gliding=false;
+  let dragging=false,coasting=false,snapping=false,gliding=false,glideMode="";
   let activeSecIdx=-1,idleT=null,scrollDimT=null;
   let rafId=0,drawRaf=0,momRaf=0;
-  let velIdxPerMs=0,lastStepAt=0,snapTarget=0,glideTargetIdx=0;
+  let velIdxPerMs=0,lastStepAt=0,snapTarget=0,glideTargetIdx=0,lastDragVelPxMs=0;
   let ignoreScrollUntil=0,prevScTop=sc.scrollTop||0,lastTouchTime=0,userTouchedList=false,mountedSynced=false;
+
+  const softCapStep=(raw,maxStep)=>{
+    const a=Math.abs(raw);
+    if(!a||!maxStep) return raw;
+    const kneeRatio=Math.max(0.1,Math.min(0.95,Number(ROTARY_SYNC_CONFIG.softCapKneeRatio)||0.45));
+    const falloff=Math.max(0.1,Number(ROTARY_SYNC_CONFIG.softCapFalloff)||0.70);
+    const knee=maxStep*kneeRatio;
+    if(a<=knee) return raw;
+    return (raw<0?-1:1)*(knee+(maxStep-knee)*(1-Math.exp(-(a-knee)/(maxStep*falloff))));
+  };
+  const effectiveMaxVel=(m)=>{
+    const centers=m&&m.cardCenters;
+    const avgCardPx=(centers&&centers.length>=2)
+      ? Math.max(28,(centers[centers.length-1]-centers[0])/Math.max(1,centers.length-1))
+      : 80;
+    const maxIdxV=Math.max(0.01,Number(ROTARY_SYNC_CONFIG.maxVelIdxPerMs)||0.018);
+    const maxPxV=Math.max(0.4,Number(ROTARY_SYNC_CONFIG.maxScrollPxMs)||1.35);
+    return Math.min(maxIdxV,maxPxV/avgCardPx);
+  };
 
   const drawNow=(force)=>{
     const spc=Number(ROTARY_SYNC_CONFIG.scallopsPerCard)||1;
@@ -18623,6 +18680,7 @@ function wsMountPtScrubber(){
       audio.playEndStop({side:hRes.side,velocity:hRes.velocity});
     }else if(!(haptics.isBoundaryLocked&&haptics.isBoundaryLocked())){
       audio.playClick({velocity:velPxMs,direction:dir});
+      triggerStepDotVisual();
     }
   };
 
@@ -18650,7 +18708,8 @@ function wsMountPtScrubber(){
 
   const cancelPhysics=()=>{
     cancelAnimationFrame(momRaf);momRaf=0;
-    coasting=false;snapping=false;gliding=false;velIdxPerMs=0;
+    coasting=false;snapping=false;gliding=false;glideMode="";velIdxPerMs=0;
+    targetVirtualIndex=virtualIndex;
   };
   const ensurePhysics=(now)=>{
     if(momRaf)return;
@@ -18661,7 +18720,8 @@ function wsMountPtScrubber(){
     const m=measure();
     const maxIdx=Math.max(0,m.cards.length-1);
     snapTarget=Math.max(0,Math.min(maxIdx,Math.round(virtualIndex)));
-    coasting=false;gliding=false;velIdxPerMs=0;
+    targetVirtualIndex=snapTarget;
+    coasting=false;gliding=false;glideMode="";velIdxPerMs=0;
     if(Math.abs(virtualIndex-snapTarget)<=0.004){
       applyWheelPosition(snapTarget,{silent:true});
       snapping=false;
@@ -18688,20 +18748,25 @@ function wsMountPtScrubber(){
     const m=measure();
     const maxIdx=Math.max(0,m.cards.length-1);
     if(m.cards.length<1){cancelPhysics();setScrollingDim(false);return;}
+    const maxVelIdx=effectiveMaxVel(m);
+    const maxFrameIdxStep=maxVelIdx*dt;
 
     if(coasting){
-      const decel=Number(ROTARY_SYNC_CONFIG.coastDecelPerMs)||0.9935;
+      const decel=Number(ROTARY_SYNC_CONFIG.coastDecelPerMs)||0.9865;
       const factor=Math.pow(decel,dt);
       const prevVel=velIdxPerMs;
       velIdxPerMs=prevVel*factor;
-      const stepIdx=prevVel*(1-factor)/(-Math.log(decel));
+      let stepIdx=prevVel*(1-factor)/(-Math.log(decel));
+      if(Math.abs(stepIdx)>maxFrameIdxStep) stepIdx=(stepIdx<0?-1:1)*maxFrameIdxStep;
       const rawNext=virtualIndex+stepIdx;
+      targetVirtualIndex=Math.max(0,Math.min(maxIdx,rawNext));
       const hitLimit=(rawNext<=0&&prevVel<0)||(rawNext>=maxIdx&&prevVel>0);
-      const velPxMs=Math.abs(prevVel)*SCALLOP_PITCH_PX;
+      const effVelIdx=Math.min(maxVelIdx,Math.abs(prevVel));
+      const velPxMs=effVelIdx*SCALLOP_PITCH_PX;
       applyWheelPosition(rawNext,{
         now,
         isCoasting:true,
-        velIdxPerMs:prevVel,
+        velIdxPerMs:effVelIdx,
         impactVelPxMs:velPxMs*0.8
       });
       if(hitLimit){
@@ -18721,26 +18786,55 @@ function wsMountPtScrubber(){
       return;
     }
 
-    if(gliding){
-      const diff=glideTargetIdx-virtualIndex;
-      const step=Math.abs(diff)<0.008?diff:diff*(1-Math.exp(-dt/28));
-      applyWheelPosition(virtualIndex+step,{now,velIdxPerMs:Math.abs(step/dt)});
-      if(Math.abs(virtualIndex-glideTargetIdx)<=0.008){
-        applyWheelPosition(glideTargetIdx,{silent:true});
+    if(dragging||gliding){
+      const goal=gliding&&glideMode==="key"?glideTargetIdx:targetVirtualIndex;
+      const diff=goal-virtualIndex;
+      const tau=dragging
+        ?(Number(ROTARY_SYNC_CONFIG.dragDampTauMs)||22)
+        :(glideMode==="wheel"?(Number(ROTARY_SYNC_CONFIG.wheelDampTauMs)||30):(Number(ROTARY_SYNC_CONFIG.keyDampTauMs)||30));
+      let step=Math.abs(diff)<0.002?diff:diff*(1-Math.exp(-dt/Math.max(6,tau)));
+      if(Math.abs(step)>maxFrameIdxStep) step=(step<0?-1:1)*maxFrameIdxStep;
+      const rawNext=Math.max(0,Math.min(maxIdx,virtualIndex+step));
+      const frameVelIdx=Math.abs(rawNext-virtualIndex)/dt;
+      const frameVelPx=frameVelIdx*SCALLOP_PITCH_PX;
+      applyWheelPosition(rawNext,{
+        now,
+        velPxMs:frameVelPx,
+        velIdxPerMs:frameVelIdx,
+        impactVelPxMs:Math.max(frameVelPx,lastDragVelPxMs||0)
+      });
+      const hitWall=(goal<=0&&step<0&&rawNext<=0.001)||(goal>=maxIdx&&step>0&&rawNext>=maxIdx-0.001);
+      if(hitWall){
+        targetVirtualIndex=rawNext;
+        glideTargetIdx=rawNext;
+      }
+      const rem=Math.abs(goal-virtualIndex);
+      if(!dragging&&gliding&&rem<=0.004){
         gliding=false;
+        const finishedMode=glideMode;
+        glideMode="";
+        if(finishedMode==="dragRelease"){
+          startSpringSnap(now);
+          return;
+        }
+        applyWheelPosition(goal,{silent:true});
         setScrollingDim(false);
         engage(1200);
-      }else{
-        setScrollingDim(true);
-        momRaf=requestAnimationFrame(stepPhysics);
+        return;
       }
+      if(dragging&&rem<=0.002){
+        return;
+      }
+      setScrollingDim(true);
+      momRaf=requestAnimationFrame(stepPhysics);
       return;
     }
 
     if(snapping){
-      const tau=Math.max(18,Number(ROTARY_SYNC_CONFIG.snapTauMs)||42);
+      const tau=Math.max(18,Number(ROTARY_SYNC_CONFIG.snapTauMs)||52);
       const diff=snapTarget-virtualIndex;
-      const step=Math.abs(diff)<0.004?diff:diff*(1-Math.exp(-dt/tau));
+      let step=Math.abs(diff)<0.004?diff:diff*(1-Math.exp(-dt/tau));
+      if(Math.abs(step)>maxFrameIdxStep) step=(step<0?-1:1)*maxFrameIdxStep;
       applyWheelPosition(virtualIndex+step,{now,velIdxPerMs:Math.abs(step/dt)});
       if(Math.abs(virtualIndex-snapTarget)<=0.004){
         applyWheelPosition(snapTarget,{silent:true});
@@ -18767,6 +18861,7 @@ function wsMountPtScrubber(){
     const vIdx=virtualIndexFromScroll(cur,m);
     const velEstimate=(vIdx-virtualIndex)/dt;
     virtualIndex=vIdx;
+    targetVirtualIndex=vIdx;
     rail._virtualIndex=virtualIndex;
     scheduleDraw();
 
@@ -18829,6 +18924,8 @@ function wsMountPtScrubber(){
         virtualIndex=Math.max(0,Math.min(maxIdx,virtualIndex));
       }
       applyWheelPosition(virtualIndex,{silent:true,forceDom:true});
+      targetVirtualIndex=virtualIndex;
+      lastDragVelPxMs=0;
       dragging=true;
       rail.classList.add("is-dragging");
       setScrollingDim(true);
@@ -18853,23 +18950,29 @@ function wsMountPtScrubber(){
       const sens=Number(ROTARY_SYNC_CONFIG.dragSensitivity)||1;
       const spc=Number(ROTARY_SYNC_CONFIG.scallopsPerCard)||1;
       const dIdx=(dy*sens)/(SCALLOP_PITCH_PX*spc);
-      const rawNext=virtualIndex+dIdx;
-      const maxV=Number(ROTARY_SYNC_CONFIG.maxVelIdxPerMs)||0.085;
+      const maxV=effectiveMaxVel(m);
       const instVel=Math.max(-maxV,Math.min(maxV,dIdx/dtIn));
       velIdxPerMs=velIdxPerMs*0.35+instVel*0.65;
       const velPxMs=Math.abs(dy)/dtIn;
+      lastDragVelPxMs=velPxMs;
 
-      const atTopPush=rawNext<=0&&dy<-0.3&&activeIndex===0;
-      const atBotPush=rawNext>=maxIdx&&dy>0.3&&activeIndex===maxIdx;
+      if((dIdx>0&&targetVirtualIndex<virtualIndex)||(dIdx<0&&targetVirtualIndex>virtualIndex)){
+        targetVirtualIndex=virtualIndex;
+      }
+      const nextTarget=Math.max(0,Math.min(maxIdx,targetVirtualIndex+dIdx));
+      const atTopPush=targetVirtualIndex+dIdx<=0&&dy<-0.3&&activeIndex===0&&virtualIndex<=0.02;
+      const atBotPush=targetVirtualIndex+dIdx>=maxIdx&&dy>0.3&&activeIndex===maxIdx&&virtualIndex>=maxIdx-0.02;
       if(atTopPush||atBotPush){
         velIdxPerMs=0;
+        targetVirtualIndex=atTopPush?0:maxIdx;
         const side=atTopPush?"top":"bottom";
         const pushRes=haptics.onBoundaryPush({side,index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs,now});
         if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
         return;
       }
 
-      applyWheelPosition(rawNext,{now,velPxMs,velIdxPerMs:Math.abs(dIdx)/dtIn,impactVelPxMs:velPxMs});
+      targetVirtualIndex=nextTarget;
+      ensurePhysics(now);
     });
     const finishDrag=e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
@@ -18888,16 +18991,23 @@ function wsMountPtScrubber(){
       }
       const m=measure();
       const maxIdx=Math.max(0,m.cards.length-1);
-      const flickMin=Number(ROTARY_SYNC_CONFIG.flickMinVelIdxPerMs)||0.0028;
+      const flickMin=Number(ROTARY_SYNC_CONFIG.flickMinVelIdxPerMs)||0.0032;
       const atLimit=(virtualIndex<=0.02&&velIdxPerMs<0)||(virtualIndex>=maxIdx-0.02&&velIdxPerMs>0);
       if((now-lastAt>90)||atLimit||Math.abs(velIdxPerMs)<flickMin){
         velIdxPerMs=0;
-        startSpringSnap(now);
+        if(Math.abs(targetVirtualIndex-virtualIndex)>0.06){
+          gliding=true;glideMode="dragRelease";
+          engage(0);
+          setScrollingDim(true);
+          ensurePhysics(now);
+        }else{
+          startSpringSnap(now);
+        }
         return;
       }
-      const maxV=Number(ROTARY_SYNC_CONFIG.maxVelIdxPerMs)||0.085;
+      const maxV=effectiveMaxVel(m);
       velIdxPerMs=Math.max(-maxV,Math.min(maxV,velIdxPerMs));
-      coasting=true;snapping=false;gliding=false;
+      coasting=true;snapping=false;gliding=false;glideMode="";
       engage(0);
       setScrollingDim(true);
       ensurePhysics(now);
@@ -18911,20 +19021,29 @@ function wsMountPtScrubber(){
       e.preventDefault();
       audio.unlock();
       const now=performance.now();
+      const maxV=effectiveMaxVel(m);
       const mult=Number(ROTARY_SYNC_CONFIG.wheelStepMultiplier)||1;
-      const stepCards=e.deltaMode===1?e.deltaY*mult:(e.deltaY/44)*mult;
-      coasting=false;gliding=false;snapping=false;velIdxPerMs=0;
-      const rawNext=virtualIndex+stepCards;
+      const rawStep=e.deltaMode===1?e.deltaY*mult:(e.deltaY/44)*mult;
+      const stepCards=softCapStep(rawStep,maxV*16);
+      coasting=false;snapping=false;velIdxPerMs=0;
+      if((stepCards>0&&targetVirtualIndex<virtualIndex)||(stepCards<0&&targetVirtualIndex>virtualIndex)){
+        targetVirtualIndex=virtualIndex;
+      }
+      const rawNext=targetVirtualIndex+stepCards;
       const velPxMs=Math.min(1.5,Math.abs(stepCards*SCALLOP_PITCH_PX)/16);
-      if((rawNext<=0&&e.deltaY<0&&activeIndex===0)||(rawNext>=maxIdx&&e.deltaY>0&&activeIndex===maxIdx)){
+      if((rawNext<=0&&e.deltaY<0&&activeIndex===0&&virtualIndex<=0.02)||(rawNext>=maxIdx&&e.deltaY>0&&activeIndex===maxIdx&&virtualIndex>=maxIdx-0.02)){
         const pushRes=haptics.onBoundaryPush({side:e.deltaY<0?"top":"bottom",index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs,now});
         if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
         return;
       }
+      targetVirtualIndex=Math.max(0,Math.min(maxIdx,rawNext));
+      glideTargetIdx=targetVirtualIndex;
+      gliding=true;glideMode="wheel";
+      lastDragVelPxMs=velPxMs;
       setScrollingDim(true);
-      applyWheelPosition(rawNext,{now,velPxMs});
+      ensurePhysics(now);
       clearTimeout(rail._wheelSnapT);
-      rail._wheelSnapT=setTimeout(()=>{if(!dragging) startSpringSnap(performance.now());},110);
+      rail._wheelSnapT=setTimeout(()=>{if(!dragging){gliding=false;glideMode="";startSpringSnap(performance.now());}},120);
       engage(1400);
     },{passive:false});
     housing.addEventListener("keydown",e=>{
@@ -18944,8 +19063,9 @@ function wsMountPtScrubber(){
         engage(1400);
         return;
       }
-      coasting=false;snapping=false;gliding=true;velIdxPerMs=0;
+      coasting=false;snapping=false;gliding=true;glideMode="key";velIdxPerMs=0;
       glideTargetIdx=next;
+      targetVirtualIndex=next;
       setScrollingDim(true);
       engage(1600);
       ensurePhysics(performance.now());
@@ -18993,6 +19113,7 @@ function wsMountPtScrubber(){
       setScrollingDim(false);
     }
     virtualIndex=Math.max(0,Math.min(n-1,initIdx));
+    targetVirtualIndex=virtualIndex;
     rail._virtualIndex=virtualIndex;
     drawNow(true);
     applyActiveIndex(Math.round(virtualIndex),{silent:true,forceDom:true});
@@ -19074,16 +19195,13 @@ function patientsView(){
   }
   const consFilters=isConsultant()?(()=>{
     const act=r146Active().map(x=>x.p);
-    const pf=ui.pf||"",mineOn=tag==="mine",opOn=tag==="opinion_mine";
+    const mineOn=tag==="mine";
     const allOn=!patientListHasFilters();
-    const n={mine:act.filter(r146IsMine).length,flagged:act.filter(r146IsFlagged).length,due:act.filter(r146IsDue).length};
+    const mineN=act.filter(r146IsMine).length;
     const C=(k,l,on,fn,cnt)=>`<button class="chip pf-chip${on?" on":""}" data-pf="${k}" aria-pressed="${on}" onclick="${fn}"><span>${l}</span>${cnt!=null?`<small>${cnt}</small>`:""}</button>`;
     return `<div class="pf-row pf-cons" role="group" aria-label="Filter patients">
       ${C("all","All",allOn,"clearPatientListFilters()")}
-      ${C("mine","Mine",mineOn,"ui.pf='';ui.ptag=ui.ptag==='mine'?'':'mine';render()",n.mine)}
-      ${C("flagged","Flagged",pf==="flagged","ui.pf=ui.pf==='flagged'?'':'flagged';if(ui.ptag==='mine'||ui.ptag==='opinion_mine')ui.ptag='';render()",n.flagged)}
-      ${C("due","Due",pf==="due","ui.pf=ui.pf==='due'?'':'due';if(ui.ptag==='mine'||ui.ptag==='opinion_mine')ui.ptag='';render()",n.due)}
-      ${C("opinion","Opinion",opOn,"ui.pf='';ui.ptag=ui.ptag==='opinion_mine'?'':'opinion_mine';render()")}
+      ${C("mine","Mine",mineOn,"ui.pf='';ui.ptag=ui.ptag==='mine'?'':'mine';render()",mineN)}
     </div>`;
   })():"";
   const scrubHtml=typeof wsPtScrubberHtml==="function"?wsPtScrubberHtml(scrubSections):"";
@@ -27028,9 +27146,9 @@ function wsMoreSchema(opts){
   if(clinical.length) groups.push({title:"Patient & Clinical",mobileTitle:"Patient",items:clinical});
 
   const wardItems=[
-    !isIntern()?{key:"bdft",label:"BDFT",mobileLabel:"BDFT",mobileTone:"teal",icon:"bdft",action:"bdftOpenMenu()"}:null,
+    (!isIntern()&&!isConsultant())?{key:"bdft",label:"BDFT",mobileLabel:"BDFT",mobileTone:"teal",icon:"bdft",action:"bdftOpenMenu()"}:null,
     {key:"handover",label:"Handovers",mobileLabel:"Handovers",mobileTone:"amber",icon:"handover",mobileOrder:1},
-    {key:"tasks",label:"Task Board",mobileLabel:"Task board",mobileTone:"blue",icon:"tasks",mobileOrder:2},
+    !isConsultant()?{key:"tasks",label:"Task Board",mobileLabel:"Task board",mobileTone:"blue",icon:"tasks",mobileOrder:2}:null,
     canBroadcast()?{key:"broadcast",label:unread>0?`Ward Chat (${unread})`:"Ward Chat",mobileLabel:unread>0?`Ward Chat · ${unread}`:"Ward Chat",mobileTone:"cyan",icon:"broadcast",mobileOrder:3}:null,
     {key:"activity",label:"Activity Log",mobileLabel:"Activity log",mobileTone:"slate",icon:"activity",mobileOrder:4},
     !isIntern()?{key:"pgts",label:"Resident Directory",mobileLabel:"Resident directory",mobileTone:"indigo",icon:"residentDir",mobileOrder:5}:null,
@@ -41073,7 +41191,7 @@ function bdftView(){
   bdftInit();
   const mode=bdftResolveMode();
   const isEdit=!!ui.bdftEditMode && mode==="generate";
-  const title=mode==="readonly"?"":mode==="setup"?"BDFT Settings":mode==="menu"?"BDFT":isEdit?"Edit Current BDFT":"Make BDFT";
+  const title=mode==="readonly"?"BDFT":mode==="setup"?"BDFT Settings":mode==="menu"?"BDFT":isEdit?"Edit Current BDFT":"Make BDFT";
   return `<div class="bdft-fs-head">
       <button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
       ${title?`<h2 class="page-title">${title}</h2>`:`<div style="flex:1"></div>`}
@@ -41337,61 +41455,39 @@ function bdftMountReadOnly(root){
     return;
   }
 
-  let totalAssigned=0;
   const tiers=dist.tiers;
   const dateStr=dist.dateStr||"Tomorrow";
-
   const years=YEAR_ORDER.length?YEAR_ORDER:Object.keys(tiers);
   const conflicts=bdftCollectDistributionConflicts(dist,abbreviations,years);
-  let html=`<div class="card read-only-board" id="distribution-card" style="padding:24px 18px;">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:24px;">
-      <div style="text-align:center;flex:1;min-width:0;">
-        <h2 style="font-size:24px;font-weight:800;letter-spacing:-0.5px;margin:0 0 4px;">BDFT — ${esc(dateStr)}</h2>
-        <div class="tiny muted">Department of Psychiatry, AMCH</div>
-        ${bdftBedLegend(conflicts.totalPairs>0)}
+  const {assigned,docs,happy,orphans}=bdftSheetStats(dist,conflicts);
+  const hasConsec=conflicts.totalPairs>0;
+  const canEdit=bdftCanEditCurrent();
+  const canDel=canEdit&&bdftCanDeleteCurrent();
+  const actionOrBadge=canEdit
+    ? `<div class="bdft-board-actions bdft-wiz-s3-acts">
+         <button type="button" class="btn sm bdft-wiz-mini-btn" onclick="bdftStartCurrentEdit()">Edit</button>
+         ${canDel?`<button type="button" class="btn ghost sm bdft-wiz-mini-btn" style="color:var(--danger,#e11d48);border-color:color-mix(in srgb,var(--danger,#e11d48) 38%,var(--line));" onclick="bdftConfirmDeleteCurrent()">Delete</button>`:""}
+       </div>`
+    : `<span class="bdft-wiz-s4-badge${hasConsec?" is-bad":" is-ok"}">${hasConsec?`⚠ ${conflicts.totalPairs} conflict${conflicts.totalPairs===1?"":"s"}`:"✓ Active"}</span>`;
+
+  root.innerHTML=`<div class="read-only-board ws-bdft-ro-sheet" id="distribution-card">
+    <div class="card bdft-wiz-s3-bar">
+      <div class="bdft-wiz-s3-top">
+        <h3 class="bdft-wiz-s3-title">BDFT · ${esc(dateStr)}</h3>
+        ${actionOrBadge}
       </div>
-      ${bdftCanEditCurrent()?`<div class="bdft-board-actions" style="display:flex;align-items:center;gap:6px;flex:none;"><button type="button" class="btn sm" onclick="bdftStartCurrentEdit()">Edit</button>${bdftCanDeleteCurrent()?`<button type="button" class="btn ghost sm" style="color:var(--danger,#e11d48);border-color:color-mix(in srgb,var(--danger,#e11d48) 38%,var(--line));" onclick="bdftConfirmDeleteCurrent()">Delete</button>`:""}</div>`:""}
+      <div class="bdft-wiz-s3-meta">
+        <span><b>${assigned}</b> beds</span>
+        <span>·</span>
+        <span><b>${docs}</b> residents</span>
+        ${happy>0?`<span>·</span><span><b>${happy}</b> happy day</span>`:""}
+        ${orphans.length>0?`<span>·</span><span class="is-warn"><b>${orphans.length}</b> orphan${orphans.length===1?"":"s"}</span>`:""}
+        ${canEdit&&hasConsec?`<span>·</span><span class="is-bad"><b>${conflicts.totalPairs}</b> conflict${conflicts.totalPairs===1?"":"s"}</span>`:""}
+      </div>
+      ${bdftBedLegend(hasConsec)}
     </div>
-    <div class="distribution-grid">`;
-
-  years.forEach(y=>{
-    const docs=tiers[y]||{};
-    const doctorNames=Object.keys(docs);
-    if(!doctorNames.length) return;
-    html+=`<div class="year-column"><div class="year-header"><h3>${esc(y)} <span class="count-badge">${doctorNames.length}</span></h3></div>`;
-    doctorNames.forEach(doc=>{
-      const beds=docs[doc]||[];
-      const short=abbreviations[doc]||doc.split(" ").map(w=>w[0]).join("");
-      const docConsec=conflicts.byDoctor.get(y+"\x1f"+doc);
-      totalAssigned+=beds.length;
-      html+=`<div class="doctor-row${docConsec?' has-consecutive-conflict':''}">
-        <div class="doctor-avatar avatar-${getAvatarClass(y)}">${esc(short)}</div>
-        <div class="beds-container">`;
-      if(!beds.length){
-        html+=`<span class="happy-day-tag">🌴 Happy Day</span>`;
-      }else{
-        beds.forEach(b=>{
-          const kind=bdftBedKind(b,short,doc);
-          const isConsec=!!(docConsec&&docConsec.has(bdftCanonBed(b.code)));
-          html+=`<span class="bed-tag ${kind}${isConsec?' consecutive-conflict':''}" data-bed="${esc(b.code)}" title="${isConsec?'Consecutive bed conflict':(kind==="reassigned"?"Redistributed":"Owned")}">${esc(b.code)}</span>`;
-        });
-      }
-      html+=`</div></div>`;
-    });
-    html+=`</div>`;
-  });
-
-  const orphans=dist.orphans||[];
-  html+=`</div>`;
-  if(orphans.length){
-    html+=`<div class="orphan-pool"><h4 style="margin:0 0 10px;color:var(--amber,#f59e0b);">Orphan Beds</h4><div class="beds-container">`;
-    orphans.forEach(o=>{
-      html+=`<span class="bed-tag reassigned" data-bed="${esc(o.code)}" title="Redistributed">${esc(o.code)} <span class="orphan-owner-badge">${esc(o.originalOwner||"")}</span></span>`;
-    });
-    html+=`</div></div>`;
-  }
-  html+=`</div>`;
-  root.innerHTML=html;
+    <div id="bdft-export-sheet">${bdftSheetCardsHtml(dist,conflicts)}</div>
+  </div>`;
 }
 
 // ==================== BDFT 4-STEP GUIDED WIZARD ====================
@@ -41758,41 +41854,80 @@ function bdftWizStep3Html(){
     }
   </div>`;
 }
-function bdftWizStep4Html(){
-  const dist=AppState.distribution||{dateStr:"Tomorrow",tiers:{},orphans:[]};
-  const conflicts=bdftCollectDistributionConflicts(dist,abbreviations,YEAR_ORDER);
+function bdftOrderBatchDocs(year, names){
+  const list=Array.isArray(names)?names.slice():[];
+  if(list.length<=1) return list;
+  const orderMap=new Map();
+  if(typeof configuration!=="undefined"&&configuration&&Array.isArray(configuration.batches)){
+    const b=configuration.batches.find(x=>x&&x.name===year);
+    if(b&&Array.isArray(b.doctors)){
+      b.doctors.forEach((d,i)=>{
+        if(d&&d.name) orderMap.set(String(d.name).trim().toLowerCase(),i);
+      });
+    }
+  }
+  if(!orderMap.size) return list;
+  return list.map((n,idx)=>({
+    n,
+    idx,
+    ord:orderMap.has(String(n||"").trim().toLowerCase())?orderMap.get(String(n||"").trim().toLowerCase()):10000+idx
+  })).sort((a,b)=>a.ord-b.ord||a.idx-b.idx).map(x=>x.n);
+}
+function bdftSheetStats(dist, conflicts){
   let assigned=0, docs=0, happy=0;
-  const previewRows=[];
-  YEAR_ORDER.forEach(y=>{
-    const m=dist.tiers[y]||{};
-    const names=Object.keys(m);
-    if(!names.length) return;
-    let list="";
-    names.forEach(doc=>{
+  const tiers=(dist&&dist.tiers)||{};
+  const years=(YEAR_ORDER&&YEAR_ORDER.length)?YEAR_ORDER:Object.keys(tiers);
+  years.forEach(y=>{
+    const m=tiers[y]||{};
+    Object.keys(m).forEach(doc=>{
       const beds=m[doc]||[];
-      const short=abbreviations[doc]||bdftDocInitials(doc);
-      const docConsec=conflicts.byDoctor.get(y+"\x1f"+doc);
       docs++;
       assigned+=beds.length;
       if(!beds.length) happy++;
-      list+=`<div class="bdft-wiz-pub-row">
+    });
+  });
+  return {assigned, docs, happy, orphans:(dist&&dist.orphans)||[], years};
+}
+function bdftSheetCardsHtml(dist, conflicts){
+  const {years, orphans}=bdftSheetStats(dist, conflicts);
+  const tiers=(dist&&dist.tiers)||{};
+  const canon=b=>typeof bdftCanonBed==="function"?bdftCanonBed(b):String(b||"");
+  const docInit=n=>typeof bdftDocInitials==="function"?bdftDocInitials(n):String(n||"").split(" ").map(w=>w[0]).join("");
+  const cards=[];
+  years.forEach(y=>{
+    const m=tiers[y]||{};
+    const names=bdftOrderBatchDocs(y,Object.keys(m));
+    if(!names.length) return;
+    const rowsHtml=names.map(doc=>{
+      const beds=(m[doc]||[]).slice().sort((a,b)=>canon(a.code).localeCompare(canon(b.code),undefined,{numeric:true}));
+      const short=abbreviations[doc]||docInit(doc);
+      const docConsec=conflicts&&conflicts.byDoctor?conflicts.byDoctor.get(y+"\x1f"+doc):null;
+      return `<div class="bdft-wiz-pub-row${docConsec?" has-consecutive-conflict":""}">
         <span class="doctor-avatar avatar-${getAvatarClass(y)}">${esc(short)}</span>
         <div class="bdft-wiz-pub-doc">
           <b>${esc(doc)}</b>
           <div class="bdft-wiz-pub-beds">
             ${beds.length?beds.map(b=>{
               const kind=bdftBedKind(b,short,doc);
-              const isC=!!(docConsec&&docConsec.has(bdftCanonBed(b.code)));
-              return `<span class="bed-tag ${kind}${isC?" consecutive-conflict":""}">${esc(b.code)}</span>`;
+              const isC=!!(docConsec&&docConsec.has(canon(b.code)));
+              return `<span class="bed-tag ${kind}${isC?" consecutive-conflict":""}" data-bed="${esc(b.code)}" title="${isC?"Consecutive bed conflict":(kind==="reassigned"?"Redistributed":"Owned")}">${esc(b.code)}</span>`;
             }).join(""):`<span class="happy-day-tag">🌴 Happy Day</span>`}
           </div>
         </div>
         <span class="tiny muted">${beds.length}</span>
       </div>`;
-    });
-    previewRows.push(`<div class="card bdft-wiz-batch-card"><div class="bdft-wiz-sec-head" style="margin-bottom:8px;"><b>${esc(y)}</b><span class="tiny muted">${names.length} on duty</span></div>${list}</div>`);
+    }).join("");
+    cards.push(`<div class="card bdft-wiz-batch-card"><div class="bdft-wiz-sec-head" style="margin-bottom:8px;"><b>${esc(y)}</b><span class="tiny muted">${names.length} on duty</span></div>${rowsHtml}</div>`);
   });
-  const orphans=dist.orphans||[];
+  if(orphans.length){
+    cards.push(`<div class="card bdft-wiz-batch-card bdft-wiz-orphan-card"><div class="bdft-wiz-sec-head" style="margin-bottom:6px;"><b>Orphan Pool</b><span class="tiny muted">${orphans.length}</span></div><div class="bdft-wiz-pub-beds">${orphans.map(o=>`<span class="bed-tag reassigned" data-bed="${esc(o.code)}" title="Redistributed">${esc(o.code)}${o.originalOwner?` <span class="orphan-owner-badge">${esc(o.originalOwner)}</span>`:""}</span>`).join("")}</div></div>`);
+  }
+  return `<div class="bdft-sheet-grid">${cards.join("")}</div>`;
+}
+function bdftWizStep4Html(){
+  const dist=AppState.distribution||{dateStr:"Tomorrow",tiers:{},orphans:[]};
+  const conflicts=bdftCollectDistributionConflicts(dist,abbreviations,YEAR_ORDER);
+  const {assigned,docs,happy,orphans}=bdftSheetStats(dist,conflicts);
   const hasConsec=conflicts.totalPairs>0;
   return `<div class="card bdft-wiz-s3-bar">
     <div class="bdft-wiz-s3-top">
@@ -41806,9 +41941,10 @@ function bdftWizStep4Html(){
       ${happy>0?`<span>·</span><span><b>${happy}</b> happy day</span>`:""}
       ${orphans.length>0?`<span>·</span><span class="is-warn"><b>${orphans.length}</b> orphan${orphans.length===1?"":"s"}</span>`:""}
     </div>
+    ${bdftBedLegend(hasConsec)}
     ${hasConsec?`<label class="bdft-wiz-s4-ack"><input type="checkbox" ${ui.bdftWizConsecAck?"checked":""} onchange="ui.bdftWizConsecAck=this.checked;"><span>Confirm consecutive (${esc(conflicts.items.map(it=>it.doctor+", "+it.year+": "+it.pairsText.join(", ")).join(" · "))})</span></label>`:""}
   </div>
-  <div id="bdft-export-sheet">${previewRows.join("")}${orphans.length?`<div class="card bdft-wiz-batch-card" style="border-style:dashed;border-color:var(--amber,#f59e0b);"><div class="bdft-wiz-sec-head"><b>Orphan Pool</b><span class="tiny muted">${orphans.length}</span></div><div class="beds-container" style="margin-top:4px;">${orphans.map(o=>`<span class="bed-tag reassigned">${esc(o.code)}</span>`).join("")}</div></div>`:""}</div>
+  <div id="bdft-export-sheet">${bdftSheetCardsHtml(dist,conflicts)}</div>
   <div class="bdft-wiz-foot is-publish">
     <button type="button" class="btn ghost" onclick="bdftWizGo(3)">← Adjust</button>
     <button type="button" class="btn ghost" onclick="bdftExportPng(true)" title="Export PNG" aria-label="Export PNG">PNG</button>
@@ -42915,6 +43051,8 @@ async function bdftExportPng(explicit){
             hdr.style.cssText="font:800 18px system-ui,-apple-system,sans-serif;margin:0 0 10px;color:"+(tAttr==="light"?"#09090b":"#fafafa")+";";
             sh.insertBefore(hdr,sh.firstChild);
           }else{
+            const ro=cdoc.getElementById("distribution-card");
+            if(ro&&ro.classList&&ro.classList.contains("ws-bdft-ro-sheet")) ro.style.padding="12px";
             cdoc.querySelectorAll(".bdft-board-actions").forEach(n=>{n.style.display="none";});
           }
         }
@@ -53401,7 +53539,15 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .card.bdft-boar
 .bdft-wiz-pub-doc{min-width:0;flex:1}
 .bdft-wiz-pub-doc b{display:block;font-size:12.5px;margin-bottom:3px}
 .bdft-wiz-pub-beds{display:flex;flex-wrap:wrap;gap:4px}
-.bdft-wiz-pub-beds .bed-tag{cursor:default;font-size:11px;padding:2px 6px;border-radius:7px}
+.bdft-wiz-pub-beds .bed-tag{cursor:default;font-size:11.5px;padding:3px 7px;border-radius:7px}
+.bdft-wiz-pub-row.has-consecutive-conflict{padding:7px 8px;margin:2px -4px}
+.bdft-wiz-s3-bar .bdft-key{justify-content:flex-start;flex-wrap:wrap;gap:5px;margin:6px 0 0}
+.bdft-sheet-grid{display:grid;grid-template-columns:1fr;gap:0}
+@media(min-width:768px){
+  .bdft-sheet-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start}
+  .bdft-sheet-grid .bdft-wiz-batch-card{margin-bottom:0}
+}
+.card.bdft-wiz-orphan-card{border-style:dashed;border-color:var(--amber,#f59e0b)}
 .bdft-wiz-doc-grid-4{
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
