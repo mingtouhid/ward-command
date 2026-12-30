@@ -3464,7 +3464,8 @@ button.r16-tile:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .r16-msum{margin:0;font-size:13.5px;line-height:1.4;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .r16-go{display:block;text-align:right;color:var(--teal);font-weight:700;font-size:12px;margin-top:2px}
 /* R1.6 item 4: More drawer attached to the quick bar */
-.r16-scrim{position:fixed;left:0;right:0;top:0;height:0;border:0;padding:0;margin:0;background:rgba(15,23,42,.38);z-index:40;cursor:default}
+.r16-scrim{position:fixed;inset:0;width:100%;height:100%;border:0;padding:0;margin:0;background:rgba(15,23,42,.22);z-index:42;cursor:default;-webkit-tap-highlight-color:transparent;animation:wsPopMaskIn .16s ease-out both}
+html[data-theme="dark"] .r16-scrim,html[data-theme="night"] .r16-scrim,html[data-theme="ot"] .r16-scrim{background:rgba(2,6,23,.48)}
 .r16-drawer{position:fixed;z-index:41;left:0;bottom:0;width:100%;visibility:hidden;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -10px 28px rgba(15,23,42,.16);padding:8px 8px 4px;max-height:70vh;overflow:auto}
 .r16-drawer.on{visibility:visible;animation:r16up .18s ease-out}
 @keyframes r16up{from{transform:translateY(12px);opacity:.4}to{transform:none;opacity:1}}
@@ -5209,9 +5210,10 @@ html[data-theme="ot"] .more-grid .more-row.danger .more-label {
 .r16-menu-critical{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 .r16-menu-critical .r146-qb{min-height:44px!important;flex-direction:row!important;gap:7px!important;font-size:11px!important}
 .r16-menu-critical .r146-qb svg{width:19px!important;height:19px!important}
-.r16-scrim{background:rgba(5,3,10,.12)!important}
+.r16-scrim{background:rgba(15,23,42,.22)!important;z-index:42!important}
+html[data-theme="dark"] .r16-scrim,html[data-theme="night"] .r16-scrim,html[data-theme="ot"] .r16-scrim{background:rgba(2,6,23,.48)!important}
 @media(min-width:1024px) and (orientation:landscape){.pt-qfab{right:24px!important;bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}}
-@media(prefers-reduced-motion:reduce){.pt-qfab,.r16-fab-menu.on{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.pt-qfab,.r16-fab-menu.on,.r16-scrim{animation:none!important;transition:none!important}}
 </style>
 
 
@@ -17908,7 +17910,7 @@ function r16DrawerHtml(p){
   </div>`;
 }
 function r16PlaceDrawer(){
-  const d=document.getElementById("r16Drawer"),qb=document.querySelector(".pt-qfab"),sc=document.querySelector(".r16-scrim");
+  const d=document.getElementById("r16Drawer"),qb=document.querySelector(".pt-qfab");
   if(!d||!qb)return;
   const r=qb.getBoundingClientRect();
   const gap=10,available=Math.max(180,r.top-gap-12),w=Math.min(368,innerWidth-24);
@@ -17916,7 +17918,6 @@ function r16PlaceDrawer(){
   d.style.left=Math.max(12,Math.min(innerWidth-w-12,r.right-w))+"px";
   d.style.bottom=Math.max(12,innerHeight-r.top+gap)+"px";
   d.style.maxHeight=Math.min(innerHeight*.76,available)+"px";
-  if(sc)sc.style.height=Math.max(0,r.top-gap)+"px";
   d.classList.add("on");
   if(!d._r16sw){d._r16sw=1;let y0=null;
     d.addEventListener("touchstart",e=>{y0=e.touches&&e.touches[0]?e.touches[0].clientY:null},{passive:true});
@@ -54654,12 +54655,12 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .pt-qfab.is-ope
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .r16-drawer.r16-fab-menu{
   background:var(--panel)!important;
   border:1px solid var(--line)!important;
-  box-shadow:0 12px 32px rgba(0,0,0,.14)!important;
+  box-shadow:0 16px 36px -6px rgba(15,23,42,.18),0 4px 12px -2px rgba(15,23,42,.08)!important;
 }
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] #app.app:not(.oa-mode) .r16-drawer.r16-fab-menu,
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] #app.app:not(.oa-mode) .r16-drawer.r16-fab-menu,
 html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] #app.app:not(.oa-mode) .r16-drawer.r16-fab-menu{
-  box-shadow:0 14px 36px rgba(0,0,0,.52)!important;
+  box-shadow:0 18px 40px -4px rgba(0,0,0,.62),0 4px 12px rgba(0,0,0,.35)!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) > .pt-qbar{
   background:var(--panel)!important;

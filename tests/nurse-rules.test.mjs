@@ -4306,6 +4306,7 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   const openFab = pCtx.r146QuickBar(pts[0]);
   assert.ok(openFab.includes('r16-fab-v2') && openFab.includes('r16-fab-t1') && openFab.includes('r16-fab-t2') && openFab.includes('r16-fab-t3'));
   assert.ok(openFab.includes('Close') && openFab.includes('Clinical note') && openFab.includes('Critical value') && openFab.includes('Discharge'));
+  assert.ok(html.includes('.r16-scrim{position:fixed;inset:0;width:100%;height:100%') && !html.includes('sc.style.height='), 'FAB scrim must cover full viewport uniformly without truncating above the trigger');
 });
 
 test('Custom / taper / titration frequency grid uses anchored dropdown buttons and tactile option keypad for 0, 1/2, 1, 2, 3, 4, 5', () => {
