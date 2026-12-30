@@ -4206,16 +4206,18 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(listHtml.includes('ws-pt-sec-box'), 'Each ward section must render inside its own section container');
   assert.ok(listHtml.includes('ws-scrub-rail') && listHtml.includes('ws-rotary-housing') && listHtml.includes('ws-rotary-well') && listHtml.includes('ws-rotary-drum') && listHtml.includes('ws-rotary-track') && listHtml.includes('ws-rotary-groove') && listHtml.includes('ws-rotary-cyl'), 'Recessed satin ceramic scalloped rotary scrollwheel must render');
   assert.ok(listHtml.includes('ws-scrub-seg is-even') && listHtml.includes('ws-scrub-seg is-odd'), 'Hidden section metadata segments must render for section jumps/detents');
-  assert.ok(html.includes('.ws-rotary-housing{') && html.includes('right:0;top:0;bottom:0;width:26px;border-radius:14px 0 0 14px;') && html.includes('background:transparent;border:0;box-shadow:none') && html.includes('opacity:1;') && !html.includes('.ws-scrub-rail.is-engaged .ws-rotary-housing'), 'Rotary housing must sit flush at right:0 with no right border-radius, bezel border, or drop shadow');
-  assert.ok(html.includes('--ws-well-bg:#c2c6cc;') && html.includes('--ws-well-bg:#040405;') && html.includes('--ws-well-pad:1.5px 0 1.5px 1.5px;') && html.includes('--ws-well-pad:2px 0 2px 2px;') && html.includes('rgba(255,255,255,.95)') && html.includes('rgba(255,255,255,.11)') && html.includes('.ws-rotary-well::after{') && html.includes('inset 2px 3px 5px rgba(35,40,50,.18),inset -1px -1px 3px rgba(35,40,50,.05)'), 'Rotary cutout aperture must use cool-gray #c2c6cc cavity with light overhang shadows in Light Mode and keep deeper #040405 cavity in Dark Mode');
+  assert.ok(html.includes('.ws-rotary-housing{') && html.includes('right:5px;top:0;bottom:0;width:28px;border-radius:9px;') && html.includes('background:transparent;border:0;box-shadow:none') && html.includes('opacity:1;') && !html.includes('.ws-scrub-rail.is-engaged .ws-rotary-housing'), 'Rotary housing must sit recessed in right margin with rounded 9px slot, no bezel border, and no drop shadow');
+  assert.ok(html.includes('--ws-well-bg:#c2c6cc;') && html.includes('--ws-well-bg:#040405;') && html.includes('--ws-well-pad:1.5px;') && html.includes('--ws-well-pad:2px;') && html.includes('rgba(255,255,255,.95)') && html.includes('rgba(255,255,255,.11)') && html.includes('.ws-rotary-well::after{') && html.includes('inset 2px 3px 5px rgba(35,40,50,.18),inset -1px -1px 3px rgba(35,40,50,.05)'), 'Rotary cutout aperture must use cool-gray #c2c6cc cavity with uniform 1.5px/2px gap padding and light overhang shadows in Light Mode while keeping #040405 in Dark Mode');
   assert.ok(html.includes('.ws-scrub-rail{') && html.includes('position:fixed;right:0;') && html.includes('height:clamp(192px,27svh,232px)'), 'Rotary rail must be fixed vertically along right edge');
-  assert.ok(html.includes('wheelTick(kind)') && html.includes('TICK_STEP=0.22') && html.includes('rail._rotPhase-=deltaPhase'), 'Rotary wheel must wire sound ticks, boundary-clamped rotation, and angle step tracking');
-  assert.ok(html.includes('./rotaryHaptics.js') && html.includes('createRotaryHaptics') && html.includes('haptics.onEngage()') && html.includes('haptics.cancel()') && html.includes('is-impact-top') && html.includes('is-impact-pulse'), 'Rotary wheel must wire modular velocity-aware rotaryHaptics controller and visuo-haptic end-stop classes');
-  assert.ok(html.includes('wheelSoundEnabled()') && html.includes('createBiquadFilter') && html.includes('_ensureTickBuf(a)'), 'Rotary wheel sound must synthesize crisp bandpassed ratchet ticks independent of button sound mute');
+  assert.ok(html.includes('ROTARY_SYNC_CONFIG') && html.includes('scallopsPerCard:1.0') && html.includes('cardFloatScale:1.03') && html.includes('virtualIndexFromScroll') && html.includes('targetScrollForVirtualIndex') && html.includes('startSpringSnap'), 'Rotary wheel must use unified 1:1 virtualIndex/activeIndex sync engine with edge-interpolated scroll and spring-snap');
+  assert.ok(html.includes('./rotaryHaptics.js') && html.includes('createRotaryHaptics') && html.includes('haptics.onEngage()') && html.includes('haptics.onIndexChange') && html.includes('haptics.onBoundaryPush') && html.includes('haptics.cancel()') && html.includes('is-impact-top') && html.includes('is-impact-pulse'), 'Rotary wheel must wire index-driven rotaryHaptics controller and visuo-haptic end-stop classes');
+  const swSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../sw.js'), 'utf8');
+  assert.ok(html.includes('./rotaryAudio.js') && html.includes('createRotaryAudio') && html.includes('audio.unlock()') && html.includes('audio.playClick') && html.includes('audio.playEndStop') && swSrc.includes('./rotaryAudio.js'), 'Rotary wheel must wire synthesized rotaryAudio engine and precache rotaryAudio.js');
+  assert.ok(html.includes('.ws-pt-card[data-active="true"]') && html.includes('#222328') && html.includes('0 12px 26px -6px rgba(15,23,42,.14)') && html.includes('0 14px 28px -4px rgba(0,0,0,.72)') && html.includes('.ws-pt-card[data-active="true"]::before'), 'Active patient card must float cleanly with emerald left bar and distinct Light/Dark shadows');
   assert.ok(html.includes('drumTrack.style.transform=') && html.includes('requestAnimationFrame(()=>{drawRaf=0;drawNow(false);})'), 'Rotary ceramic drum must translate grooves on GPU and coalesce passive scroll updates into requestAnimationFrame');
   assert.ok(html.includes('--ws-drum-base:#f7f7f5') && html.includes('--ws-drum-base:#1e1e22') && html.includes('#d6d9de') && html.includes('#0a0a0c') && html.includes('var(--ok,#15803d)') && html.includes('var(--ok,#00B85A)') && html.includes('left:-7.5px;'), 'Rotary ceramic wheel must adapt bright porcelain Light and Obsidian Dark themes with page-anchored Synced emerald dot outside cutout lip');
-  assert.ok(html.includes('.ws-pt-list-wrap.has-scrub{padding-right:24px}') && html.includes('.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:36px}'), 'Patients list must reserve right-side gutter for the milled rotary cutout');
-  assert.ok(html.includes('MAX_SCROLL_SPEED=2.35') && html.includes('IOS_DECEL=0.9942') && html.includes('Math.pow(IOS_DECEL,dt)') && html.includes('softCapStep'), 'Rotary scroll must use iOS-like dt-normalized exponential deceleration and maximum scroll speed cap');
+  assert.ok(html.includes('.ws-pt-list-wrap.has-scrub{padding-right:28px}') && html.includes('.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:40px}'), 'Patients list must reserve right-side gutter for the milled rotary cutout');
+  assert.ok(html.includes('maxVelIdxPerMs:0.085') && html.includes('coastDecelPerMs:0.9935') && html.includes('Math.pow(decel,dt)'), 'Rotary scroll must use dt-normalized exponential deceleration and maximum scroll speed cap');
 
   const expectedOrder = ['id="sec-sec_3g3xnt"', 'id="sec-sec_dqxvz7"', 'id="sec-sec_3zt6x5"', 'id="sec-sec_f"', 'id="sec-sec_m"', 'id="sec-sec_rc0ol2"'];
   const positions = expectedOrder.map((id) => listHtml.indexOf(id));
@@ -5043,6 +5045,96 @@ test('3-Step Admit, Observation, and Obs-Admit Intake Wizards validate per-step,
   assert.ok(!html.includes('function admitFormBody') && !html.includes('function admitPatient') && !html.includes('p.kind==="admit"'));
 });
 
+test('Streamlined Under Observation page removes duplicate headers, elevates action bar & cards, focuses intake wizard, and filters Previous stays', () => {
+  const obsBlock = html.match(/function wsObsOpenForm\(\)\{[\s\S]*?\n\}(?=\n\nasync function startObservation)/)?.[0]
+    || html.match(/function wsObsOpenForm\(\)\{[\s\S]*?function observeView\(\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(obsBlock, 'wsObsOpenForm and observeView must extract cleanly');
+
+  const pushes = [];
+  const beds = [
+    { id: 'b1', no: 'M-01', sectionId: 's1', active: true, patientId: 'p_now1' },
+    { id: 'b2', no: 'F-01', sectionId: 's2', active: true, patientId: null },
+  ];
+  const pts = [
+    { id: 'p_now1', name: 'Raju Das', hospitalNo: 'IP-101', mrdNo: 'M99', age: '31', sex: 'M', diagnosis: 'Alcohol withdrawal', status: 'observation' },
+    { id: 'p_disp', name: 'Meera Sen', hospitalNo: 'IP-090', age: '28', sex: 'F', diagnosis: 'Acute stress', dischargeMode: 'advice', dischargeOutcome: 'improved', status: 'discharged' },
+    { id: 'p_ref', name: 'Kamal Roy', hospitalNo: 'IP-091', age: '42', sex: 'M', diagnosis: 'Delirium', status: 'discharged' },
+  ];
+  const stays = [
+    { id: 'st1', pid: 'p_disp', bedId: 'b2', outcome: 'disposed', at: '2026-12-28T06:00:00Z', endedAt: '2026-12-29T10:00:00Z', dischargeMeds: [{ name: 'Tab. Lorazepam', dose: '2mg' }] },
+    { id: 'st2', pid: 'p_ref', bedId: 'b1', outcome: 'referred', referralTo: 'Medicine', note: 'Electrolyte imbalance', at: '2026-12-27T08:00:00Z', endedAt: '2026-12-28T12:00:00Z', dischargeMeds: [] },
+  ];
+
+  const oCtx = {
+    Date, Math, Array, Object, String, Number, Boolean,
+    BACK_ICON: '<svg/>',
+    DISCHARGE_MODES: [['advice', 'On advice']],
+    DISCHARGE_OUTCOMES: [['improved', 'Improved']],
+    S: { beds, sections: [{ id: 's1', name: 'Male Ward' }, { id: 's2', name: 'Female Ward' }], patients: pts, obsStays: stays },
+    ui: { obsTab: 'now', obsForm: false, obsStep: 1, obsPrevQ: '', obsPrevFilter: 'all', obs: { meds: [{ drug: '', dose: '', route: 'PO', freq: 'OD' }] } },
+    canWrite: () => true,
+    needWrite: () => true,
+    obsDraft: () => {},
+    emptyBeds: () => beds.filter((b) => b.active && !b.patientId),
+    openObsStays: () => pts.filter((p) => p.status === 'observation'),
+    patient: (id) => pts.find((p) => p.id === id) || null,
+    bedObj: (pid) => beds.find((b) => b.patientId === pid) || null,
+    lastBedObj: () => null,
+    mrdLabel: (p) => (p.mrdNo ? 'MRD ' + p.mrdNo : ''),
+    obsElapsedInfo: (p) => (p.id === 'p_now1' ? { label: '26h in obs', hrs: 26, over24: true, at: '2026-12-28T10:00:00Z' } : null),
+    obsElapsedBadgeHtml: () => '<span class="badge r-high obs-timer">26h in obs</span>',
+    labelOf: (rows, v) => ((rows || []).find((r) => r[0] === v) || [])[1] || '',
+    fmt: (s) => String(s || '').slice(0, 10),
+    wsIntakeClampStep: (s) => s,
+    wsIntakeIdentityBarHtml: () => '<div class="ws-intake-pt-strip">Strip</div>',
+    wsIntakeWizardHtml: () => '<div class="ws-intake-wiz">Wizard</div>',
+    bdftPrepareBedSearch: () => null,
+    bdftMatchBedSearch: () => false,
+    navPushSubStep: (p) => pushes.push(p),
+    render: () => {},
+    esc: (s) => String(s ?? ''),
+    escAttr: (s) => String(s ?? ''),
+  };
+  vm.createContext(oCtx);
+  vm.runInContext(obsBlock, oCtx);
+
+  // 1. Populated Now view: no duplicate headings, counts in switcher, action toolbar above cards, clickable card body + 4 action buttons
+  const nowHtml = oCtx.observeView();
+  assert.ok(!nowHtml.includes('<h2 class="page-title">Under observation</h2>'), 'Must omit duplicate Under observation page title');
+  assert.ok(!nowHtml.includes('NOW UNDER OBSERVATION'), 'Must omit redundant NOW UNDER OBSERVATION subheader');
+  assert.ok(nowHtml.includes('ws-obs-seg') && nowHtml.includes('<span>Now</span><span class="ws-obs-tab-cnt">1</span>') && nowHtml.includes('<span>Previous</span><span class="ws-obs-tab-cnt">2</span>'));
+  assert.ok(nowHtml.includes('ws-obs-bar') && nowHtml.includes('1 ≥24h') && nowHtml.includes('1 bed free') && nowHtml.includes('wsObsOpenForm()'));
+  assert.ok(nowHtml.includes("ws-obs-card-main\" onclick=\"go('snap','p_now1')\"") && nowHtml.includes('is-over24') && !nowHtml.includes('>OBS</span>'));
+  assert.ok(nowHtml.includes("obsAdmitAsk('p_now1')") && nowHtml.includes("transferForm('p_now1')") && nowHtml.includes("obsCloseAsk('p_now1','referred')") && nowHtml.includes("obsCloseAsk('p_now1','disposed')"));
+
+  // 2. Opening intake wizard pushes sub-step and isolates wizard cleanly without list/tabs clutter above it
+  oCtx.wsObsOpenForm();
+  assert.equal(oCtx.ui.obsForm, true);
+  assert.deepEqual(pushes, ['observe']);
+  const formHtml = oCtx.observeView();
+  assert.ok(formHtml.includes('ws-intake-wiz') && !formHtml.includes('ws-obs-seg') && !formHtml.includes('ws-obs-card'));
+
+  // 3. Empty Now view renders single unified empty card with Keep someone under observation CTA
+  oCtx.ui.obsForm = false;
+  pts.splice(0, 1); // remove p_now1
+  const emptyHtml = oCtx.observeView();
+  assert.ok(emptyHtml.includes('ws-obs-empty') && emptyHtml.includes('No one under observation') && emptyHtml.includes('Keep someone under observation') && !emptyHtml.includes('ws-obs-bar'));
+
+  // 4. Previous tab renders outcome filters, search + clear controls, and filters cleanly by Referred vs Disposed
+  oCtx.ui.obsTab = 'prev';
+  const prevAllHtml = oCtx.observeView();
+  assert.ok(prevAllHtml.includes('Disposed <small>1</small>') && prevAllHtml.includes('Referred <small>1</small>'));
+  assert.ok(prevAllHtml.includes('Meera Sen') && prevAllHtml.includes('Kamal Roy') && prevAllHtml.includes('To Medicine · Electrolyte imbalance'));
+
+  oCtx.ui.obsPrevFilter = 'referred';
+  const prevRefHtml = oCtx.observeView();
+  assert.ok(prevRefHtml.includes('Kamal Roy') && !prevRefHtml.includes('Meera Sen'));
+
+  oCtx.ui.obsPrevQ = 'nonexistent';
+  const prevNoneHtml = oCtx.observeView();
+  assert.ok(prevNoneHtml.includes('No matching previous stays') && prevNoneHtml.includes('Clear filters'));
+});
+
 test('Discharge certificate button opens compact popup with Edit, View, Download options and PDF preview overlay', () => {
   const extractFn = (name) => {
     const idx = html.indexOf(`function ${name}(`);
@@ -5230,8 +5322,9 @@ test('Resident directory shows batches, PG/Faculty rosters render vertical list 
   assert.ok(html.includes('class="ws-pop-more"'), 'Push popups composer groups optional link/theme/CTA settings in compact disclosure');
 });
 
-test('rotaryHaptics controller enforces feature detection, spatial ticks, cooldowns, section detents, velocity-scaled end-stops, and 24px hysteresis', () => {
+test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer enforce 1:1 transitions, cooldowns, end-stops, and boundary hysteresis', () => {
   const rhSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../rotaryHaptics.js'), 'utf8');
+  const raSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../rotaryAudio.js'), 'utf8');
 
   // 1. Strict feature guard on iOS Safari / browsers without navigator.vibrate fails silently with zero errors
   const iosCtx = { module: { exports: {} }, exports: {}, navigator: {} };
@@ -5242,12 +5335,12 @@ test('rotaryHaptics controller enforces feature detection, spatial ticks, cooldo
   assert.doesNotThrow(() => {
     assert.equal(iosEngine.onEngage(), false);
     iosNow += 50;
-    assert.equal(iosEngine.step({ deltaY: 20, dtMs: 50, scrollTop: 50, maxScroll: 800 }).fired, 'slow-tick');
+    assert.equal(iosEngine.onIndexChange({ prevIndex: 0, nextIndex: 1, count: 5, velocityPxMs: 0.1 }).fired, 'slow-tick');
     assert.equal(iosEngine.cancel(), false);
     iosEngine.destroy();
   });
 
-  // 2. Full Vibration API choreography with mock clock
+  // 2. Full index-driven haptic choreography (1:1 transitions, 30ms cooldown, velocity end-stops, index 1/N-2 hysteresis)
   let now = 1000;
   const vibs = [];
   const endStops = [];
@@ -5260,9 +5353,8 @@ test('rotaryHaptics controller enforces feature detection, spatial ticks, cooldo
   vm.runInContext(rhSrc, modCtx);
   const { HAPTIC_CONFIG, createRotaryHaptics } = modCtx.module.exports;
   assert.equal(HAPTIC_CONFIG.engageMs, 6);
-  assert.equal(HAPTIC_CONFIG.scallopPitchPx, 16);
-  assert.equal(HAPTIC_CONFIG.cooldownFloorMs, 32);
-  assert.equal(HAPTIC_CONFIG.hysteresisClearPx, 24);
+  assert.equal(HAPTIC_CONFIG.scallopPitchPx, 22);
+  assert.equal(HAPTIC_CONFIG.cooldownFloorMs, 30);
 
   const eng = createRotaryHaptics({ now: () => now, onEndStop: (e) => endStops.push(e) });
 
@@ -5270,82 +5362,124 @@ test('rotaryHaptics controller enforces feature detection, spatial ticks, cooldo
   assert.equal(eng.onEngage(), true);
   assert.deepEqual(vibs.slice(-1), [6]);
 
-  // Slow creep (< 0.35 px/ms) fires 8ms ticks once accumulated >= 16px scallop pitch
+  // Repeated same-index call never fires duplicate pulse
   now += 40;
-  assert.equal(eng.step({ deltaY: 10, dtMs: 40, scrollTop: 40, maxScroll: 1000 }).fired, null);
+  assert.equal(eng.onIndexChange({ prevIndex: 2, nextIndex: 2, count: 10 }).fired, null);
+
+  // Slow card-to-card step (< 0.35 px/ms) fires 8ms pulse
   now += 40;
-  const rSlow = eng.step({ deltaY: 7, dtMs: 40, scrollTop: 65, maxScroll: 1000 });
+  const rSlow = eng.onIndexChange({ prevIndex: 1, nextIndex: 2, count: 10, velocityPxMs: 0.18 });
   assert.equal(rSlow.fired, 'slow-tick');
   assert.equal(rSlow.ms, 8);
   assert.deepEqual(vibs.slice(-1), [8]);
 
-  // Fast spin (>= 0.35 px/ms) fires 10ms rumble but respects 32ms cooldown floor
-  now += 20;
-  eng.step({ deltaY: 20, dtMs: 16, scrollTop: 150, maxScroll: 1000, velocityPxMs: 0.8 });
-  assert.equal(vibs.slice(-1)[0], 8, 'Cooldown floor (<32ms) must block rapid repeat pulse');
-  now += 35;
-  const rFast = eng.step({ deltaY: 20, dtMs: 16, scrollTop: 220, maxScroll: 1000, velocityPxMs: 0.8 });
+  // Fast spin (>= 0.35 px/ms) respects 30ms actuator cooldown floor then fires 10ms pulse
+  now += 15;
+  assert.equal(eng.onIndexChange({ prevIndex: 2, nextIndex: 3, count: 10, velocityPxMs: 0.85 }).fired, 'cooldown');
+  now += 32;
+  const rFast = eng.onIndexChange({ prevIndex: 3, nextIndex: 4, count: 10, velocityPxMs: 0.85 });
   assert.equal(rFast.fired, 'fast-tick');
   assert.equal(rFast.ms, 10);
   assert.deepEqual(vibs.slice(-1), [10]);
 
-  // Section header detent fires single 16ms bump and suppresses scallop tick on same frame
-  now += 40;
-  const rSec = eng.step({ deltaY: 24, dtMs: 20, scrollTop: 320, maxScroll: 1000, sectionChanged: true });
-  assert.equal(rSec.fired, 'section-detent');
-  assert.equal(rSec.ms, 16);
-  assert.deepEqual(vibs.slice(-1), [16]);
-
-  // Inertial coasting steps down from 10ms to 7ms as EMA decays below 0.35 and stops below 0.05 px/ms
-  let rCoastLow = null;
-  for (const v of [0.22, 0.15, 0.10, 0.08, 0.08]) {
-    now += 40;
-    const res = eng.step({ deltaY: 16, dtMs: 80, scrollTop: 360, maxScroll: 1000, isCoasting: true, velocityPxMs: v });
-    if (res.fired === 'coast-tick') rCoastLow = res;
+  // Coast step-down fires 7ms when speed is below fastVelocityThreshold
+  let rCoast = null;
+  for (let i = 4; i < 8; i++) {
+    now += 45;
+    rCoast = eng.onIndexChange({ prevIndex: i, nextIndex: i + 1, count: 10, isCoasting: true, velocityPxMs: 0.08 });
   }
-  assert.ok(rCoastLow);
-  assert.equal(rCoastLow.ms, 7);
-  let rCoastStop = null;
-  for (let i = 0; i < 6; i++) {
-    now += 60;
-    rCoastStop = eng.step({ deltaY: 18, dtMs: 400, scrollTop: 380, maxScroll: 1000, isCoasting: true, velocityPxMs: 0.01 });
-    if (rCoastStop.fired === 'coast-stopped') break;
-  }
-  assert.equal(rCoastStop.fired, 'coast-stopped');
+  assert.equal(rCoast.fired, 'coast-tick');
+  assert.equal(rCoast.ms, 7);
 
-  // Fast flick slam at bottom (>= maxScroll - 1) fires [36,16,10] + locks hysteresis until >=24px away
-  now += 50;
-  const rSlam = eng.step({ deltaY: 24, dtMs: 16, scrollTop: 1000, maxScroll: 1000, direction: 1, impactVelocity: 1.8 });
+  // Fast slam into N - 1 fires [36, 16, 10] end-stop and locks bottom hysteresis until moving back to N - 2
+  now += 45;
+  const rSlam = eng.onIndexChange({ prevIndex: 8, nextIndex: 9, count: 10, direction: 1, impactVelocity: 1.8 });
   assert.equal(rSlam.fired, 'end-stop');
   assert.deepEqual(Array.from(rSlam.pattern), [36, 16, 10]);
   assert.equal(eng.isBoundaryLocked(), true);
   assert.equal(endStops.length, 1);
   assert.equal(endStops[0].side, 'bottom');
 
-  // Jitter inside 24px hysteresis silences rumble and blocks repeat end-stops
+  // Overscroll push while locked stays silent
   now += 40;
-  assert.equal(eng.step({ deltaY: -18, dtMs: 20, scrollTop: 985, maxScroll: 1000, direction: -1 }).fired, 'silenced-by-lock');
-  assert.equal(eng.step({ deltaY: 18, dtMs: 20, scrollTop: 1000, maxScroll: 1000, direction: 1, impactVelocity: 1.5 }).fired, 'locked');
+  assert.equal(eng.onBoundaryPush({ side: 'bottom', index: 9, count: 10, impactVelocity: 1.5 }).fired, 'locked');
 
-  // Moving >= 24px away from bottom clears lock cleanly
+  // Moving back to N - 2 (index 8) clears hysteresis lock and fires normal step
   now += 40;
-  eng.step({ deltaY: -20, dtMs: 25, scrollTop: 960, maxScroll: 1000, direction: -1 });
+  const rBack = eng.onIndexChange({ prevIndex: 9, nextIndex: 8, count: 10, velocityPxMs: 0.12 });
   assert.equal(eng.isBoundaryLocked(), false);
+  assert.equal(rBack.fired, 'slow-tick');
 
-  // Slow vs Medium end-stop scaling at top boundary
+  // Top end-stop scaling: slow (18) & medium ([26,14,8]) at index 0
   now += 50;
-  const rMed = eng.step({ deltaY: -20, dtMs: 20, scrollTop: 0, maxScroll: 1000, direction: -1, impactVelocity: 0.8 });
-  assert.deepEqual(Array.from(rMed.pattern), [26, 14, 8]);
-  assert.equal(endStops[1].side, 'top');
+  const rTopMed = eng.onIndexChange({ prevIndex: 1, nextIndex: 0, count: 10, direction: -1, impactVelocity: 0.8 });
+  assert.deepEqual(Array.from(rTopMed.pattern), [26, 14, 8]);
+  assert.equal(eng.getBoundaryLock(), 'top');
+  now += 40;
+  assert.equal(eng.onBoundaryPush({ side: 'top', index: 0, count: 10, impactVelocity: 0.9 }).fired, 'locked');
+  now += 40;
+  eng.onIndexChange({ prevIndex: 0, nextIndex: 1, count: 10, velocityPxMs: 0.1 }); // clears top lock at index 1
+  assert.equal(eng.isBoundaryLocked(), false);
   now += 50;
-  eng.step({ deltaY: 30, dtMs: 30, scrollTop: 40, maxScroll: 1000, direction: 1 }); // clears top hysteresis
-  now += 50;
-  const rTopSlow = eng.step({ deltaY: -5, dtMs: 30, scrollTop: 1, maxScroll: 1000, direction: -1, impactVelocity: 0.2 });
+  const rTopSlow = eng.onIndexChange({ prevIndex: 1, nextIndex: 0, count: 10, direction: -1, impactVelocity: 0.2 });
   assert.equal(rTopSlow.pattern, 18);
 
-  // Cancel & destroy immediately invoke navigator.vibrate(0)
   eng.cancel();
   assert.equal(vibs.slice(-1)[0], 0);
   eng.destroy();
-  assert.equal(vibs.slice(-1)[0], 0);
+
+  // 3. rotaryAudio Web Audio synthesizer verification
+  const events = [];
+  const makeNode = (kind) => ({
+    type: '',
+    buffer: null,
+    frequency: {
+      setValueAtTime: (v) => events.push({ kind, op: 'freq', v }),
+      exponentialRampToValueAtTime: (v, t) => events.push({ kind, op: 'rampF', v, t })
+    },
+    Q: { setValueAtTime: (v) => events.push({ kind, op: 'Q', v }) },
+    gain: {
+      setValueAtTime: (v) => events.push({ kind, op: 'gain', v }),
+      exponentialRampToValueAtTime: (v, t) => events.push({ kind, op: 'rampG', v, t })
+    },
+    connect: () => makeNode('chain'),
+    start: () => events.push({ kind, op: 'start' }),
+    stop: (t) => events.push({ kind, op: 'stop', t })
+  });
+  const fakeCtx = {
+    state: 'suspended',
+    sampleRate: 44100,
+    currentTime: 1.0,
+    destination: {},
+    resume: () => { fakeCtx.state = 'running'; return Promise.resolve(); },
+    createBuffer: (_ch, len) => ({ getChannelData: () => new Float32Array(len) }),
+    createBufferSource: () => makeNode('buf'),
+    createBiquadFilter: () => makeNode('flt'),
+    createOscillator: () => makeNode('osc'),
+    createGain: () => makeNode('gain')
+  };
+  const aCtx = { module: { exports: {} }, exports: {}, window: { AudioContext: function () { return fakeCtx; } } };
+  vm.createContext(aCtx);
+  vm.runInContext(raSrc, aCtx);
+  const { ROTARY_AUDIO_CONFIG, createRotaryAudio } = aCtx.module.exports;
+  assert.equal(ROTARY_AUDIO_CONFIG.soundEnabled, true);
+  assert.equal(ROTARY_AUDIO_CONFIG.volume, 0.16);
+  const snd = createRotaryAudio({ rand: () => 0.5 });
+  snd.unlock();
+  assert.equal(fakeCtx.state, 'running');
+  assert.equal(snd.playClick({ velocity: 0 }), true);
+  assert.ok(events.some((e) => e.kind === 'flt' && e.op === 'freq' && e.v === 2400), 'Ceramic click synthesizes ~2400Hz noise transient');
+  assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 1500) && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 420), 'Ceramic click includes 1500->420Hz pitch sweep');
+  events.length = 0;
+  assert.equal(snd.playClick({ velocity: 1.0 }), true);
+  assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v > 1500), 'Velocity-linked brightness raises click transient frequency during fast scrolling');
+
+  events.length = 0;
+  assert.equal(snd.playEndStop({ velocity: 1.0 }), true);
+  assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 170) && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 52), 'End-stop synthesizes 170->52Hz thud sweep');
+
+  ROTARY_AUDIO_CONFIG.soundEnabled = false;
+  assert.equal(snd.playClick({ velocity: 0.5 }), false, 'soundEnabled=false mutes ceramic audio');
+  ROTARY_AUDIO_CONFIG.soundEnabled = true;
+  snd.destroy();
 });

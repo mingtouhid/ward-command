@@ -5094,6 +5094,7 @@ body:has(.oa-app){-webkit-overflow-scrolling:touch}
 <script src="./ml-documents.js"></script>
 <script src="./medical-banner-25px.js"></script>
 <script src="./rotaryHaptics.js"></script>
+<script src="./rotaryAudio.js"></script>
 <!-- WARD SYNC RELEASE: R2.1.2 Voiser visual alignment -->
 
 <style id="ward-sync-r213-nav-icons">
@@ -6772,17 +6773,17 @@ html.ws-resident-portrait #app.app .ws-avg-wave {
 /* Compact Patients Cards, Full-Width Section Containers & Floating 3D Scrubber Button */
 .main:has(.ws-pt-list-wrap){scrollbar-width:none;-ms-overflow-style:none}
 .main:has(.ws-pt-list-wrap)::-webkit-scrollbar{display:none}
-.ws-pt-list-wrap{position:relative;box-sizing:border-box;width:100%}
-.ws-pt-list-wrap.has-scrub{padding-right:24px}
-.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:36px}
+.ws-pt-list-wrap{position:relative;box-sizing:border-box;width:100%;overflow:visible}
+.ws-pt-list-wrap.has-scrub{padding-right:28px}
+.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:40px}
 .ws-pt-sec-box{
   background:var(--panel);border:1px solid var(--line);border-radius:18px;
-  padding:10px 10px 11px;margin:0 0 12px;box-shadow:var(--shadow);contain:layout style;
+  padding:10px 10px 11px;margin:0 0 12px;box-shadow:var(--shadow);contain:style;overflow:visible;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-sec-box{
-  background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:none!important;padding:10px 10px 11px!important;
+  background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:none!important;padding:10px 10px 11px!important;overflow:visible!important;
 }
-.ws-pt-sec-box .plist-grid{gap:6px}
+.ws-pt-sec-box .plist-grid{gap:6px;overflow:visible}
 .ws-pt-sec-box .ws-pt-sec-h{
   position:static;top:auto;z-index:auto;
   display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -6793,8 +6794,46 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-sec-box{
 .ws-pt-sec-box .ws-pt-sec-h::after{display:none}
 .ws-pt-sec-cnt{font-size:11px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);letter-spacing:0;text-transform:none}
 
-.ws-pt-card{padding:8px 16px 8px 10px!important;border-radius:12px!important;background:var(--panel2)!important;border:1px solid color-mix(in srgb,var(--line) 88%,transparent)!important;box-shadow:none!important;contain:layout style}
-html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-card{padding:8px 16px 8px 10px!important;border-radius:12px!important;background:var(--panel2)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.ws-pt-card{
+  position:relative;z-index:1;overflow:visible;
+  padding:8px 16px 8px 12px!important;border-radius:12px!important;
+  background:var(--panel2)!important;border:1px solid color-mix(in srgb,var(--line) 88%,transparent)!important;
+  box-shadow:none!important;transform:scale(1) translateY(0);transform-origin:center center;
+  transition:transform 220ms cubic-bezier(.22,1,.36,1),box-shadow 220ms ease-out,border-color 180ms ease,background-color 180ms ease,opacity 180ms ease;
+  will-change:transform;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-card{padding:8px 16px 8px 12px!important;border-radius:12px!important;background:var(--panel2)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.ws-pt-list-wrap.is-rotary-scrolling .ws-pt-card:not([data-active="true"]){opacity:.9}
+.ws-pt-list-wrap .ws-pt-card[data-active="true"],
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-card[data-active="true"]{
+  z-index:5;
+  transform:scale(var(--ws-card-float-scale,1.03)) translateY(-1px);
+  background:#ffffff!important;
+  border-color:color-mix(in srgb,var(--line) 86%,rgba(15,23,42,.16))!important;
+  box-shadow:0 12px 26px -6px rgba(15,23,42,.14),0 4px 10px -2px rgba(15,23,42,.07)!important;
+  opacity:1!important;
+}
+[data-theme="dark"] .ws-pt-list-wrap .ws-pt-card[data-active="true"],
+[data-theme="night"] .ws-pt-list-wrap .ws-pt-card[data-active="true"],
+[data-theme="ot"] .ws-pt-list-wrap .ws-pt-card[data-active="true"],
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] #app.app:not(.oa-mode) .ws-pt-card[data-active="true"],
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] #app.app:not(.oa-mode) .ws-pt-card[data-active="true"],
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] #app.app:not(.oa-mode) .ws-pt-card[data-active="true"]{
+  background:#222328!important;
+  border-color:rgba(255,255,255,.13)!important;
+  box-shadow:0 14px 28px -4px rgba(0,0,0,.72),0 4px 10px rgba(0,0,0,.45)!important;
+}
+.ws-pt-card[data-active="true"]::before{
+  content:"";position:absolute;left:4px;top:7px;bottom:7px;width:3.5px;border-radius:999px;
+  background:var(--ok,#15803d);pointer-events:none;
+  box-shadow:0 0 6px color-mix(in srgb,var(--ok,#15803d) 34%,transparent);
+}
+[data-theme="dark"] .ws-pt-card[data-active="true"]::before,
+[data-theme="night"] .ws-pt-card[data-active="true"]::before,
+[data-theme="ot"] .ws-pt-card[data-active="true"]::before{
+  background:var(--ok,#00B85A);
+  box-shadow:0 0 8px color-mix(in srgb,var(--ok,#00B85A) 42%,transparent);
+}
 .ws-pt-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
 .ws-pt-bed{
   min-width:52px;padding:6px 8px;border-radius:10px;text-align:center;
@@ -6828,13 +6867,13 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 }
 .ws-scrub-rail{
   position:fixed;right:0;top:clamp(228px,39.5svh,342px);
-  height:clamp(192px,27svh,232px);width:36px;z-index:26;
+  height:clamp(192px,27svh,232px);width:42px;z-index:26;
   pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;
   box-sizing:border-box;will-change:transform;contain:layout style;
   --ws-well-bg:#c2c6cc;
-  --ws-well-pad:1.5px 0 1.5px 1.5px;
-  --ws-drum-radius:12.5px 0 0 12.5px;
-  --ws-well-shadow:-1px -1px 0 rgba(35,40,50,.12),0 1px 0 rgba(255,255,255,.95);
+  --ws-well-pad:1.5px;
+  --ws-drum-radius:7.5px;
+  --ws-well-shadow:-1px -1px 0 rgba(35,40,50,.12),1px 1px 0 rgba(255,255,255,.95);
   --ws-cutout-wall-shadow:inset 2px 3px 5px rgba(35,40,50,.18),inset -1px -1px 3px rgba(35,40,50,.05);
   --ws-cutout-overhang:linear-gradient(180deg,rgba(55,60,70,.28) 0%,rgba(55,60,70,.09) 14%,transparent 32%,transparent 68%,rgba(55,60,70,.09) 86%,rgba(55,60,70,.28) 100%);
   --ws-drum-base:#f7f7f5;
@@ -6852,10 +6891,10 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 [data-theme="night"] .ws-scrub-rail,
 [data-theme="ot"] .ws-scrub-rail{
   --ws-well-bg:#040405;
-  --ws-well-pad:2px 0 2px 2px;
-  --ws-drum-radius:12px 0 0 12px;
-  --ws-well-shadow:-1px -1px 0 rgba(0,0,0,.92),0 1px 0 rgba(255,255,255,.11);
-  --ws-cutout-wall-shadow:inset 3px 4px 6px rgba(0,0,0,.92),inset 0 -2px 3px rgba(0,0,0,.55);
+  --ws-well-pad:2px;
+  --ws-drum-radius:7px;
+  --ws-well-shadow:-1px -1px 0 rgba(0,0,0,.92),1px 1px 0 rgba(255,255,255,.11);
+  --ws-cutout-wall-shadow:inset 3px 4px 6px rgba(0,0,0,.92),inset -1px -1px 3px rgba(0,0,0,.55);
   --ws-cutout-overhang:linear-gradient(180deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.74) 8%,rgba(0,0,0,.26) 19%,transparent 32%,transparent 68%,rgba(0,0,0,.28) 81%,rgba(0,0,0,.76) 92%,rgba(0,0,0,.96) 100%);
   --ws-drum-base:#1e1e22;
   --ws-drum-cyl-x:linear-gradient(90deg,rgba(0,0,0,.50) 0%,rgba(255,255,255,.10) 18%,rgba(255,255,255,.02) 48%,rgba(0,0,0,.24) 86%,rgba(0,0,0,.54) 100%);
@@ -6870,25 +6909,25 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 }
 .ws-tablet-patient-list .ws-scrub-anchor{position:static;top:auto}
 .ws-tablet-patient-list .ws-scrub-rail{
-  right:0;top:clamp(200px,34svh,300px);height:clamp(192px,27svh,232px);width:36px;
+  right:0;top:clamp(200px,34svh,300px);height:clamp(192px,27svh,232px);width:42px;
 }
 @keyframes wsFadeIn{from{opacity:.55}to{opacity:1}}
 .main:has(.ws-scrub-rail).nav-fwd,.main:has(.ws-scrub-rail).nav-back{animation:wsFadeIn .22s ease both}
 .ws-scrub-segs{display:none!important}
 .ws-rotary-housing{
-  position:absolute;right:0;top:0;bottom:0;width:26px;border-radius:14px 0 0 14px;
+  position:absolute;right:5px;top:0;bottom:0;width:28px;border-radius:9px;
   padding:0;box-sizing:border-box;overflow:visible;
   display:flex;flex-direction:column;align-items:stretch;pointer-events:auto;
   cursor:grab;touch-action:none;opacity:1;
   background:transparent;border:0;box-shadow:none;
 }
 .ws-rotary-housing::before{
-  content:"";position:absolute;left:-10px;right:0;top:-6px;bottom:-6px;pointer-events:auto;
+  content:"";position:absolute;left:-10px;right:-5px;top:-6px;bottom:-6px;pointer-events:auto;
 }
 .ws-scrub-rail.is-dragging .ws-rotary-housing{cursor:grabbing}
 .ws-rotary-housing:focus-visible{outline:2px solid var(--ws-dot-color);outline-offset:2px}
 .ws-rotary-well{
-  width:100%;height:100%;flex:1;min-height:0;border-radius:14px 0 0 14px;padding:var(--ws-well-pad);box-sizing:border-box;
+  width:100%;height:100%;flex:1;min-height:0;border-radius:9px;padding:var(--ws-well-pad);box-sizing:border-box;
   background:var(--ws-well-bg);position:relative;overflow:hidden;display:flex;align-items:stretch;
   box-shadow:var(--ws-well-shadow);
 }
@@ -6932,23 +6971,6 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
   box-shadow:var(--ws-dot-shadow);
   opacity:1;
 }
-.ws-scrub-pill{
-  position:absolute;right:38px;top:50%;transform:translate3d(6px,-50%,0) scale(.94);
-  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
-  background:color-mix(in srgb,var(--panel) 94%,transparent);
-  border:1px solid color-mix(in srgb,var(--line) 90%,rgba(15,23,42,.18));
-  backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);
-  box-shadow:0 8px 20px rgba(15,23,42,.18);
-  white-space:nowrap;pointer-events:none;opacity:0;will-change:transform,opacity;
-  transition:opacity 150ms ease,transform 150ms ease;
-}
-.ws-scrub-pill::after{
-  content:"";position:absolute;right:-7px;top:50%;width:6px;height:1px;
-  background:color-mix(in srgb,var(--line) 90%,rgba(15,23,42,.2));
-}
-.ws-scrub-pill.is-show{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
-.ws-scrub-pill b{font-size:12px;font-weight:750;color:var(--ink)}
-.ws-scrub-pill span{font-size:11px;font-weight:750;color:var(--ok,#15803d);font-variant-numeric:tabular-nums}
 @keyframes wsDrumImpactTop{
   0%{transform:translate3d(0,0,0) scaleY(1)}
   34%{transform:translate3d(0,-3px,0) scaleY(.99)}
@@ -6968,7 +6990,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 .ws-rotary-drum.is-impact-bottom{animation:wsDrumImpactBottom 160ms cubic-bezier(.22,1,.36,1) both}
 .ws-rotary-index-dot.is-impact-pulse{animation:wsDotImpactPulse 120ms ease-out both}
 @media (prefers-reduced-motion:reduce){
-  .ws-rotary-housing,.ws-rotary-index-dot,.ws-scrub-pill{transition:none!important}
+  .ws-rotary-housing,.ws-rotary-index-dot{transition:none!important}
   .ws-rotary-drum.is-impact-top,.ws-rotary-drum.is-impact-bottom,.ws-rotary-index-dot.is-impact-pulse{animation:none!important}
 }
 
@@ -10792,7 +10814,7 @@ function navPopSubStepTo(page,matchFn){
   return true;
 }
 function navBackLabel(){
-  const labels={home:"Home",patients:"Patients",more:"More",broadcast:"Ward Chat",observe:"Observation",handover:"Handovers",ect:"ECT",tasks:"Tasks",activity:"Activity",bdft:"BDFT",ward:"Ward Settings",myorders:"My Advices",setup:(ui.setupTab==="notify"?"Notifications":"Appearance"),pgrosters:"PG Rosters",facultyrosters:"Faculty Rosters",rosters:"Rosters",pgts:"Directory",census:"Census",announcements:(canAdmin()?"Push Popups":"Announcements")};
+  const labels={home:"Home",patients:"Patients",more:"More",broadcast:"Ward Chat",observe:"Under observation",handover:"Handovers",ect:"ECT",activity:"Activity log",bdft:"BDFT",ward:"Ward Settings",myorders:"My Advices",setup:(ui.setupTab==="notify"?"Notifications":"Appearance"),pgrosters:"PG Rosters",facultyrosters:"Faculty Rosters",rosters:"Rosters",pgts:"Directory",census:"Census",announcements:(canAdmin()?"Push Popups":"Announcements")};
   const prev=nav.stack.length>=2?nav.stack[nav.stack.length-2]:{page:tabRoot(nav.root||nav.tab)};
   return "← "+(labels[prev.page]||"Back");
 }
@@ -15649,7 +15671,7 @@ function shell(inner, shellOpts){
   const landscapeControls=tabletMode?'<div class="ws-landscape-greeting-actions"><button type="button" class="ws-landscape-top-icon" aria-label="Search patients" title="Search patients" onclick="go(\'patients\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5" stroke-linecap="round"/></svg></button>'+bell+'<button type="button" class="ws-landscape-top-icon" aria-label="Connection status" title="Connection status" onclick="go(\'connection\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5a14 14 0 0 1 18 0M6.5 13a8.5 8.5 0 0 1 11 0M10 16.5a3.2 3.2 0 0 1 4 0"/><path d="M12 20h.01"/></svg></button><div class="ws-landscape-shift-wrap"><div class="ws-landscape-shift"><span class="ws-shift-cal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><div><b>'+esc(shiftLabel(currentShift()))+' shift</b><small>'+esc(landscapeDate)+' · '+esc(landscapeTimes)+'</small></div></div></div>'+(canWrite()?'<button type="button" class="ws-landscape-duty" onclick="'+(landscapeDuty?"endDuty()":"signDuty()")+'">'+(landscapeDuty?"Sign out":"Sign in")+'</button>':'')+'</div>':'';
   const syncText=isNurse()?(statusLabel()==="Online"?(r146SyncedAt()?"Synced":"Online"):statusLabel()):(statusLabel()==="Live"?"Synced":statusLabel());
   const syncMini=`<span class="ws-sync-mini ${statusClass()}" title="${esc(statusLabel())}">${statusDot()}<span>${esc(syncText)}</span></span>`;
-  const labels={patients:"Patients",handover:"Handovers",more:"More",tasks:"Task board",census:(ui.ctab==="out"?(ui.disListOnly?"Recent discharges":"Discharge"):"Admit patient"),observe:"Observation",ect:"ECT",activity:"Activity log",setup:(ui.setupTab==="notify"?"Notifications":ui.setupTab==="theme"?"Appearance":"Settings"),ward:"Ward settings",users:"User management",about:"About",connection:"Connection",broadcast:"Ward Chat",myorders:"My Advices",bdft:"BDFT",fixedbeds:"Fixed bed setup",profile:"Account",pgts:"Resident directory",rosters:"Duty rosters",pgrosters:"PG rosters",facultyrosters:"Faculty rosters",reports:"Reports & export",announcements:(canAdmin()?"Push popups":"Announcements"),record:"Patient record",dcert:"Discharge certificate",dedit:"Discharge review",pedit:"Edit patient",vchart:"Vitals chart",scale:"Rating scales",srate:"Rating scale",ivitals:"Vitals",ireports:"Reports",ireport:"Report"};
+  const labels={patients:"Patients",handover:"Handovers",more:"More",tasks:"Task board",census:(ui.ctab==="out"?(ui.disListOnly?"Recent discharges":"Discharge"):"Admit patient"),observe:(ui.obsForm?"Keep under observation":"Under observation"),ect:"ECT",activity:"Activity log",setup:(ui.setupTab==="notify"?"Notifications":ui.setupTab==="theme"?"Appearance":"Settings"),ward:"Ward settings",users:"User management",about:"About",connection:"Connection",broadcast:"Ward Chat",myorders:"My Advices",bdft:"BDFT",fixedbeds:"Fixed bed setup",profile:"Account",pgts:"Resident directory",rosters:"Duty rosters",pgrosters:"PG rosters",facultyrosters:"Faculty rosters",reports:"Reports & export",announcements:(canAdmin()?"Push popups":"Announcements"),record:"Patient record",dcert:"Discharge certificate",dedit:"Discharge review",pedit:"Edit patient",vchart:"Vitals chart",scale:"Rating scales",srate:"Rating scale",ivitals:"Vitals",ireports:"Reports",ireport:"Report"};
   const contextTitle=labels[route.page]||((S.unit&&S.unit.name)||"PsychOasis");
   const showFullHomeHeader=desktopNav||isHome||(tabletMode&&isMoreWide);
   const mobileHomeLeft='<div class="ws-mobile-home-left"><button type="button" class="ws-mobile-home-avatar" onclick="go(\'profile\')" aria-label="Open profile">'+photoFace(profileInitials(u.displayName||u.username||""),"profile-photo home-photo")+'</button><div class="ws-mobile-home-meta"><b>'+esc(greet())+', '+esc(u.displayName||u.username||"User")+'</b>'+homeSyncSlot()+'</div><div class="ws-mobile-home-shift"><span class="ws-home-shift-chip">'+esc(shiftLabel(currentShift()))+' · '+esc(shiftHours(currentShift()))+'</span>'+(canWrite()?'<button type="button" class="ws-home-duty-btn '+(dutyRecord()?"is-on":"")+'" onclick="'+(dutyRecord()?"endDuty()":"signDuty()")+'">'+(dutyRecord()?"Sign out":"Sign in")+'</button>':"")+'</div></div>';
@@ -18167,7 +18189,7 @@ function patientCard(p, bed){
   const ageSex=ageVal&&sexVal?`${ageVal}${sexVal}`:(ageVal||sexVal);
   const dx=String(p.diagnosis||"").trim();
   const adm=wsPtAdmDay(p);
-  return `<div class="card patient-card ws-pt-card ${bed?"":"nobed"}" onclick="go('snap','${p.id}')">
+  return `<div class="card patient-card ws-pt-card ${bed?"":"nobed"}" data-pid="${esc(p.id)}" onclick="go('snap','${p.id}')">
         <div class="ws-pt-row">
           <div class="bedno ws-pt-bed">${esc(bed?bed.no:"No bed")}</div>
           <div class="ws-pt-main">
@@ -18224,20 +18246,33 @@ function wsPtSecLabel(s){
   if(idx>=0) return WS_PT_SEC_SLOTS[idx].label;
   return (typeof sectionLabel==="function"?sectionLabel(s&&s.name):(s&&s.name))||"Other";
 }
+const ROTARY_SYNC_CONFIG={
+  scallopPitchPx:22,          // Ceramic groove height in CSS px (synced to .ws-rotary-cell on mount)
+  scallopsPerCard:1.0,        // Exact 1:1 ratio: 1 ceramic scallop = 1 patient card step
+  dragSensitivity:1.0,        // Thumb surface tracking ratio (22px drag = 1 scallop = 1 patient)
+  cardFloatScale:1.03,        // Floating active card transform scale
+  wheelStepMultiplier:1.0,    // Trackpad/mouse wheel notch step in cards
+  maxVelIdxPerMs:0.085,       // Maximum inertial velocity cap (cards/ms)
+  coastDecelPerMs:0.9935,     // Exponential deceleration per ms
+  flickMinVelIdxPerMs:0.0028, // Minimum release velocity to launch coasting
+  coastStopVelIdxPerMs:0.0008,// Speed threshold where coast transitions into gentle spring-snap
+  snapTauMs:42                // Spring-snap time constant toward nearest integer card index
+};
+if(typeof window!=="undefined") window.ROTARY_SYNC_CONFIG=ROTARY_SYNC_CONFIG;
+
 function wsPtScrubberHtml(sections){
   const items=Array.isArray(sections)?sections:[];
-  if(items.length<2)return "";
   const total=items.reduce((a,s)=>a+Math.max(1,Number(s.count)||1),0);
+  if(items.length<1||total<2)return "";
   const segs=items.map((s,i)=>{
     const w=Math.max(1,Number(s.count)||1);
     const cls=`ws-scrub-seg ${i%2===0?"is-even":"is-odd"}${i===0?" is-active":""}`;
     return `<span class="${cls}" data-sec-idx="${i}" data-sec-id="${esc(s.id)}" data-sec-label="${esc(s.label)}" data-sec-cnt="${w}"></span>`;
   }).join("");
   const grooves=`<span class="ws-rotary-cell"><i class="ws-rotary-groove"></i></span>`.repeat(16);
-  return `<div class="ws-scrub-anchor"><div class="ws-scrub-rail" data-ws-scrub="1" data-sec-total="${total}" aria-label="Rotary section scrollwheel">
+  return `<div class="ws-scrub-anchor"><div class="ws-scrub-rail" data-ws-scrub="1" data-sec-total="${total}" aria-label="Rotary patient scrollwheel">
     <div class="ws-scrub-segs" hidden aria-hidden="true">${segs}</div>
-    <div class="ws-scrub-pill" aria-hidden="true"><b class="ws-scrub-pill-name"></b><span class="ws-scrub-pill-cnt"></span></div>
-    <div class="ws-rotary-housing" role="slider" aria-label="Drag wheel to scroll ward sections" tabindex="0">
+    <div class="ws-rotary-housing" role="slider" aria-label="Drag wheel to focus patient cards" tabindex="0">
       <div class="ws-rotary-well">
         <div class="ws-rotary-drum" aria-hidden="true">
           <div class="ws-rotary-track">${grooves}</div>
@@ -18264,26 +18299,53 @@ function wsCommitSectionId(secId){
 function wsMountPtScrubber(){
   if(typeof document==="undefined")return;
   const rail=document.querySelector(".ws-scrub-rail[data-ws-scrub]");
+  const wrap=document.querySelector(".ws-pt-list-wrap");
   if(!rail){
+    if(wrap){
+      wrap.classList.remove("is-rotary-scrolling");
+      const firstCard=wrap.querySelector(".ws-pt-card");
+      if(firstCard&&wrap.querySelectorAll(".ws-pt-card").length===1){
+        wrap.style.setProperty("--ws-card-float-scale",String(ROTARY_SYNC_CONFIG.cardFloatScale||1.03));
+        firstCard.setAttribute("data-active","true");
+        firstCard.classList.add("is-active-pt");
+      }
+    }
     if(typeof window!=="undefined"&&window._wsActiveRotaryHaptics){
       try{window._wsActiveRotaryHaptics.destroy();}catch(e){}
       window._wsActiveRotaryHaptics=null;
     }
+    if(typeof window!=="undefined"&&window._wsActiveRotaryAudio){
+      try{window._wsActiveRotaryAudio.destroy();}catch(e){}
+      window._wsActiveRotaryAudio=null;
+    }
     return;
   }
   const sc=rail.closest(".ws-tablet-patient-list")||rail.closest(".main")||document.querySelector(".ws-tablet-patient-list")||document.querySelector(".main");
+  const listWrap=rail.closest(".ws-pt-list-wrap")||wrap||sc;
   const housing=rail.querySelector(".ws-rotary-housing");
   const drumEl=rail.querySelector(".ws-rotary-drum");
   const drumTrack=rail.querySelector(".ws-rotary-track");
   const dotEl=rail.querySelector(".ws-rotary-index-dot");
-  const pill=rail.querySelector(".ws-scrub-pill");
-  if(!sc||!housing||!drumTrack)return;
+  if(!sc||!listWrap||!housing||!drumTrack)return;
   const getSegEls=()=>Array.from(rail.querySelectorAll(".ws-scrub-seg[data-sec-id]"));
-  if(getSegEls().length<2)return;
+  const getCards=()=>Array.from(listWrap.querySelectorAll(".ws-pt-card"));
+  if(!getCards().length)return;
+
+  listWrap.style.setProperty("--ws-card-float-scale",String(ROTARY_SYNC_CONFIG.cardFloatScale||1.03));
+
+  if(rail._wsWired&&typeof rail._remountSync==="function"){
+    if(rail._syncPos) rail._syncPos();
+    rail._remountSync();
+    return;
+  }
 
   if(typeof window!=="undefined"&&window._wsActiveRotaryHaptics&&window._wsActiveRotaryHaptics._rail!==rail){
     try{window._wsActiveRotaryHaptics.destroy();}catch(e){}
     window._wsActiveRotaryHaptics=null;
+  }
+  if(typeof window!=="undefined"&&window._wsActiveRotaryAudio&&window._wsActiveRotaryAudio._rail!==rail){
+    try{window._wsActiveRotaryAudio.destroy();}catch(e){}
+    window._wsActiveRotaryAudio=null;
   }
 
   const isTabletList=!!(sc.classList&&sc.classList.contains("ws-tablet-patient-list"));
@@ -18313,11 +18375,12 @@ function wsMountPtScrubber(){
     },{passive:true});
   }
 
-  const GROOVE_PITCH=22;
-  if(typeof HAPTIC_CONFIG==="object"&&HAPTIC_CONFIG&&!HAPTIC_CONFIG._wsPitchSynced){
-    const firstCell=drumTrack.querySelector(".ws-rotary-cell");
-    const cssPitch=firstCell&&firstCell.getBoundingClientRect?Math.round(firstCell.getBoundingClientRect().height):0;
-    HAPTIC_CONFIG.scallopPitchPx=cssPitch>0?cssPitch:GROOVE_PITCH;
+  const firstCell=drumTrack.querySelector(".ws-rotary-cell");
+  const cssPitch=firstCell&&firstCell.getBoundingClientRect?Math.round(firstCell.getBoundingClientRect().height):0;
+  const SCALLOP_PITCH_PX=cssPitch>0?cssPitch:(Number(ROTARY_SYNC_CONFIG.scallopPitchPx)||22);
+  ROTARY_SYNC_CONFIG.scallopPitchPx=SCALLOP_PITCH_PX;
+  if(typeof HAPTIC_CONFIG==="object"&&HAPTIC_CONFIG){
+    HAPTIC_CONFIG.scallopPitchPx=SCALLOP_PITCH_PX;
     HAPTIC_CONFIG._wsPitchSynced=true;
   }
 
@@ -18346,36 +18409,57 @@ function wsMountPtScrubber(){
   if(!haptics){
     haptics=typeof createRotaryHaptics==="function"
       ? createRotaryHaptics({onEndStop:({side})=>triggerEndStopVisual(side)})
-      : {onEngage(){},step(){return{fired:null}},cancel(){},destroy(){},isBoundaryLocked(){return false}};
+      : {onEngage(){},onIndexChange(){return{fired:null}},onBoundaryPush(){return{fired:null}},updateIndexHysteresis(){},resetHysteresis(){},cancel(){},destroy(){},isBoundaryLocked(){return false}};
     haptics._rail=rail;
     rail._wsHaptics=haptics;
   }
   if(typeof window!=="undefined") window._wsActiveRotaryHaptics=haptics;
 
-  const rotSound=(kind)=>{
-    try{
-      if(typeof Feedback==="object"&&Feedback&&Feedback.wheelTick) Feedback.wheelTick(kind||"tooth");
-    }catch(e){}
-  };
+  let audio=rail._wsAudio;
+  if(!audio){
+    audio=typeof createRotaryAudio==="function"
+      ? createRotaryAudio()
+      : {unlock(){},playClick(){},playEndStop(){},destroy(){}};
+    audio._rail=rail;
+    rail._wsAudio=audio;
+  }
+  if(typeof window!=="undefined") window._wsActiveRotaryAudio=audio;
 
-  if(typeof rail._rotPhase!=="number") rail._rotPhase=0;
-  let dragging=false,coasting=false,gliding=false,activeSecIdx=-1,lastPillId="",pillT=null,idleT=null,rafId=0,drawRaf=0,momRaf=0;
-  let prevScTop=sc.scrollTop||0,vScroll=prevScTop,targetScroll=prevScTop;
-  const TICK_STEP=0.22,MAX_SCROLL_SPEED=2.35,IOS_DECEL=0.9942;
-  let lastTooth=Math.floor(rail._rotPhase/TICK_STEP),lastTickAt=0,velPxMs=0,lastStepAt=0;
+  let virtualIndex=typeof rail._virtualIndex==="number"?rail._virtualIndex:0;
+  let activeIndex=-1;
+  let dragging=false,coasting=false,snapping=false,gliding=false;
+  let activeSecIdx=-1,idleT=null,scrollDimT=null;
+  let rafId=0,drawRaf=0,momRaf=0;
+  let velIdxPerMs=0,lastStepAt=0,snapTarget=0,glideTargetIdx=0;
+  let ignoreScrollUntil=0,prevScTop=sc.scrollTop||0,lastTouchTime=0,userTouchedList=false,mountedSynced=false;
 
   const drawNow=(force)=>{
-    if(!force&&rail._drawnOnce&&rail._drawnPhase===rail._rotPhase)return;
-    rail._drawnOnce=true;rail._drawnPhase=rail._rotPhase;
-    const raw=(-rail._rotPhase)*36;
-    const y=(((raw%GROOVE_PITCH)+GROOVE_PITCH)%GROOVE_PITCH)-GROOVE_PITCH;
+    const spc=Number(ROTARY_SYNC_CONFIG.scallopsPerCard)||1;
+    const offsetTotal=virtualIndex*SCALLOP_PITCH_PX*spc;
+    if(!force&&rail._drawnOnce&&Math.abs((rail._drawnOffset||0)-offsetTotal)<0.05)return;
+    rail._drawnOnce=true;
+    rail._drawnOffset=offsetTotal;
+    rail._rotPhase=offsetTotal;
+    const y=(((offsetTotal%SCALLOP_PITCH_PX)+SCALLOP_PITCH_PX)%SCALLOP_PITCH_PX)-SCALLOP_PITCH_PX;
     drumTrack.style.transform=`translate3d(0,${y.toFixed(2)}px,0)`;
   };
   const scheduleDraw=()=>{
     if(drawRaf)return;
     drawRaf=requestAnimationFrame(()=>{drawRaf=0;drawNow(false);});
   };
-  drawNow(false);
+
+  const setScrollingDim=(active)=>{
+    clearTimeout(scrollDimT);
+    if(active){
+      listWrap.classList.add("is-rotary-scrolling");
+    }else{
+      scrollDimT=setTimeout(()=>{
+        if(!dragging&&!coasting&&!snapping&&!gliding&&listWrap.isConnected){
+          listWrap.classList.remove("is-rotary-scrolling");
+        }
+      },120);
+    }
+  };
 
   const engage=(keepOpenMs=1200)=>{
     rail.classList.add("is-engaged");
@@ -18390,32 +18474,46 @@ function wsMountPtScrubber(){
   }
 
   const measure=(force)=>{
+    const cards=getCards();
     const scH=sc.scrollHeight,scC=sc.clientHeight;
-    if(!force&&metrics&&metrics.scH===scH&&metrics.scC===scC)return metrics;
+    if(!force&&metrics&&metrics.scH===scH&&metrics.scC===scC&&metrics.cards.length===cards.length&&(!cards.length||metrics.cards[0]===cards[0])){
+      return metrics;
+    }
     const segEls=getSegEls();
     const scRect=sc.getBoundingClientRect();
+    const scTop=sc.scrollTop||0;
     const maxSc=Math.max(0,scH-scC);
-    const rawSegs=segEls.map((el,i)=>{
+    const dotRect=dotEl?dotEl.getBoundingClientRect():null;
+    const dotRelY=(dotRect&&dotRect.height)?((dotRect.top+dotRect.height*0.5)-scRect.top):(scC*0.48);
+    const floatScale=Number(ROTARY_SYNC_CONFIG.cardFloatScale)||1.03;
+    const segIdToIdx=new Map();
+    const segs=segEls.map((el,i)=>{
       const id=el.getAttribute("data-sec-id")||"";
       const label=el.getAttribute("data-sec-label")||"Section";
       const cnt=Number(el.getAttribute("data-sec-cnt"))||1;
       const block=document.getElementById("sec-"+id);
-      const rawTop=block?Math.round(sc.scrollTop+(block.getBoundingClientRect().top-scRect.top)):0;
+      const rawTop=block?Math.round(scTop+(block.getBoundingClientRect().top-scRect.top)):0;
       const top=i===0?0:Math.max(0,rawTop-6);
+      segIdToIdx.set(id,i);
       return {i,id,label,cnt,block,scrollStart:Math.min(maxSc,top)};
     });
-    metrics={scH,scC,maxSc,segs:rawSegs,segEls};
-    return metrics;
-  };
-
-  const activeSegAt=(scrollY)=>{
-    const m=measure();
-    if(!m.segs.length)return null;
-    let active=m.segs[0];
-    for(let i=0;i<m.segs.length;i++){
-      if(scrollY+28>=m.segs[i].scrollStart||i===0) active=m.segs[i];
+    const cardCenters=[];
+    const cardSecIdx=[];
+    for(let i=0;i<cards.length;i++){
+      const c=cards[i];
+      const r=c.getBoundingClientRect();
+      const wasAct=c.getAttribute("data-active")==="true";
+      const effScale=wasAct?floatScale:1;
+      const layoutH=r.height/effScale;
+      const topAdj=wasAct?(1+(r.height-layoutH)*0.5):0;
+      const layoutTop=scTop+((r.top+topAdj)-scRect.top);
+      cardCenters.push(layoutTop+layoutH*0.5);
+      const secBox=c.closest?c.closest(".ws-pt-sec-box"):null;
+      const secId=secBox?secBox.getAttribute("data-sec-id"):"";
+      cardSecIdx.push(segIdToIdx.has(secId)?segIdToIdx.get(secId):-1);
     }
-    return active;
+    metrics={scH,scC,maxSc,dotRelY,cards,cardCenters,cardSecIdx,segs,segEls};
+    return metrics;
   };
 
   const updateActiveSeg=(seg,m)=>{
@@ -18425,196 +18523,294 @@ function wsMountPtScrubber(){
     for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
   };
 
-  const showPill=(seg,lingerMs=950)=>{
-    if(!pill||!seg)return;
-    const nm=pill.querySelector(".ws-scrub-pill-name"),cn=pill.querySelector(".ws-scrub-pill-cnt");
-    if(lastPillId!==seg.id||(nm&&!nm.textContent)){
-      lastPillId=seg.id;
-      if(nm)nm.textContent=seg.label;
-      if(cn)cn.textContent=String(seg.cnt);
-    }
-    pill.classList.add("is-show");
-    clearTimeout(pillT);
-    if(!dragging) pillT=setTimeout(()=>{pill.classList.remove("is-show")},lingerMs);
+  const targetScrollForVirtualIndex=(vIdx,m)=>{
+    const centers=m.cardCenters;
+    const n=centers.length;
+    if(!n||m.maxSc<=1)return 0;
+    const clamped=Math.max(0,Math.min(n-1,vIdx));
+    const i0=Math.floor(clamped);
+    const i1=Math.min(n-1,i0+1);
+    const frac=clamped-i0;
+    const centerY=centers[i0]+(centers[i1]-centers[i0])*frac;
+    return Math.max(0,Math.min(m.maxSc,centerY-m.dotRelY));
   };
 
-  const wheelSoundTick=(now)=>{
-    if(haptics.isBoundaryLocked&&haptics.isBoundaryLocked())return;
-    const tooth=Math.floor(rail._rotPhase/TICK_STEP);
-    if(tooth!==lastTooth&&now-lastTickAt>=32){
-      lastTooth=tooth;
-      lastTickAt=now;
-      rotSound("tooth");
+  const virtualIndexFromScroll=(scTop,m)=>{
+    const centers=m.cardCenters;
+    const n=centers.length;
+    if(n<=1)return 0;
+    if(m.maxSc<=1)return Math.max(0,Math.min(n-1,virtualIndex));
+    const leadTop=Math.min(m.maxSc*0.35,m.dotRelY);
+    const leadBot=Math.min(m.maxSc*0.35,Math.max(0,m.scC-m.dotRelY));
+    let focusRelY=m.dotRelY;
+    if(scTop<=leadTop&&leadTop>0){
+      focusRelY=m.dotRelY*(scTop/leadTop);
+    }else if(scTop>=m.maxSc-leadBot&&leadBot>0){
+      focusRelY=m.dotRelY+(m.scC-m.dotRelY)*((scTop-(m.maxSc-leadBot))/leadBot);
+    }
+    const focusAbsY=scTop+focusRelY;
+    if(focusAbsY<=centers[0])return 0;
+    if(focusAbsY>=centers[n-1])return n-1;
+    for(let k=0;k<n-1;k++){
+      const c0=centers[k],c1=centers[k+1];
+      if(focusAbsY<=c1){
+        return k+Math.max(0,Math.min(1,(focusAbsY-c0)/Math.max(1,c1-c0)));
+      }
+    }
+    return n-1;
+  };
+
+  const applyActiveIndex=(nextIdx,opts)=>{
+    const o=opts||{};
+    const m=measure();
+    const cards=m.cards;
+    const n=cards.length;
+    if(!n)return;
+    const clamped=Math.max(0,Math.min(n-1,Math.round(nextIdx)));
+    const prev=activeIndex;
+    const changed=clamped!==prev;
+    if(!changed&&!o.forceDom)return;
+    activeIndex=clamped;
+    rail._activeIndex=clamped;
+    if(typeof ui==="object"&&ui){
+      const pid=cards[clamped].getAttribute("data-pid")||"";
+      if(pid) ui._wsActivePtPid=pid;
+      ui._wsActivePtIdx=clamped;
+    }
+
+    for(let i=0;i<n;i++){
+      const el=cards[i];
+      const on=i===clamped;
+      if(on){
+        if(el.getAttribute("data-active")!=="true"){
+          el.setAttribute("data-active","true");
+          el.classList.add("is-active-pt");
+        }
+      }else if(el.hasAttribute("data-active")){
+        el.removeAttribute("data-active");
+        el.classList.remove("is-active-pt");
+      }
+    }
+
+    const sIdx=m.cardSecIdx[clamped];
+    const seg=(sIdx!=null&&sIdx>=0&&m.segs[sIdx])?m.segs[sIdx]:(m.segs[0]||null);
+    if(seg) updateActiveSeg(seg,m);
+    housing.setAttribute("aria-valuemin","0");
+    housing.setAttribute("aria-valuemax",String(Math.max(0,n-1)));
+    housing.setAttribute("aria-valuenow",String(clamped));
+    const nmEl=cards[clamped].querySelector(".patient-name");
+    if(nmEl) housing.setAttribute("aria-valuetext",nmEl.textContent||"");
+
+    if(!changed||o.silent||prev<0){
+      if(haptics.updateIndexHysteresis) haptics.updateIndexHysteresis(clamped,n);
+      return;
+    }
+
+    // Unified 1:1 Fire Event: Card Focus (done above) + 1 Haptic Pulse + 1 Ceramic Audio Sound
+    const dir=Math.sign(clamped-prev);
+    const velPxMs=o.velPxMs!=null?Math.abs(o.velPxMs):Math.abs((Number(o.velIdxPerMs)||velIdxPerMs||0)*SCALLOP_PITCH_PX);
+    const hRes=haptics.onIndexChange({
+      prevIndex:prev,
+      nextIndex:clamped,
+      count:n,
+      velocityPxMs:velPxMs,
+      impactVelocity:o.impactVelPxMs!=null?o.impactVelPxMs:velPxMs,
+      isCoasting:!!o.isCoasting,
+      direction:dir,
+      now:o.now
+    });
+    if(hRes&&hRes.fired==="end-stop"){
+      audio.playEndStop({side:hRes.side,velocity:hRes.velocity});
+    }else if(!(haptics.isBoundaryLocked&&haptics.isBoundaryLocked())){
+      audio.playClick({velocity:velPxMs,direction:dir});
     }
   };
 
-  const scrollGain=(m)=>Math.max(3.2,Math.min(5.6,((m&&m.maxSc)||800)/300));
-  const softCapStep=(raw,maxStep)=>{
-    const a=Math.abs(raw);
-    const knee=maxStep*0.55;
-    if(a<=knee)return raw;
-    return (raw<0?-1:1)*(knee+(maxStep-knee)*(1-Math.exp(-(a-knee)/(maxStep*0.85))));
+  const applyWheelPosition=(nextVIdx,opts)=>{
+    const o=opts||{};
+    const m=measure();
+    const n=m.cards.length;
+    if(!n)return;
+    const maxIdx=Math.max(0,n-1);
+    virtualIndex=Math.max(0,Math.min(maxIdx,nextVIdx));
+    rail._virtualIndex=virtualIndex;
+    drawNow(false);
+
+    if(m.maxSc>1){
+      const nextTop=targetScrollForVirtualIndex(virtualIndex,m);
+      if(Math.abs((sc.scrollTop||0)-nextTop)>0.2){
+        ignoreScrollUntil=performance.now()+48;
+        sc.scrollTop=nextTop;
+        prevScTop=sc.scrollTop;
+      }
+    }
+    const nextActive=Math.max(0,Math.min(maxIdx,Math.round(virtualIndex)));
+    applyActiveIndex(nextActive,o);
   };
+
   const cancelPhysics=()=>{
     cancelAnimationFrame(momRaf);momRaf=0;
-    coasting=false;gliding=false;velPxMs=0;
+    coasting=false;snapping=false;gliding=false;velIdxPerMs=0;
   };
   const ensurePhysics=(now)=>{
     if(momRaf)return;
     lastStepAt=now||performance.now();
-    momRaf=requestAnimationFrame(stepScrollPhysics);
+    momRaf=requestAnimationFrame(stepPhysics);
   };
-
-  const syncFromScroll=()=>{
-    if(dragging||coasting||gliding)return;
+  const startSpringSnap=(now)=>{
     const m=measure();
-    const cur=sc.scrollTop||0;
-    const actualDelta=cur-prevScTop;
-    prevScTop=cur;
-    vScroll=cur;
-    targetScroll=cur;
-    if(m.maxSc>2&&Math.abs(actualDelta)>0.2){
-      const gain=scrollGain(m);
-      rail._rotPhase-=(actualDelta/gain)*0.028;
-      scheduleDraw();
+    const maxIdx=Math.max(0,m.cards.length-1);
+    snapTarget=Math.max(0,Math.min(maxIdx,Math.round(virtualIndex)));
+    coasting=false;gliding=false;velIdxPerMs=0;
+    if(Math.abs(virtualIndex-snapTarget)<=0.004){
+      applyWheelPosition(snapTarget,{silent:true});
+      snapping=false;
+      setScrollingDim(false);
+      engage(1200);
+      return;
     }
-    const seg=activeSegAt(cur);
-    if(seg) updateActiveSeg(seg,m);
+    snapping=true;
+    setScrollingDim(true);
+    ensurePhysics(now||performance.now());
   };
 
-  const stepScrollPhysics=(now)=>{
+  const stepPhysics=(now)=>{
     momRaf=0;
     if(!rail.isConnected){
       cancelPhysics();
+      setScrollingDim(false);
       try{haptics.destroy();}catch(e){}
+      try{audio.destroy();}catch(e){}
       return;
     }
     const dt=Math.max(1,Math.min(32,now-lastStepAt));
     lastStepAt=now;
     const m=measure();
-    const gain=scrollGain(m);
-    if(!dragging&&Math.abs((sc.scrollTop||0)-prevScTop)>3){
-      cancelPhysics();
-      targetScroll=sc.scrollTop||0;
-      engage(1100);
-      syncFromScroll();
-      return;
-    }
-    if(m.maxSc<=2){
-      cancelPhysics();
-      if(!dragging) engage(1100);
-      return;
-    }
-    let step=0,atLimit=false,frameVel=0;
-    const maxFrameStep=MAX_SCROLL_SPEED*dt;
-    if(dragging||gliding){
-      const diff=targetScroll-vScroll;
-      const tau=gliding?24:14;
-      step=Math.abs(diff)<0.08?diff:diff*(1-Math.exp(-dt/tau));
-      if(Math.abs(step)>maxFrameStep) step=(step<0?-1:1)*maxFrameStep;
-      frameVel=Math.abs(step/dt);
-    }else if(coasting){
-      const factor=Math.pow(IOS_DECEL,dt);
-      const prevVel=velPxMs;
-      velPxMs=prevVel*factor;
-      step=prevVel*(1-factor)/(-Math.log(IOS_DECEL));
-      if(Math.abs(step)>maxFrameStep) step=(step<0?-1:1)*maxFrameStep;
-      frameVel=Math.abs(prevVel);
-      atLimit=(velPxMs<0&&vScroll<=0.05)||(velPxMs>0&&vScroll>=m.maxSc-0.05);
-    }else{
-      return;
-    }
-    const prevV=vScroll;
-    vScroll=Math.max(0,Math.min(m.maxSc,vScroll+step));
-    if(!dragging&&!gliding) targetScroll=vScroll;
-    const actualDelta=vScroll-prevV;
-    const deltaPhase=(actualDelta/gain)*0.028;
-    const deltaWheelY=deltaPhase*36;
-    let sectionChanged=false;
-    if(Math.abs(actualDelta)>0){
-      sc.scrollTop=vScroll;
-      prevScTop=sc.scrollTop;
-      rail._rotPhase-=deltaPhase;
-      if(drawRaf){cancelAnimationFrame(drawRaf);drawRaf=0;}
-      drawNow(false);
-      const seg=activeSegAt(vScroll);
-      if(seg){
-        sectionChanged=activeSecIdx>=0&&seg.i!==activeSecIdx;
-        if(sectionChanged){
-          activeSecIdx=seg.i;
-          const els=m.segEls||getSegEls();
-          for(let i=0;i<els.length;i++) els[i].classList.toggle("is-active",i===seg.i);
-        }
-        showPill(seg,dragging?950:900);
-        if(seg.block) housing.setAttribute("aria-valuetext",seg.label);
-      }
-    }
-    const dir=step!==0?Math.sign(step):(atLimit?Math.sign(velPxMs):0);
-    haptics.step({
-      deltaY:deltaWheelY,
-      dtMs:dt,
-      scrollTop:vScroll,
-      maxScroll:m.maxSc,
-      isCoasting:coasting,
-      activeWheel:true,
-      direction:dir,
-      impactVelocity:frameVel*0.68,
-      sectionChanged,
-      now
-    });
-    if(Math.abs(actualDelta)>0&&(!coasting||Math.abs(deltaWheelY/dt)>=0.05)){
-      wheelSoundTick(now);
-    }
-    if(dragging){
-      rail.classList.add("is-engaged","is-dragging");
-      if(Math.abs(targetScroll-vScroll)>0.06) momRaf=requestAnimationFrame(stepScrollPhysics);
-      return;
-    }
-    if(gliding){
-      if(Math.abs(targetScroll-vScroll)<=0.08){
-        gliding=false;
-        engage(1100);
-        clearTimeout(pillT);
-        pillT=setTimeout(()=>{if(pill)pill.classList.remove("is-show")},700);
-      }else{
-        momRaf=requestAnimationFrame(stepScrollPhysics);
-      }
-      return;
-    }
+    const maxIdx=Math.max(0,m.cards.length-1);
+    if(m.cards.length<1){cancelPhysics();setScrollingDim(false);return;}
+
     if(coasting){
-      const hitEnd=atLimit||(vScroll<=0.02&&velPxMs<0)||(vScroll>=m.maxSc-0.02&&velPxMs>0)||(Math.abs(actualDelta)<=1e-5&&Math.abs(step)>0.05);
-      if(hitEnd||Math.abs(velPxMs)<=0.025){
-        coasting=false;velPxMs=0;
-        engage(1100);
-        clearTimeout(pillT);
-        pillT=setTimeout(()=>{if(pill)pill.classList.remove("is-show")},700);
+      const decel=Number(ROTARY_SYNC_CONFIG.coastDecelPerMs)||0.9935;
+      const factor=Math.pow(decel,dt);
+      const prevVel=velIdxPerMs;
+      velIdxPerMs=prevVel*factor;
+      const stepIdx=prevVel*(1-factor)/(-Math.log(decel));
+      const rawNext=virtualIndex+stepIdx;
+      const hitLimit=(rawNext<=0&&prevVel<0)||(rawNext>=maxIdx&&prevVel>0);
+      const velPxMs=Math.abs(prevVel)*SCALLOP_PITCH_PX;
+      applyWheelPosition(rawNext,{
+        now,
+        isCoasting:true,
+        velIdxPerMs:prevVel,
+        impactVelPxMs:velPxMs*0.8
+      });
+      if(hitLimit){
+        const side=rawNext<=0?"top":"bottom";
+        const pushRes=haptics.onBoundaryPush({side,index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs*0.8,now});
+        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        coasting=false;velIdxPerMs=0;
+        startSpringSnap(now);
         return;
       }
-      momRaf=requestAnimationFrame(stepScrollPhysics);
+      if(Math.abs(velIdxPerMs)<(Number(ROTARY_SYNC_CONFIG.coastStopVelIdxPerMs)||0.0008)){
+        startSpringSnap(now);
+        return;
+      }
+      setScrollingDim(true);
+      momRaf=requestAnimationFrame(stepPhysics);
+      return;
     }
+
+    if(gliding){
+      const diff=glideTargetIdx-virtualIndex;
+      const step=Math.abs(diff)<0.008?diff:diff*(1-Math.exp(-dt/28));
+      applyWheelPosition(virtualIndex+step,{now,velIdxPerMs:Math.abs(step/dt)});
+      if(Math.abs(virtualIndex-glideTargetIdx)<=0.008){
+        applyWheelPosition(glideTargetIdx,{silent:true});
+        gliding=false;
+        setScrollingDim(false);
+        engage(1200);
+      }else{
+        setScrollingDim(true);
+        momRaf=requestAnimationFrame(stepPhysics);
+      }
+      return;
+    }
+
+    if(snapping){
+      const tau=Math.max(18,Number(ROTARY_SYNC_CONFIG.snapTauMs)||42);
+      const diff=snapTarget-virtualIndex;
+      const step=Math.abs(diff)<0.004?diff:diff*(1-Math.exp(-dt/tau));
+      applyWheelPosition(virtualIndex+step,{now,velIdxPerMs:Math.abs(step/dt)});
+      if(Math.abs(virtualIndex-snapTarget)<=0.004){
+        applyWheelPosition(snapTarget,{silent:true});
+        snapping=false;
+        setScrollingDim(false);
+        engage(1100);
+      }else{
+        momRaf=requestAnimationFrame(stepPhysics);
+      }
+    }
+  };
+
+  const syncFromScroll=()=>{
+    if(dragging||coasting||snapping||gliding)return;
+    const now=performance.now();
+    if(now<ignoreScrollUntil)return;
+    const m=measure();
+    if(!m.cards.length)return;
+    const cur=sc.scrollTop||0;
+    const deltaPx=cur-prevScTop;
+    prevScTop=cur;
+    const dt=Math.max(8,now-(lastTouchTime||now-16));
+    lastTouchTime=now;
+    const vIdx=virtualIndexFromScroll(cur,m);
+    const velEstimate=(vIdx-virtualIndex)/dt;
+    virtualIndex=vIdx;
+    rail._virtualIndex=virtualIndex;
+    scheduleDraw();
+
+    const maxIdx=Math.max(0,m.cards.length-1);
+    const nextIdx=Math.max(0,Math.min(maxIdx,Math.round(vIdx)));
+    const isSilent=!mountedSynced||!userTouchedList||Math.abs(deltaPx)<0.3;
+    if(!isSilent) setScrollingDim(true);
+    applyActiveIndex(nextIdx,{
+      silent:isSilent,
+      now,
+      velPxMs:Math.abs(deltaPx)/dt,
+      velIdxPerMs:velEstimate
+    });
+    if(!isSilent) setScrollingDim(false);
   };
 
   rail._syncFn=syncFromScroll;
   if(rail._wsSc!==sc){
     if(rail._wsSc&&rail._onScroll) rail._wsSc.removeEventListener("scroll",rail._onScroll);
+    if(rail._wsSc&&rail._onListTouch) rail._wsSc.removeEventListener("pointerdown",rail._onListTouch);
     rail._onScroll=()=>{
-      if(dragging||coasting||gliding)return;
+      if(dragging||coasting||snapping||gliding)return;
+      if(performance.now()<ignoreScrollUntil)return;
       cancelAnimationFrame(rafId);
       rafId=requestAnimationFrame(syncFromScroll);
     };
+    rail._onListTouch=e=>{
+      if(e&&e.target&&e.target.closest&&e.target.closest(".ws-scrub-rail"))return;
+      userTouchedList=true;
+      audio.unlock();
+    };
     sc.addEventListener("scroll",rail._onScroll,{passive:true});
+    sc.addEventListener("pointerdown",rail._onListTouch,{passive:true});
     rail._wsSc=sc;
   }
 
   if(!rail._wsWired){
     rail._wsWired=1;
     let ptr={active:false,id:null,y0:0,lastY:0,moved:false,lastAt:0};
-    housing.addEventListener("pointerenter",()=>{engage(0);const seg=activeSegAt(sc.scrollTop);if(seg)showPill(seg,1400);});
+    housing.addEventListener("pointerenter",()=>{engage(0);});
     housing.addEventListener("pointerleave",()=>{
       if(!dragging){
         clearTimeout(idleT);rail.classList.remove("is-engaged");
         if(typeof ui==="object"&&ui)ui._wsScrubEngagedUntil=0;
-        clearTimeout(pillT);if(pill)pill.classList.remove("is-show");
       }
     });
     housing.addEventListener("pointerdown",e=>{
@@ -18622,65 +18818,59 @@ function wsMountPtScrubber(){
       if(typeof document!=="undefined"&&document.activeElement&&document.activeElement.id==="pq"){
         try{document.activeElement.blur();}catch(err){}
       }
-      if(typeof Feedback==="object"&&Feedback&&Feedback.wheelSoundEnabled&&Feedback.wheelSoundEnabled()&&Feedback.unlockAudio){
-        try{Feedback.unlockAudio();}catch(err){}
-      }
+      audio.unlock();
       cancelPhysics();
+      userTouchedList=false;
       const m=measure(true);
-      vScroll=sc.scrollTop||0;
-      prevScTop=vScroll;
-      targetScroll=vScroll;
-      const seg=activeSegAt(vScroll);
-      if(seg) updateActiveSeg(seg,m);
-      lastTooth=Math.floor(rail._rotPhase/TICK_STEP);
+      const maxIdx=Math.max(0,m.cards.length-1);
+      if(m.maxSc>1&&(activeIndex<0||Math.abs(targetScrollForVirtualIndex(virtualIndex,m)-(sc.scrollTop||0))>48)){
+        virtualIndex=virtualIndexFromScroll(sc.scrollTop||0,m);
+      }else{
+        virtualIndex=Math.max(0,Math.min(maxIdx,virtualIndex));
+      }
+      applyWheelPosition(virtualIndex,{silent:true,forceDom:true});
       dragging=true;
       rail.classList.add("is-dragging");
+      setScrollingDim(true);
       engage(0);
       haptics.onEngage();
       ptr={active:true,id:e.pointerId,y0:e.clientY,lastY:e.clientY,moved:false,lastAt:performance.now()};
-      if(seg) showPill(seg);
       try{housing.setPointerCapture(e.pointerId)}catch(err){}
     });
     housing.addEventListener("pointermove",e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
       const now=performance.now();
-      if(!ptr.moved&&Math.abs(e.clientY-ptr.y0)<2.5)return;
+      if(!ptr.moved&&Math.abs(e.clientY-ptr.y0)<2)return;
       const dy=ptr.moved?(e.clientY-ptr.lastY):(e.clientY-ptr.y0);
       ptr.lastY=e.clientY;
       ptr.moved=true;
-      const m=measure();
-      const gain=scrollGain(m);
       const dtIn=Math.max(4,Math.min(34,now-ptr.lastAt));
       ptr.lastAt=now;
-      const rawStep=dy*gain;
-      const cappedStep=softCapStep(rawStep,MAX_SCROLL_SPEED*dtIn);
-      if((cappedStep>0&&targetScroll<vScroll)||(cappedStep<0&&targetScroll>vScroll)) targetScroll=vScroll;
-      targetScroll=m.maxSc>2?Math.max(0,Math.min(m.maxSc,targetScroll+cappedStep)):vScroll;
-      if(m.maxSc>2){
-        const instPxMs=Math.max(-MAX_SCROLL_SPEED,Math.min(MAX_SCROLL_SPEED,cappedStep/dtIn));
-        velPxMs=velPxMs*0.38+instPxMs*0.62;
-      }else{
-        velPxMs=0;
+
+      const m=measure();
+      const maxIdx=Math.max(0,m.cards.length-1);
+      if(maxIdx<=0)return;
+      const sens=Number(ROTARY_SYNC_CONFIG.dragSensitivity)||1;
+      const spc=Number(ROTARY_SYNC_CONFIG.scallopsPerCard)||1;
+      const dIdx=(dy*sens)/(SCALLOP_PITCH_PX*spc);
+      const rawNext=virtualIndex+dIdx;
+      const maxV=Number(ROTARY_SYNC_CONFIG.maxVelIdxPerMs)||0.085;
+      const instVel=Math.max(-maxV,Math.min(maxV,dIdx/dtIn));
+      velIdxPerMs=velIdxPerMs*0.35+instVel*0.65;
+      const velPxMs=Math.abs(dy)/dtIn;
+
+      const atTopPush=rawNext<=0&&dy<-0.3&&activeIndex===0;
+      const atBotPush=rawNext>=maxIdx&&dy>0.3&&activeIndex===maxIdx;
+      if(atTopPush||atBotPush){
+        velIdxPerMs=0;
+        const side=atTopPush?"top":"bottom";
+        const pushRes=haptics.onBoundaryPush({side,index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs,now});
+        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        return;
       }
-      const wantEdge=(m.maxSc<=2&&Math.abs(dy)>0.4)||(targetScroll<=0.05&&dy<-0.4&&vScroll<=0.5)||(targetScroll>=m.maxSc-0.05&&dy>0.4&&vScroll>=m.maxSc-0.5);
-      if(wantEdge){
-        velPxMs=0;
-        haptics.step({
-          deltaY:0,
-          dtMs:dtIn,
-          scrollTop:vScroll,
-          maxScroll:m.maxSc,
-          isCoasting:false,
-          activeWheel:true,
-          direction:Math.sign(dy),
-          impactVelocity:Math.abs(dy/dtIn),
-          now
-        });
-      }else if(Math.abs(targetScroll-vScroll)>0.06){
-        ensurePhysics(now);
-      }
+
+      applyWheelPosition(rawNext,{now,velPxMs,velIdxPerMs:Math.abs(dIdx)/dtIn,impactVelPxMs:velPxMs});
     });
-    const mAtEdge=(m,pos,vel)=>!m||m.maxSc<=2||(pos<=0.05&&vel<0)||(pos>=m.maxSc-0.05&&vel>0);
     const finishDrag=e=>{
       if(!ptr.active||e.pointerId!==ptr.id)return;
       if(e.type==="pointercancel") haptics.cancel();
@@ -18690,93 +18880,73 @@ function wsMountPtScrubber(){
       dragging=false;
       rail.classList.remove("is-dragging");
       try{housing.releasePointerCapture(id)}catch(err){}
-      const seg=activeSegAt(vScroll);
-      if(seg) showPill(seg,moved?950:1800);
       if(!moved){
-        velPxMs=0;
-        engage(2000);
+        velIdxPerMs=0;
+        setScrollingDim(false);
+        engage(1800);
         return;
       }
       const m=measure();
-      if((now-lastAt>95)||mAtEdge(m,vScroll,velPxMs)||Math.abs(velPxMs)<0.08){
-        velPxMs=0;
-        if(Math.abs(targetScroll-vScroll)>0.2){
-          gliding=true;
-          ensurePhysics(now);
-        }else{
-          engage(1400);
-        }
+      const maxIdx=Math.max(0,m.cards.length-1);
+      const flickMin=Number(ROTARY_SYNC_CONFIG.flickMinVelIdxPerMs)||0.0028;
+      const atLimit=(virtualIndex<=0.02&&velIdxPerMs<0)||(virtualIndex>=maxIdx-0.02&&velIdxPerMs>0);
+      if((now-lastAt>90)||atLimit||Math.abs(velIdxPerMs)<flickMin){
+        velIdxPerMs=0;
+        startSpringSnap(now);
         return;
       }
-      velPxMs=Math.max(-MAX_SCROLL_SPEED,Math.min(MAX_SCROLL_SPEED,velPxMs));
-      coasting=true;gliding=false;
+      const maxV=Number(ROTARY_SYNC_CONFIG.maxVelIdxPerMs)||0.085;
+      velIdxPerMs=Math.max(-maxV,Math.min(maxV,velIdxPerMs));
+      coasting=true;snapping=false;gliding=false;
       engage(0);
+      setScrollingDim(true);
       ensurePhysics(now);
     };
     housing.addEventListener("pointerup",finishDrag);
     housing.addEventListener("pointercancel",finishDrag);
     housing.addEventListener("wheel",e=>{
       const m=measure();
-      if(m.maxSc<=2||Math.abs(e.deltaY)<0.5)return;
+      const maxIdx=Math.max(0,m.cards.length-1);
+      if(maxIdx<=0||Math.abs(e.deltaY)<0.5)return;
       e.preventDefault();
-      if(typeof Feedback==="object"&&Feedback&&Feedback.wheelSoundEnabled&&Feedback.wheelSoundEnabled()&&Feedback.unlockAudio){
-        try{Feedback.unlockAudio();}catch(err){}
-      }
+      audio.unlock();
       const now=performance.now();
-      const raw=e.deltaY*(e.deltaMode===1?28:1.25);
-      const step=softCapStep(raw,MAX_SCROLL_SPEED*16);
-      coasting=false;gliding=true;velPxMs=0;
-      if((step>0&&targetScroll<vScroll)||(step<0&&targetScroll>vScroll)) targetScroll=vScroll;
-      targetScroll=Math.max(0,Math.min(m.maxSc,targetScroll+step));
-      if((targetScroll<=0.05&&e.deltaY<0&&vScroll<=0.5)||(targetScroll>=m.maxSc-0.05&&e.deltaY>0&&vScroll>=m.maxSc-0.5)){
-        haptics.step({
-          deltaY:0,
-          dtMs:16,
-          scrollTop:vScroll,
-          maxScroll:m.maxSc,
-          isCoasting:false,
-          activeWheel:true,
-          direction:Math.sign(e.deltaY),
-          impactVelocity:Math.min(1.5,Math.abs(raw)/16),
-          now
-        });
-      }else{
-        ensurePhysics(now);
+      const mult=Number(ROTARY_SYNC_CONFIG.wheelStepMultiplier)||1;
+      const stepCards=e.deltaMode===1?e.deltaY*mult:(e.deltaY/44)*mult;
+      coasting=false;gliding=false;snapping=false;velIdxPerMs=0;
+      const rawNext=virtualIndex+stepCards;
+      const velPxMs=Math.min(1.5,Math.abs(stepCards*SCALLOP_PITCH_PX)/16);
+      if((rawNext<=0&&e.deltaY<0&&activeIndex===0)||(rawNext>=maxIdx&&e.deltaY>0&&activeIndex===maxIdx)){
+        const pushRes=haptics.onBoundaryPush({side:e.deltaY<0?"top":"bottom",index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs,now});
+        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        return;
       }
+      setScrollingDim(true);
+      applyWheelPosition(rawNext,{now,velPxMs});
+      clearTimeout(rail._wheelSnapT);
+      rail._wheelSnapT=setTimeout(()=>{if(!dragging) startSpringSnap(performance.now());},110);
       engage(1400);
-      const seg=activeSegAt(targetScroll);
-      if(seg) showPill(seg,1100);
     },{passive:false});
     housing.addEventListener("keydown",e=>{
       if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="PageDown"&&e.key!=="PageUp")return;
       e.preventDefault();
+      audio.unlock();
       const m=measure();
-      if(!m.segs.length)return;
-      const curSeg=activeSegAt(vScroll);
-      const idx=curSeg?curSeg.i:0;
+      const maxIdx=Math.max(0,m.cards.length-1);
+      if(maxIdx<0)return;
+      const step=(e.key==="PageDown"||e.key==="PageUp")?3:1;
       const isUp=e.key==="ArrowUp"||e.key==="PageUp";
-      const nextIdx=Math.max(0,Math.min(m.segs.length-1,idx+(isUp?-1:1)));
-      const target=m.segs[nextIdx];
-      if(!target)return;
-      const destTop=m.maxSc>2?target.scrollStart:vScroll;
-      if(Math.abs(destTop-vScroll)<=1){
-        haptics.step({
-          deltaY:0,
-          dtMs:16,
-          scrollTop:vScroll,
-          maxScroll:m.maxSc,
-          isCoasting:false,
-          activeWheel:true,
-          direction:isUp?-1:1,
-          impactVelocity:0.25
-        });
-        showPill(target,1200);
+      const cur=activeIndex>=0?activeIndex:Math.round(virtualIndex);
+      const next=Math.max(0,Math.min(maxIdx,cur+(isUp?-step:step)));
+      if(next===cur){
+        const pushRes=haptics.onBoundaryPush({side:isUp?"top":"bottom",index:cur,count:m.cards.length,velocityPxMs:0.25,impactVelocity:0.25});
+        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
         engage(1400);
         return;
       }
-      coasting=false;gliding=true;velPxMs=0;
-      targetScroll=destTop;
-      showPill(target,1400);
+      coasting=false;snapping=false;gliding=true;velIdxPerMs=0;
+      glideTargetIdx=next;
+      setScrollingDim(true);
       engage(1600);
       ensurePhysics(performance.now());
     });
@@ -18787,11 +18957,51 @@ function wsMountPtScrubber(){
       if(e.target&&e.target.closest&&e.target.closest(".ws-scrub-rail"))return;
       const r=document.querySelector(".ws-scrub-rail.is-engaged");
       if(r){r.classList.remove("is-engaged");if(typeof ui==="object"&&ui)ui._wsScrubEngagedUntil=0;}
-      const p=document.querySelector(".ws-scrub-pill.is-show");
-      if(p)p.classList.remove("is-show");
     },{passive:true});
   }
-  requestAnimationFrame(syncFromScroll);
+
+  rail._remountSync=(isFresh)=>{
+    if(!rail.isConnected)return;
+    metrics=null;
+    const m=measure(true);
+    const n=m.cards.length;
+    if(!n)return;
+    const curQ=String((typeof ui==="object"&&ui&&ui.q)||"");
+    const qChanged=rail._lastSearchQ!==undefined&&rail._lastSearchQ!==curQ;
+    rail._lastSearchQ=curQ;
+    let initIdx=0;
+    const savedPid=typeof ui==="object"&&ui?String(ui._wsActivePtPid||""):"";
+    const pidMatchIdx=savedPid?m.cards.findIndex(c=>c.getAttribute("data-pid")===savedPid):-1;
+    if(qChanged&&pidMatchIdx<0&&!dragging&&!coasting&&!snapping&&!gliding&&(sc.scrollTop||0)>0){
+      ignoreScrollUntil=performance.now()+48;
+      sc.scrollTop=0;
+      prevScTop=0;
+    }
+    if((sc.scrollTop||0)>2){
+      initIdx=virtualIndexFromScroll(sc.scrollTop||0,m);
+    }else if(qChanged){
+      initIdx=pidMatchIdx>=0?pidMatchIdx:0;
+    }else if(pidMatchIdx>=0){
+      initIdx=pidMatchIdx;
+    }else if(typeof ui==="object"&&ui&&Number.isFinite(Number(ui._wsActivePtIdx))){
+      initIdx=Math.max(0,Math.min(n-1,Number(ui._wsActivePtIdx)));
+    }else{
+      initIdx=Math.max(0,Math.min(n-1,virtualIndex));
+    }
+    if(qChanged&&!dragging&&!coasting&&!snapping&&!gliding){
+      cancelPhysics();
+      setScrollingDim(false);
+    }
+    virtualIndex=Math.max(0,Math.min(n-1,initIdx));
+    rail._virtualIndex=virtualIndex;
+    drawNow(true);
+    applyActiveIndex(Math.round(virtualIndex),{silent:true,forceDom:true});
+    if(isFresh!==false) mountedSynced=true;
+  };
+  rail._remountSync(true);
+  requestAnimationFrame(()=>{
+    if(!dragging&&!coasting&&!snapping&&!gliding) rail._remountSync(true);
+  });
 }
 function wsMountSecCarousel(){
   return wsMountPtScrubber();
@@ -22576,6 +22786,17 @@ function obsDraft(){
   ui.obs.meds=readMedRows("o",ui.obs.meds||[{drug:"",dose:"",route:"PO",freq:"OD"}]);
 }
 function addObsMed(){obsDraft();ui.obs.meds=ui.obs.meds||[];ui.obs.meds.push({drug:"",dose:"",route:"PO",freq:"OD"});render({fromInput:1})}
+function wsObsOpenForm(){
+  if(typeof needWrite==="function"&&!needWrite()) return;
+  obsDraft();
+  ui.obsTab="now";
+  ui.obsStep=1;
+  ui.obsStepHistory=[1];
+  ui.obsStepErrors=[];
+  ui.obsForm=true;
+  if(typeof navPushSubStep==="function") navPushSubStep("observe");
+  render();
+}
 function observeView(){
   const d=ui.obs=ui.obs||{meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};
   ui.obsTab=ui.obsTab||"now";
@@ -22584,80 +22805,164 @@ function observeView(){
   const open=openObsStays();
   const meds=d.meds&&d.meds.length?d.meds:[{drug:"",dose:"",route:"PO",freq:"OD"}];
   d.meds=meds;
-  const seg=`<div class="seg">
-    <button class="${tab==="now"?"on":""}" onclick="ui.obsTab='now';render()">Now</button>
-    <button class="${tab==="prev"?"on":""}" onclick="ui.obsTab='prev';render()">Previous</button>
+
+  if(tab==="now"&&ui.obsForm&&canWrite()){
+    const formCur=typeof wsIntakeClampStep==="function"?wsIntakeClampStep(ui.obsStep||1):Math.min(3,Math.max(1,Number(ui.obsStep||1)));
+    const idBar=formCur>1&&typeof wsIntakeIdentityBarHtml==="function"?wsIntakeIdentityBarHtml("obs",d):"";
+    const wizHtml=typeof wsIntakeWizardHtml==="function"?wsIntakeWizardHtml("obs"):"";
+    return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
+      ${idBar}${wizHtml}`;
+  }
+
+  const prevAll=(S.obsStays||[]).filter(s=>s.endedAt&&(s.outcome==="disposed"||s.outcome==="referred"))
+    .slice().sort((a,b)=>new Date(b.endedAt||0)-new Date(a.endedAt||0));
+  const seg=`<div class="ws-obs-seg" role="tablist" aria-label="Observation status">
+    <button type="button" role="tab" aria-selected="${tab==="now"}" class="${tab==="now"?"on":""}" onclick="ui.obsTab='now';render()"><span>Now</span><span class="ws-obs-tab-cnt">${open.length}</span></button>
+    <button type="button" role="tab" aria-selected="${tab==="prev"}" class="${tab==="prev"?"on":""}" onclick="ui.obsTab='prev';render()"><span>Previous</span><span class="ws-obs-tab-cnt">${prevAll.length}</span></button>
   </div>`;
+
   if(tab==="prev"){
     const oqTrim=String(ui.obsPrevQ||"").trim();
     const oq=oqTrim.toLowerCase();
     const obsBedMeta=oq&&typeof bdftPrepareBedSearch==="function"?bdftPrepareBedSearch(oqTrim,S.beds||[],S.sections||[]):null;
-    const prevAll=(S.obsStays||[]).filter(s=>s.endedAt&&(s.outcome==="disposed"||s.outcome==="referred"))
-      .slice().sort((a,b)=>new Date(b.endedAt||0)-new Date(a.endedAt||0));
+    const prevFilter=ui.obsPrevFilter==="disposed"||ui.obsPrevFilter==="referred"?ui.obsPrevFilter:"all";
+    const disposedCnt=prevAll.filter(s=>s.outcome==="disposed").length;
+    const referredCnt=prevAll.filter(s=>s.outcome==="referred").length;
     const prev=prevAll.filter(stay=>{
-      if(!oq) return true;
+      if(prevFilter!=="all"&&stay.outcome!==prevFilter) return false;
       const p=patient(stay.pid);
       if(!p) return false;
+      if(!oq) return true;
       const b=(S.beds||[]).find(x=>x.id===stay.bedId)||lastBedObj(stay.pid);
       const hay=[p.name,p.hospitalNo,p.mrdNo,p.code,p.diagnosis,p.address,b?b.no:"",stay.referralTo,stay.note].filter(Boolean).join(" ").toLowerCase();
       if(hay.includes(oq)) return true;
       return !!(obsBedMeta&&typeof bdftMatchBedSearch==="function"&&bdftMatchBedSearch(b,obsBedMeta,S.sections));
     });
+    const durStr=(a,b)=>{
+      const t1=Date.parse(a||""), t2=Date.parse(b||"");
+      if(!Number.isFinite(t1)||!Number.isFinite(t2)||t2<=t1) return "";
+      const mins=Math.max(1,Math.round((t2-t1)/60000));
+      return mins<60?`${mins}m`:`${Math.round(mins/60)}h`;
+    };
+    const searchBar=`<div class="ws-obs-search-wrap">
+      <span class="ws-obs-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <input id="obsPrevQ" placeholder="Search name, UHID, diagnosis or bed" value="${esc(ui.obsPrevQ||"")}" oninput="ui.obsPrevQ=this.value;render({fromInput:1})" enterkeyhint="search" autocomplete="off"/>
+      ${oqTrim?`<button type="button" class="ws-obs-search-clear" aria-label="Clear search" onclick="ui.obsPrevQ='';render()">×</button>`:""}
+    </div>`;
+    const bedHint=(obsBedMeta&&obsBedMeta.bedTarget&&oq)?`<div class="ws-obs-bed-hint">Matching bed <b>${esc(obsBedMeta.bedTarget)}</b></div>`:"";
+    const filterRow=prevAll.length?`<div class="ws-obs-filters" role="group" aria-label="Filter by outcome">
+      <button type="button" class="chip ${prevFilter==="all"?"on":""}" onclick="ui.obsPrevFilter='all';render()">All <small>${prevAll.length}</small></button>
+      <button type="button" class="chip ${prevFilter==="disposed"?"on":""}" onclick="ui.obsPrevFilter='disposed';render()">Disposed <small>${disposedCnt}</small></button>
+      <button type="button" class="chip ${prevFilter==="referred"?"on":""}" onclick="ui.obsPrevFilter='referred';render()">Referred <small>${referredCnt}</small></button>
+    </div>`:"";
+    const hasFilter=!!(oqTrim||prevFilter!=="all");
     const list=prev.length?prev.map(stay=>{
       const p=patient(stay.pid);
       const b=(S.beds||[]).find(x=>x.id===stay.bedId)||lastBedObj(stay.pid);
       if(!p) return "";
+      const isRef=stay.outcome==="referred";
+      const ageVal=p.age!=null&&String(p.age).trim()!==""?String(p.age).trim():"";
+      const sexVal=p.sex?String(p.sex).toUpperCase():"";
+      const ageSex=ageVal&&sexVal?`${ageVal}${sexVal}`:(ageVal||sexVal);
       let detail="";
       if(stay.outcome==="disposed"){
         const mode=labelOf(DISCHARGE_MODES,p.dischargeMode)||p.dischargeMode||"";
         const out=labelOf(DISCHARGE_OUTCOMES,p.dischargeOutcome)||p.dischargeOutcome||"";
-        detail="Disposed"+(mode?" · "+mode:"")+(out?" · "+out:"");
-      }else if(stay.outcome==="referred"){
+        detail=[mode,out].filter(Boolean).join(" · ");
+      }else if(isRef){
         const dept=(stay.referralTo||"").trim();
         const reason=(stay.note||"").trim();
-        detail="Referred"+(dept?" to "+dept:"")+(reason?" · "+reason:"");
+        detail=(dept?"To "+dept:"")+(reason?(dept?" · ":"")+reason:"");
       }
-      return `<div class="card" style="cursor:pointer" onclick="go('record','${p.id}',1)">
-        <div class="row"><div class="bedno">${esc(b?b.no:"—")}</div></div>
-        <p class="tiny">${esc(p.hospitalNo||p.code||"—")}</p>
-        <b>${esc(p.name)}</b>
-        <p class="tiny">${esc(p.address||"—")}</p>
-        <p class="tiny">${esc(p.diagnosis||"—")}</p>
-        ${detail?`<p class="tiny">${esc(detail)}</p>`:""}
-        ${(stay.dischargeMeds||[]).length?`<p class="tiny prev-dm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((stay.outcome==="referred"?"Meds on referral: ":"Meds on disposal: ")+stay.dischargeMeds.map(m=>[m.name,m.dose].filter(Boolean).join(" ")).join(", "))}</p>`:""}
-        <p class="tiny">Start ${fmt(stay.at)} · End ${fmt(stay.endedAt)}</p>
+      const dx=String(p.diagnosis||"").trim();
+      const meta=[p.hospitalNo||p.code,dx].filter(Boolean).join(" · ");
+      const stayLen=durStr(stay.at,stay.endedAt);
+      const dateSpan=`${fmt(stay.at)} → ${fmt(stay.endedAt)}${stayLen?" · "+stayLen:""}`;
+      const medsSummary=(stay.dischargeMeds||[]).length?stay.dischargeMeds.map(m=>[m.name,m.dose].filter(Boolean).join(" ")).join(", "):"";
+      return `<div class="card ws-obs-prev-card" onclick="go('record','${p.id}',1)">
+        <div class="ws-obs-prev-head">
+          <div class="ws-obs-prev-who">
+            <span class="ws-obs-prev-bed">${esc(b?b.no:"—")}</span>
+            <span class="ws-obs-name">${esc(p.name)}</span>
+            ${ageSex?`<span class="ws-pt-agesex">${esc(ageSex)}</span>`:""}
+          </div>
+          <span class="ws-obs-outcome ${isRef?"is-referred":"is-disposed"}">${isRef?"Referred":"Disposed"}</span>
+        </div>
+        ${meta?`<div class="ws-obs-dx">${esc(meta)}</div>`:""}
+        ${detail?`<div class="ws-obs-prev-detail">${esc(detail)}</div>`:""}
+        ${medsSummary?`<div class="ws-obs-prev-meds">${esc((isRef?"Referral meds: ":"Disposal meds: ")+medsSummary)}</div>`:""}
+        <div class="ws-obs-prev-foot"><span>${esc(dateSpan)}</span><span>Record ›</span></div>
       </div>`;
-    }).filter(Boolean).join(""):`<div class="card"><p class="sm">${oq?"No matching previous observations.":"No previous observations."}</p></div>`;
+    }).filter(Boolean).join(""):`<div class="card ws-obs-empty">
+      <p class="ws-obs-empty-t">${hasFilter?"No matching previous stays":"No completed observation stays"}</p>
+      <p class="ws-obs-empty-sub">${hasFilter?"Try another name, bed number, or outcome filter.":"Disposed and referred observation patients appear here."}</p>
+      ${hasFilter?`<button type="button" class="btn ghost sm" onclick="ui.obsPrevQ='';ui.obsPrevFilter='all';render()">Clear filters</button>`:""}
+    </div>`;
     return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
-    
-    <h2 class="page-title">Under observation</h2>
-    ${seg}
-    <input id="obsPrevQ" placeholder="Search name, hospital no., diagnosis or bed" value="${esc(ui.obsPrevQ||"")}" oninput="ui.obsPrevQ=this.value;render({fromInput:1})" style="margin-bottom:10px" enterkeyhint="search" autocomplete="off"/>
-    ${list}`;
+      ${seg}
+      ${searchBar}
+      ${bedHint}
+      ${filterRow}
+      ${list}`;
   }
+
+  const over24Count=typeof obsElapsedInfo==="function"?open.filter(p=>{const x=obsElapsedInfo(p);return !!(x&&x.over24)}).length:0;
+  const freeLabel=`${empties.length} ${empties.length===1?"bed":"beds"} free`;
+  const topBar=open.length?`<div class="ws-obs-bar">
+    <div class="ws-obs-meta">
+      ${over24Count?`<span class="ws-obs-stat is-warn">${over24Count} ≥24h</span>`:""}
+      <span class="ws-obs-free">${esc(freeLabel)}</span>
+    </div>
+    ${canWrite()?`<button type="button" class="btn ws-obs-add-btn" onclick="wsObsOpenForm()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New observation</button>`:""}
+  </div>`:"";
+
   const list=open.length?open.map(p=>{
-      const b=bedObj(p.id);
-      return `<div class="card">
-        <div class="row"><div class="bedno">${esc(b?b.no:"—")}</div><div style="display:flex;gap:6px;align-items:center">${obsElapsedBadgeHtml(p)}<span class="badge r-moderate">OBS</span></div></div>
-        <b onclick="go('snap','${p.id}')">${esc(p.name)}</b>
-        <p class="tiny">${esc(p.hospitalNo||p.code)}${mrdLabel(p)?" · "+esc(mrdLabel(p)):""} · ${p.age||""}${p.sex||""} · ${esc(p.diagnosis||"")}</p>
-        ${canWrite()?`<div class="btns" style="margin-top:8px">
-          <button class="btn sm ghost" onclick="transferForm('${p.id}')">Transfer</button>
-          <button class="btn sm" onclick="obsAdmitAsk('${p.id}')">Admit</button>
-          <button class="btn sm ghost" onclick="obsCloseAsk('${p.id}','referred')">Refer</button>
-          <button class="btn sm ghost" onclick="obsCloseAsk('${p.id}','disposed')">Dispose</button>
-        </div>`:""}
-      </div>`;
-    }).join(""):`<div class="card"><p class="sm">No one is under observation.</p></div>`;
-  const formCur=wsIntakeClampStep(ui.obsStep||1);
-  const formCard=canWrite()?(ui.obsForm?`${formCur>1?wsIntakeIdentityBarHtml("obs",d):""}${wsIntakeWizardHtml("obs")}`:`<button class="btn block" onclick="obsDraft();ui.obsStep=1;ui.obsStepHistory=[1];ui.obsStepErrors=[];ui.obsForm=true;render()">Keep someone under observation</button>`):"";
+    const b=bedObj(p.id);
+    const info=typeof obsElapsedInfo==="function"?obsElapsedInfo(p):null;
+    const isOver=!!(info&&info.over24);
+    const elapsedHtml=typeof obsElapsedBadgeHtml==="function"?obsElapsedBadgeHtml(p):`<span class="badge r-moderate">OBS</span>`;
+    const ageVal=p.age!=null&&String(p.age).trim()!==""?String(p.age).trim():"";
+    const sexVal=p.sex?String(p.sex).toUpperCase():"";
+    const ageSex=ageVal&&sexVal?`${ageVal}${sexVal}`:(ageVal||sexVal);
+    const dx=String(p.diagnosis||"").trim();
+    const mrd=typeof mrdLabel==="function"?mrdLabel(p):"";
+    const startedRaw=info&&info.at?fmt(info.at):"";
+    const startedAt=startedRaw?startedRaw.replace(/\s+\d{4}$/,""):"";
+    const meta=[p.hospitalNo||p.code,mrd,startedAt].filter(Boolean).join(" · ");
+    return `<div class="card ws-obs-card${isOver?" is-over24":""}${b?"":" nobed"}">
+      <div class="ws-obs-card-main" onclick="go('snap','${p.id}')">
+        <div class="bedno ws-pt-bed">${esc(b?b.no:"No bed")}</div>
+        <div class="ws-obs-card-info">
+          <div class="ws-obs-r1">
+            <span class="ws-obs-name">${esc(p.name)}</span>
+            ${ageSex?`<span class="ws-pt-agesex">${esc(ageSex)}</span>`:""}
+          </div>
+          <div class="ws-obs-dx${dx?"":" is-pending"}">${esc(dx||"Diagnosis pending")}</div>
+          ${meta?`<div class="ws-obs-sub">${esc(meta)}</div>`:""}
+        </div>
+        <div class="ws-obs-card-side">
+          ${elapsedHtml}
+          <span class="ws-obs-chev" aria-hidden="true">›</span>
+        </div>
+      </div>
+      ${canWrite()?`<div class="ws-obs-actions">
+        <button type="button" class="btn sm" onclick="obsAdmitAsk('${p.id}')">Admit</button>
+        <button type="button" class="btn sm ghost" onclick="transferForm('${p.id}')">Transfer</button>
+        <button type="button" class="btn sm ghost" onclick="obsCloseAsk('${p.id}','referred')">Refer</button>
+        <button type="button" class="btn sm ghost" onclick="obsCloseAsk('${p.id}','disposed')">Dispose</button>
+      </div>`:""}
+    </div>`;
+  }).join(""):`<div class="card ws-obs-empty">
+    <div class="ws-obs-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></div>
+    <p class="ws-obs-empty-t">No one under observation</p>
+    <p class="ws-obs-empty-sub">Hold patients briefly for assessment before admitting, transferring beds, referring, or disposing · ${esc(freeLabel)}.</p>
+    ${canWrite()?`<button type="button" class="btn" onclick="wsObsOpenForm()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Keep someone under observation</button>`:""}
+  </div>`;
+
   return `<button class="back back-btn" type="button" aria-label="Back" title="Back" onclick="back()">${BACK_ICON}</button>
-    
-    <h2 class="page-title">Under observation</h2>
     ${seg}
-    <p class="tiny" style="margin:-4px 0 8px">NOW UNDER OBSERVATION · ${open.length}</p>
-    ${list}
-    ${formCard}`;
+    ${topBar}
+    ${list}`;
 }
 
 async function startObservation(){
@@ -22733,7 +23038,11 @@ async function startObservation(){
     ui.obs={meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};
     ui.obsStep=1;ui.obsStepHistory=[1];ui.obsStepErrors=[];
     wsIntakeResetFields("obs");
-    toast("Kept under observation","ok");ui.obsForm=false;save();render();
+    toast("Kept under observation","ok");ui.obsForm=false;
+    if(route&&route.page==="observe"&&nav&&Array.isArray(nav.stack)&&nav.stack.length&&typeof navPopSubStepTo==="function"){
+      navPopSubStepTo("observe",s=>!(s&&s.obsForm));
+    }
+    save();render();
   }catch(e){
     const mrdMsg=mrdServerErr("omrd",e,mrd);
     toast(mrdMsg?mrdMsg+".":(clinicianCopy(e.message||e)||String(e.message||e)),"bad");
@@ -51079,6 +51388,56 @@ html[data-theme="ot"] .dis-save-pill.st-local{color:#fbbf24;background:rgba(245,
 .ws-intake-subcard{padding-top:8px;border-top:1px dashed var(--line);margin-top:2px;display:flex;flex-direction:column;gap:6px}
 .ws-intake-sub-h{margin:0;font-size:11px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .ws-intake-med-note{margin:0 0 6px;line-height:1.4}
+/* Streamlined Under Observation Page */
+.ws-obs-seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;margin:0 0 10px;border-radius:13px;border:1px solid var(--line);background:var(--panel2)}
+.ws-obs-seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;border-radius:10px;padding:6px 10px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .14s ease,color .14s ease}
+.ws-obs-seg button.on{background:var(--teal);color:var(--btn-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.ws-obs-tab-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--muted)}
+.ws-obs-seg button.on .ws-obs-tab-cnt{background:color-mix(in srgb,var(--btn-ink) 20%,transparent);color:var(--btn-ink)}
+.ws-obs-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:nowrap}
+.ws-obs-meta{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;overflow:hidden}
+.ws-obs-stat{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:11.5px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
+.ws-obs-stat.is-warn{border-color:color-mix(in srgb,var(--danger,#dc2626) 38%,var(--line));background:color-mix(in srgb,var(--danger,#dc2626) 10%,var(--panel));color:var(--danger,#b91c1c)}
+.ws-obs-free{font-size:12px;font-weight:650;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ws-obs-add-btn{flex:none;min-height:36px!important;padding:6px 12px!important;border-radius:11px!important;font-size:12.5px!important;font-weight:700!important;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.card.ws-obs-empty,#app.app .card.ws-obs-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:24px 18px 20px!important;border-radius:18px!important;margin:2px 0 0}
+.ws-obs-empty-ico{width:44px;height:44px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line);color:var(--teal2,var(--ink));margin-bottom:2px}
+.ws-obs-empty-t{margin:0;font-size:15px;font-weight:750;color:var(--ink);letter-spacing:-.015em}
+.ws-obs-empty-sub{margin:0 0 6px;max-width:290px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.ws-obs-empty .btn{width:100%;max-width:280px;border-radius:12px!important;min-height:42px!important;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.card.ws-obs-card,#app.app .card.ws-obs-card{padding:0!important;border-radius:16px!important;overflow:hidden;margin:0 0 9px}
+.card.ws-obs-card.is-over24,#app.app .card.ws-obs-card.is-over24{border-color:color-mix(in srgb,var(--danger,#dc2626) 38%,var(--line))!important}
+.ws-obs-card-main{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ws-obs-card-main:active{background:var(--panel2)}
+.ws-obs-card-main .ws-pt-bed{align-self:flex-start;margin-top:1px}
+.ws-obs-card-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ws-obs-r1{display:flex;align-items:center;gap:6px;min-width:0}
+.ws-obs-name{font-size:14.5px;font-weight:750;color:var(--ink);letter-spacing:-.015em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ws-obs-dx{font-size:12.5px;font-weight:500;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-obs-dx.is-pending{font-style:italic;opacity:.72}
+.ws-obs-sub{font-size:11px;color:var(--faint,var(--muted));line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-obs-card-side{flex:none;display:inline-flex;align-items:center;gap:6px;align-self:flex-start}
+.ws-obs-chev{color:var(--faint,var(--muted));font-size:16px;line-height:1;font-weight:600}
+.ws-obs-actions{display:grid;grid-template-columns:1.15fr 1fr .88fr .95fr;gap:6px;padding:8px 10px 9px;border-top:1px solid color-mix(in srgb,var(--line) 82%,transparent);background:color-mix(in srgb,var(--panel2) 48%,var(--panel))}
+.ws-obs-actions .btn.sm{width:100%;min-width:0;min-height:33px!important;padding:4px 4px!important;border-radius:9px!important;font-size:12px!important;font-weight:650!important;white-space:nowrap}
+.ws-obs-search-wrap{position:relative;margin:0 0 8px}
+.ws-obs-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:inline-flex}
+.ws-obs-search-wrap input{padding-left:34px!important;padding-right:34px!important;border-radius:12px!important;margin:0!important;font-size:13.5px!important}
+.ws-obs-search-clear{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:999px;background:var(--panel);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;line-height:1;padding:0}
+.ws-obs-bed-hint{font-size:11.5px;color:var(--muted);margin:-2px 2px 8px}
+.ws-obs-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.ws-obs-filters .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;padding:5px 10px}
+.ws-obs-filters .chip small{font-size:11px;opacity:.78;font-variant-numeric:tabular-nums}
+.card.ws-obs-prev-card,#app.app .card.ws-obs-prev-card{padding:11px 12px!important;border-radius:16px!important;margin:0 0 9px;cursor:pointer}
+.ws-obs-prev-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ws-obs-prev-who{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.ws-obs-prev-bed{flex:none;padding:3px 7px;border-radius:8px;font-family:Inter,ui-monospace,monospace;font-size:11.5px;font-weight:800;background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
+.ws-obs-outcome{flex:none;display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:750;white-space:nowrap}
+.ws-obs-outcome.is-disposed{background:var(--ok-bg,rgba(21,128,61,.12));color:var(--ok,#15803d)}
+.ws-obs-outcome.is-referred{background:var(--info-bg,rgba(37,99,235,.12));color:var(--info,#2563eb)}
+.ws-obs-prev-detail{font-size:12.5px;font-weight:600;color:var(--ink);margin:3px 0 0;line-height:1.35}
+.ws-obs-prev-meds{font-size:11.5px;color:var(--muted);margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-obs-prev-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted)}
 </style>
 <style id="oa-discharge-certs-v1">
 #app.app.oa-mode .oa-side-copy{display:flex;flex-direction:column;min-width:0;flex:1}
@@ -53953,6 +54312,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .resident-roste
   padding:3px;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .seg button.on,
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-obs-seg button.on,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .r146-seg button.on,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .vc-seg button.on,
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .resident-roster-view-switch button.active,
@@ -53965,6 +54325,18 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .bdft-wiz-step-
   background:var(--teal)!important;
   border-color:var(--teal)!important;
   color:var(--btn-ink)!important;
+  box-shadow:none!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .card.ws-obs-card{
+  padding:0!important;
+  box-shadow:none!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .card.ws-obs-empty{
+  padding:24px 18px 20px!important;
+  box-shadow:none!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .card.ws-obs-prev-card{
+  padding:11px 12px!important;
   box-shadow:none!important;
 }
 html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .bdft-wiz-step-btn.active{
@@ -54803,6 +55175,23 @@ html[data-style="minimal"]:not(.ws-nurse) .ws-push-banner{
 html[data-style="minimal"]:not(.ws-nurse) .ws-push-banner-ico{
   background:color-mix(in srgb,var(--warn) 14%,var(--panel2));
   color:var(--warn);
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-list-wrap .ws-pt-card:not(.nobed):not([data-active="true"]){
+  background:var(--panel2)!important;
+  border-color:var(--line)!important;
+  box-shadow:none!important;
+}
+html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-list-wrap .ws-pt-card[data-active="true"]{
+  background:#ffffff!important;
+  border-color:color-mix(in srgb,var(--line) 86%,rgba(15,23,42,.16))!important;
+  box-shadow:0 12px 26px -6px rgba(15,23,42,.14),0 4px 10px -2px rgba(15,23,42,.07)!important;
+}
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="dark"] #app.app:not(.oa-mode) .ws-pt-list-wrap .ws-pt-card[data-active="true"],
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="night"] #app.app:not(.oa-mode) .ws-pt-list-wrap .ws-pt-card[data-active="true"],
+html[data-style="minimal"]:not(.ws-nurse)[data-theme="ot"] #app.app:not(.oa-mode) .ws-pt-list-wrap .ws-pt-card[data-active="true"]{
+  background:#222328!important;
+  border-color:rgba(255,255,255,.13)!important;
+  box-shadow:0 14px 28px -4px rgba(0,0,0,.72),0 4px 10px rgba(0,0,0,.45)!important;
 }
 </style>
 </body>

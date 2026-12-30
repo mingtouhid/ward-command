@@ -7,6 +7,7 @@ const PRECACHE = [
   "./ml-documents.js",
   "./medical-banner-25px.js",
   "./rotaryHaptics.js",
+  "./rotaryAudio.js",
   "./medical-banner-25px.svg",
   "./ward-sync-session-loader.svg",
   "./manifest.json",
