@@ -4222,6 +4222,7 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(html.includes('drumTrack.style.transform=') && html.includes('requestAnimationFrame(()=>{drawRaf=0;drawNow(false);})'), 'Rotary ceramic drum must translate grooves on GPU and coalesce passive scroll updates into requestAnimationFrame');
   assert.ok(html.includes('--ws-drum-base:#f7f7f5') && html.includes('--ws-drum-base:#1e1e22') && html.includes('#d6d9de') && html.includes('#0a0a0c') && html.includes('var(--ok,#15803d)') && html.includes('var(--ok,#00B85A)') && html.includes('left:-7.5px;'), 'Rotary ceramic wheel must adapt bright porcelain Light and Obsidian Dark themes with page-anchored Synced emerald dot outside cutout lip');
   assert.ok(html.includes('triggerStepDotVisual') && html.includes('wsDotTickA') && html.includes('wsDotTickB') && html.includes('is-tick-a') && html.includes('wsDotImpactPulseAlt') && html.includes('#4ade80') && html.includes('#ef4444'), 'Rotary indicator dot must light green on scroll steps and blink red at scroll end-stops');
+  assert.ok(html.includes('centerPressZoneRatio:0.46') && html.includes('pressLatchMs:55') && html.includes('dragCancelPx:7') && html.includes('pressExitTolerancePx:14') && html.includes('stationaryVelPxMs:0.08') && html.includes('is-pressed') && html.includes('data-pressed') && html.includes('is-primed') && html.includes('is-launching') && html.includes('scaleX(.91) scaleY(.96) translateX(1.5px)'), 'Rotary center mouse-wheel press thresholds and recessed depression visuals must exist');
   assert.ok(html.includes('.ws-pt-list-wrap.has-scrub{padding-right:28px}') && html.includes('.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:40px}'), 'Patients list must reserve right-side gutter for the milled rotary cutout');
   assert.ok(html.includes('maxScrollPxMs:1.35') && html.includes('maxVelIdxPerMs:0.018') && html.includes('coastDecelPerMs:0.9865') && html.includes('dragDampTauMs:22') && html.includes('softCapStep') && html.includes('effectiveMaxVel') && html.includes('Math.pow(decel,dt)'), 'Rotary scroll must use high-friction exponential damping, softCapStep, dt-normalized deceleration, and strict speed cap');
 
@@ -5344,6 +5345,10 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
   const iosEngine = iosCtx.module.exports.createRotaryHaptics({ now: () => iosNow });
   assert.doesNotThrow(() => {
     assert.equal(iosEngine.onEngage(), false);
+    assert.equal(iosEngine.onPressDown(), false);
+    assert.equal(iosEngine.onPressUp(), false);
+    assert.equal(iosEngine.onQuickClick(), false);
+    assert.equal(iosEngine.onPressCancel(), false);
     iosNow += 50;
     assert.equal(iosEngine.onIndexChange({ prevIndex: 0, nextIndex: 1, count: 5, velocityPxMs: 0.1 }).fired, 'slow-tick');
     assert.equal(iosEngine.cancel(), false);
@@ -5365,6 +5370,10 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
   assert.equal(HAPTIC_CONFIG.engageMs, 6);
   assert.equal(HAPTIC_CONFIG.scallopPitchPx, 22);
   assert.equal(HAPTIC_CONFIG.cooldownFloorMs, 30);
+  assert.deepEqual(Array.from(HAPTIC_CONFIG.buttonPress.quickClick), [14, 18, 9]);
+  assert.equal(HAPTIC_CONFIG.buttonPress.pressDownMs, 14);
+  assert.equal(HAPTIC_CONFIG.buttonPress.pressUpMs, 10);
+  assert.equal(HAPTIC_CONFIG.buttonPress.pressCancelMs, 5);
 
   const eng = createRotaryHaptics({ now: () => now, onEndStop: (e) => endStops.push(e) });
 
@@ -5434,6 +5443,16 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
   const rTopSlow = eng.onIndexChange({ prevIndex: 1, nextIndex: 0, count: 10, direction: -1, impactVelocity: 0.2 });
   assert.equal(rTopSlow.pattern, 18);
 
+  // Switch button press/release haptics
+  assert.equal(eng.onPressDown(), true);
+  assert.equal(vibs.slice(-1)[0], 14);
+  assert.equal(eng.onPressUp(), true);
+  assert.equal(vibs.slice(-1)[0], 10);
+  assert.equal(eng.onQuickClick(), true);
+  assert.deepEqual(Array.from(vibs.slice(-1)[0]), [14, 18, 9]);
+  assert.equal(eng.onPressCancel(), true);
+  assert.equal(vibs.slice(-1)[0], 5);
+
   eng.cancel();
   assert.equal(vibs.slice(-1)[0], 0);
   eng.destroy();
@@ -5444,12 +5463,12 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
     type: '',
     buffer: null,
     frequency: {
-      setValueAtTime: (v) => events.push({ kind, op: 'freq', v }),
+      setValueAtTime: (v, t) => events.push({ kind, op: 'freq', v, t }),
       exponentialRampToValueAtTime: (v, t) => events.push({ kind, op: 'rampF', v, t })
     },
-    Q: { setValueAtTime: (v) => events.push({ kind, op: 'Q', v }) },
+    Q: { setValueAtTime: (v, t) => events.push({ kind, op: 'Q', v, t }) },
     gain: {
-      setValueAtTime: (v) => events.push({ kind, op: 'gain', v }),
+      setValueAtTime: (v, t) => events.push({ kind, op: 'gain', v, t }),
       exponentialRampToValueAtTime: (v, t) => events.push({ kind, op: 'rampG', v, t })
     },
     connect: () => makeNode('chain'),
@@ -5487,6 +5506,23 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
   events.length = 0;
   assert.equal(snd.playEndStop({ velocity: 1.0 }), true);
   assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 170) && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 52), 'End-stop synthesizes 170->52Hz thud sweep');
+
+  // Mechanical micro-switch press audio (playSwitchDown, playSwitchUp, playQuickSwitch at +18ms)
+  events.length = 0;
+  assert.equal(snd.playSwitchDown(), true);
+  assert.ok(events.some((e) => e.kind === 'flt' && e.op === 'freq' && e.v === 1800), 'Switch down synthesizes 1800Hz noise transient');
+  assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 320) && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 140), 'Switch down synthesizes 320->140Hz drop');
+
+  events.length = 0;
+  assert.equal(snd.playSwitchUp(), true);
+  assert.ok(events.some((e) => e.kind === 'flt' && e.op === 'freq' && e.v === 2600), 'Switch up synthesizes 2600Hz noise transient');
+  assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 520) && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 290), 'Switch up synthesizes 520->290Hz chirp');
+
+  events.length = 0;
+  assert.equal(snd.playQuickSwitch(), true);
+  const quickDown = events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 320 && Math.abs(e.t - 1.0) < 1e-6);
+  const quickUpAt18ms = events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 520 && Math.abs(e.t - 1.018) < 1e-6);
+  assert.ok(quickDown && quickUpAt18ms, 'Quick switch schedules down at currentTime and up at currentTime + 0.018');
 
   ROTARY_AUDIO_CONFIG.soundEnabled = false;
   assert.equal(snd.playClick({ velocity: 0.5 }), false, 'soundEnabled=false mutes ceramic audio');

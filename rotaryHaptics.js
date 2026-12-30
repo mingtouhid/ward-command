@@ -43,6 +43,13 @@
       medium: [26, 14, 8],
       fast: [36, 16, 10]
     },
+    // Center mouse-wheel physical switch press timings (ms)
+    buttonPress: {
+      pressDownMs: 14,
+      pressUpMs: 10,
+      quickClick: [14, 18, 9],
+      pressCancelMs: 5
+    },
     // Respect app-wide Haptic feedback toggle in Appearance settings when present
     respectAppHapticPref: true
   };
@@ -149,6 +156,40 @@
       return ok;
     }
 
+    function buttonPressCfg() {
+      return (config && config.buttonPress) || HAPTIC_CONFIG.buttonPress;
+    }
+
+    function onPressDown() {
+      if (destroyed) return false;
+      const ms = Number(buttonPressCfg().pressDownMs) || 14;
+      const ok = fireVibrate(ms, config);
+      lastPulseAt = nowFn();
+      return ok;
+    }
+
+    function onPressUp() {
+      if (destroyed) return false;
+      const ms = Number(buttonPressCfg().pressUpMs) || 10;
+      const ok = fireVibrate(ms, config);
+      lastPulseAt = nowFn();
+      return ok;
+    }
+
+    function onQuickClick() {
+      if (destroyed) return false;
+      const pat = buttonPressCfg().quickClick || [14, 18, 9];
+      const ok = fireVibrate(pat, config);
+      lastPulseAt = nowFn();
+      return ok;
+    }
+
+    function onPressCancel() {
+      if (destroyed) return false;
+      const ms = Number(buttonPressCfg().pressCancelMs) || 5;
+      return fireVibrate(ms, config);
+    }
+
     /**
      * Handle an integer activeIndex transition (strictly 1:1 with patient cards).
      * Fires either a velocity-scaled heavy end-stop (at index 0 or N-1) or a single
@@ -252,6 +293,10 @@
     return {
       config,
       onEngage,
+      onPressDown,
+      onPressUp,
+      onQuickClick,
+      onPressCancel,
       onIndexChange,
       onBoundaryPush,
       updateVelocity,

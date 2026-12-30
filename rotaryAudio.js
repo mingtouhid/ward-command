@@ -38,6 +38,19 @@
     thudEndHz: 52,
     thudDurationSec: 0.048,
     thudClickCutoffHz: 950,
+    // Mechanical micro-switch press/release synthesis (center wheel button)
+    switchGainMultiplier: 1.0,
+    switchDownDurationSec: 0.012,
+    switchDownNoiseHz: 1800,
+    switchDownNoiseQ: 2.5,
+    switchDownSineStartHz: 320,
+    switchDownSineEndHz: 140,
+    switchUpDurationSec: 0.009,
+    switchUpNoiseHz: 2600,
+    switchUpNoiseQ: 3.0,
+    switchUpSineStartHz: 520,
+    switchUpSineEndHz: 290,
+    switchQuickGapSec: 0.018,
     // Respect app-wide Wheel scroll click toggle in Appearance settings when present
     respectAppWheelSoundPref: true
   };
@@ -271,6 +284,105 @@
       });
     }
 
+    function emitSwitchTransient(a, tStart, spec) {
+      const baseVol = Math.max(0.01, Math.min(1, Number(config.volume) || 0.16));
+      const gainMult = Math.max(0.1, Number(config.switchGainMultiplier) || 1.0);
+      const dur = Math.max(0.005, spec.dur);
+
+      const buf = ensureNoiseBuffer(a);
+      if (buf && typeof a.createBufferSource === "function" && typeof a.createBiquadFilter === "function") {
+        const src = a.createBufferSource();
+        src.buffer = buf;
+        const bp = a.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(spec.noiseHz, tStart);
+        bp.Q.setValueAtTime(spec.noiseQ, tStart);
+        const ng = a.createGain();
+        const nGain = Math.min(0.45, baseVol * gainMult * spec.noiseGain);
+        ng.gain.setValueAtTime(0.0001, tStart);
+        ng.gain.exponentialRampToValueAtTime(nGain, tStart + 0.0006);
+        ng.gain.exponentialRampToValueAtTime(0.0001, tStart + dur);
+        src.connect(bp).connect(ng).connect(a.destination);
+        src.start(tStart);
+        src.stop(tStart + dur + 0.003);
+      }
+
+      if (typeof a.createOscillator === "function" && typeof a.createGain === "function") {
+        const osc = a.createOscillator();
+        const og = a.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(spec.f0, tStart);
+        osc.frequency.exponentialRampToValueAtTime(spec.f1, tStart + dur);
+        const oGain = Math.min(0.45, baseVol * gainMult * spec.sineGain);
+        og.gain.setValueAtTime(0.0001, tStart);
+        og.gain.exponentialRampToValueAtTime(oGain, tStart + 0.0006);
+        og.gain.exponentialRampToValueAtTime(0.0001, tStart + dur);
+        osc.connect(og).connect(a.destination);
+        osc.start(tStart);
+        osc.stop(tStart + dur + 0.003);
+      }
+    }
+
+    function downSpec() {
+      return {
+        dur: Number(config.switchDownDurationSec) || 0.012,
+        noiseHz: Number(config.switchDownNoiseHz) || 1800,
+        noiseQ: Number(config.switchDownNoiseQ) || 2.5,
+        f0: Number(config.switchDownSineStartHz) || 320,
+        f1: Math.max(40, Number(config.switchDownSineEndHz) || 140),
+        noiseGain: 0.92,
+        sineGain: 0.88
+      };
+    }
+
+    function upSpec() {
+      return {
+        dur: Number(config.switchUpDurationSec) || 0.009,
+        noiseHz: Number(config.switchUpNoiseHz) || 2600,
+        noiseQ: Number(config.switchUpNoiseQ) || 3.0,
+        f0: Number(config.switchUpSineStartHz) || 520,
+        f1: Math.max(60, Number(config.switchUpSineEndHz) || 290),
+        noiseGain: 0.78,
+        sineGain: 0.56
+      };
+    }
+
+    /**
+     * Play tactile dome-switch depression "tock" (12ms, ~1800Hz noise + 320->140Hz drop).
+     */
+    function playSwitchDown(params) {
+      const p = params || {};
+      return runWhenRunning((a) => {
+        const delay = Math.max(0, Number(p.delaySec) || 0);
+        const t = (Number(a.currentTime) || 0) + delay;
+        emitSwitchTransient(a, t, downSpec());
+      });
+    }
+
+    /**
+     * Play crisp spring-return micro-switch "tik" (9ms, ~2600Hz noise + 520->290Hz chirp).
+     */
+    function playSwitchUp(params) {
+      const p = params || {};
+      return runWhenRunning((a) => {
+        const delay = Math.max(0, Number(p.delaySec) || 0);
+        const t = (Number(a.currentTime) || 0) + delay;
+        emitSwitchTransient(a, t, upSpec());
+      });
+    }
+
+    /**
+     * Schedule a quick-tap double transient: down immediately + up 18ms later on audioCtx timeline.
+     */
+    function playQuickSwitch() {
+      return runWhenRunning((a) => {
+        const t0 = Number(a.currentTime) || 0;
+        const gap = Math.max(0.004, Number(config.switchQuickGapSec) || 0.018);
+        emitSwitchTransient(a, t0, downSpec());
+        emitSwitchTransient(a, t0 + gap, upSpec());
+      });
+    }
+
     function destroy() {
       destroyed = true;
       noiseBuf = null;
@@ -282,6 +394,9 @@
       unlock,
       playClick,
       playEndStop,
+      playSwitchDown,
+      playSwitchUp,
+      playQuickSwitch,
       destroy
     };
   }
