@@ -19209,8 +19209,10 @@ function censusDraft(){
   if(g("adx")) ui.census.dx=g("adx").value;
   readDxExtra(ui.census,"a");
   if(g("aref")) ui.census.ref=g("aref").value;
-  if(g("acon")||(ui.fields&&ui.fields.acon!=null)) ui.census.con=val("acon")||ui.census.con;
-  if(g("acon2")||(ui.fields&&ui.fields.acon2!=null)) ui.census.con2=val("acon2")||ui.census.con2;
+  if(g("acon")) ui.census.con=val("acon");
+  else if(ui.fields&&ui.fields.acon!=null) ui.census.con=ui.fields.acon;
+  if(g("acon2")) ui.census.con2=val("acon2");
+  else if(ui.fields&&ui.fields.acon2!=null) ui.census.con2=ui.fields.acon2;
   if(g("abed")|| (ui.fields&&ui.fields.abed!=null)) ui.census.bed=val("abed")||ui.census.bed;
   if(g("aadate")){ui.census.adate=g("aadate").value;ui.census._adateBad=!!dmyBadIn(["aadate"])}
   if(g("bq")) ui.census.bq=g("bq").value;
@@ -19851,12 +19853,14 @@ function onAdmitHospInput(v){
   ui.census.hosp=v;
   const el=document.getElementById("ahospMatch");
   if(el) el.innerHTML=hospMatchBannerHtml("admit",v);
+  try{wsIntakePaintErr("admit")}catch(_){}
 }
 function onObsHospInput(v){
   ui.obs=ui.obs||{};
   ui.obs.hosp=v;
   const el=document.getElementById("ohospMatch");
   if(el) el.innerHTML=hospMatchBannerHtml("obs",v);
+  try{wsIntakePaintErr("obs")}catch(_){}
 }
 function autofillReturningPatient(kind,pid){
   const p=patient(pid);
@@ -21101,13 +21105,13 @@ function dxSuggestItemsHtml(q,curVal){
 }
 function syncDxDraft(el,mode,extraPid){
   const v=el?el.value:"";
-  if(mode==="obs_odx"){ui.obs=ui.obs||{};ui.obs.dx=v;}
-  else if(mode==="obs_oadx"){ui.obsAdmit=ui.obsAdmit||{};ui.obsAdmit.dx=v;}
+  if(mode==="obs_odx"){ui.obs=ui.obs||{};ui.obs.dx=v;try{wsIntakePaintErr("obs")}catch(_){}}
+  else if(mode==="obs_oadx"){ui.obsAdmit=ui.obsAdmit||{};ui.obsAdmit.dx=v;try{wsIntakePaintErr("obsAdmit")}catch(_){}}
   else if(mode==="census_ddx"){ui.census=ui.census||{};ui.census.ddx=v;ui.census.ddxPid=extraPid||"";disDraftScheduleAuto();}
   else if(mode==="census_ddx2"){ui.census=ui.census||{};ui.census.ddx2=v;ui.census.ddxPid=extraPid||"";disDraftScheduleAuto();}
   else if(mode==="census_ddx3"){ui.census=ui.census||{};ui.census.ddx3=v;ui.census.ddxPid=extraPid||"";disDraftScheduleAuto();}
   else if(mode==="census_dcomorb"){ui.census=ui.census||{};ui.census.dcomorb=v;ui.census.ddxPid=extraPid||"";disDraftScheduleAuto();}
-  else if(mode==="census_adx"){ui.census=ui.census||{};ui.census.dx=v;}
+  else if(mode==="census_adx"){ui.census=ui.census||{};ui.census.dx=v;try{wsIntakePaintErr("admit")}catch(_){}}
   else if(mode==="fields_adx"){ui.fields=ui.fields||{};ui.fields.adx=v;}
   else if(mode==="fields_ddx"){ui.fields=ui.fields||{};ui.fields.ddx=v;}
   else if(mode==="pedit_edx"){ui.pedit=ui.pedit||{};ui.pedit.dx=v;}
@@ -22185,7 +22189,7 @@ function wsIntakeClampStep(s){const n=Math.floor(Number(s)||1);return n<1?1:n>3?
 function wsIntakeMeta(kind){
   if(kind==="obs"){
     return {
-      kind:"obs",obj:"obs",prefix:"o",stepKey:"obsStep",histKey:"obsStepHistory",errKey:"obsStepErrors",
+      kind:"obs",obj:"obs",prefix:"o",medPrefix:"o",stepKey:"obsStep",histKey:"obsStepHistory",errKey:"obsStepErrors",
       hospId:"ohosp",matchId:"ohospMatch",mrdId:"omrd",nameId:"oname",ageId:"oage",sexId:"osex",
       addrId:"oaddr",phoneId:"ophone",dxId:"odx",dateId:null,bedKey:"bed",bedKind:"obsNew",
       bedBoxId:"obsnewbedpills",bedSearchId:"onbq",bedFilterFn:"filterObsNewBeds",
@@ -22197,7 +22201,7 @@ function wsIntakeMeta(kind){
   }
   if(kind==="obsAdmit"){
     return {
-      kind:"obsAdmit",obj:"obsAdmit",prefix:"oa",stepKey:"obsAdmitStep",histKey:"obsAdmitStepHistory",errKey:"obsAdmitStepErrors",
+      kind:"obsAdmit",obj:"obsAdmit",prefix:"oa",medPrefix:"oa",stepKey:"obsAdmitStep",histKey:"obsAdmitStepHistory",errKey:"obsAdmitStepErrors",
       hospId:"oahosp",matchId:null,mrdId:"oamrd",nameId:"oaname",ageId:"oaage",sexId:"oasex",
       addrId:"oaaddr",phoneId:"oaphone",dxId:"oadx",dateId:"oadate",bedKey:"to",bedKind:"obs",
       bedBoxId:"obsbedpills",bedSearchId:"oabq",bedFilterFn:"filterObsBeds",
@@ -22208,7 +22212,7 @@ function wsIntakeMeta(kind){
     };
   }
   return {
-    kind:"admit",obj:"census",prefix:"a",stepKey:"admitStep",histKey:"admitStepHistory",errKey:"admitStepErrors",
+    kind:"admit",obj:"census",prefix:"a",medPrefix:"a",stepKey:"admitStep",histKey:"admitStepHistory",errKey:"admitStepErrors",
     hospId:"ahosp",matchId:"ahospMatch",mrdId:"amrd",nameId:"aname",ageId:"aage",sexId:"asex",
     addrId:"aaddr",phoneId:"aphone",dxId:"adx",dateId:"aadate",bedKey:"bed",bedKind:"census",
     bedBoxId:"bedpills",bedSearchId:"bq",bedFilterFn:"filterBedPills",
@@ -22223,12 +22227,27 @@ function wsIntakeData(meta){
   if(meta.kind==="obsAdmit") return ui.obsAdmit=ui.obsAdmit||{};
   return ui.census=ui.census||{reasons:[],treat:["conservative"],mode:"advice",outcome:"improved",meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};
 }
+function wsIntakeResetFields(kind){
+  if(!ui.fields) return;
+  const rx=kind==="obs"?/^(o(sex|mrd|bed)|o(route|freq)\d+)$/:kind==="obsAdmit"?/^(oa(sex|con|con2|mrd)|dm(route|freq)\d+)$/:/^(a(sex|con|con2|mrd|bed)|a(route|freq)\d+)$/;
+  Object.keys(ui.fields).forEach(k=>{if(rx.test(k)) delete ui.fields[k]});
+}
+function wsIntakeSyncField(kind,field,el){
+  if(!el) return;
+  const m=wsIntakeMeta(kind), d=wsIntakeData(m);
+  d[field]=el.value;
+  if(field==="adate"){
+    if(kind==="admit"){d.adateAuto=0;d._adateBad=!!dmyBadIn([m.dateId]);}
+    else{d._oadateBad=!!dmyBadIn([m.dateId]);}
+  }
+  try{wsIntakePaintErr(kind)}catch(_){}
+}
 function wsIntakeClear(kind){
   if(kind==="obs"){
     ui.obs={meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};
     ui.obsStep=1;ui.obsStepHistory=[1];ui.obsStepErrors=[];ui.mrdErr=null;
     if(ui.bedUI) delete ui.bedUI.obsNew;
-    if(ui.fields) ["osex","omrd"].forEach(k=>delete ui.fields[k]);
+    wsIntakeResetFields("obs");
     render({force:1});
     return;
   }
@@ -22237,7 +22256,7 @@ function wsIntakeClear(kind){
     ui.census=Object.assign({},cur,{hosp:"",mrd:"",name:"",age:"",sex:"M",addr:"",phone:"",adate:localStamp(),adateAuto:1,_adateBad:false,dx:"",dx2:"",dx3:"",comorb:"",reasons:[],legal:[],ref:"",con:"",con2:"",bed:"",bq:"",_moreOpen:false,meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]});
     ui.admitStep=1;ui.admitStepHistory=[1];ui.admitStepErrors=[];ui._admOldOk=null;ui.mrdErr=null;
     if(ui.bedUI) delete ui.bedUI.census;
-    if(ui.fields) ["asex","acon","acon2","amrd"].forEach(k=>delete ui.fields[k]);
+    wsIntakeResetFields("admit");
     render({force:1});
   }
 }
@@ -22269,7 +22288,7 @@ function wsIntakeErrors(kind,stepFilter,dataOverride){
     const cur=kind==="obsAdmit"?(S.beds||[]).find(b=>b.patientId===d.pid):null;
     const bedId=d[m.bedKey]||(cur&&cur.id)||"";
     const chosen=(S.beds||[]).find(b=>b.id===bedId);
-    const bedOk=!!(chosen&&(!chosen.patientId||(kind==="obsAdmit"&&chosen.patientId===d.pid)));
+    const bedOk=!!(chosen&&chosen.active!==false&&(!chosen.patientId||(kind==="obsAdmit"&&chosen.patientId===d.pid)));
     if(!bedOk) errs.push({step:2,id:"bedf-"+m.bedKind,focusId:"bedf-"+m.bedKind,msg:empties.length?"Select an empty bed.":"No empty bed available on ward."});
   }
   if(stepFilter==="all"||stepFilter===3){
@@ -22403,21 +22422,21 @@ function wsIntakeStep1Html(m,d){
   const optLbl='<em style="font-style:normal;opacity:.6">(optional)</em>';
   const hospInput=m.showAutofill
     ? `<input id="${m.hospId}" required value="${esc(d.hosp||"")}" placeholder="UHID / IP number" autocomplete="off" oninput="${m.kind==="admit"?"onAdmitHospInput":"onObsHospInput"}(this.value)"/>`
-    : `<input id="${m.hospId}" required value="${esc(d.hosp||"")}" placeholder="UHID / IP number" autocomplete="off"/>`;
+    : `<input id="${m.hospId}" required value="${esc(d.hosp||"")}" placeholder="UHID / IP number" autocomplete="off" oninput="wsIntakeSyncField('${m.kind}','hosp',this)"/>`;
   return `<div class="dis-step-pane" data-wiz-step="1">
     <label class="field"><span>Hospital no. ${reqStar}</span>${hospInput}</label>
     ${m.matchId?`<div id="${m.matchId}">${hospMatchBannerHtml(m.autofillKind,d.hosp)}</div>`:""}
     ${mrdFieldHtml(m.mrdId,d.mrd||"")}
-    <label class="field"><span>Name ${reqStar}</span><input id="${m.nameId}" required value="${esc(d.name||"")}" placeholder="Full name"/></label>
+    <label class="field"><span>Name ${reqStar}</span><input id="${m.nameId}" required value="${esc(d.name||"")}" placeholder="Full name" oninput="wsIntakeSyncField('${m.kind}','name',this)"/></label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <label class="field"><span>Age</span><input id="${m.ageId}" value="${esc(d.age||"")}" inputmode="numeric" placeholder="Years"/></label>
+      <label class="field"><span>Age</span><input id="${m.ageId}" value="${esc(d.age||"")}" inputmode="numeric" placeholder="Years" oninput="wsIntakeSyncField('${m.kind}','age',this)"/></label>
       <label class="field"><span>Sex</span>${wsSegPickHtml(m.sexId,[["M","M"],["F","F"],["O","O"]],d.sex||"M","Sex")}</label>
     </div>
-    ${m.showDate?`<label class="field"><span>Date &amp; time of admission ${reqStar}</span>${dmyField(m.dateId,d.adate==null?localStamp():d.adate,{time:1,far:1,label:"Date of admission",oninput:m.kind==="admit"?"if(ui.census)ui.census.adateAuto=0":""})}</label>`:""}
+    ${m.showDate?`<label class="field"><span>Date &amp; time of admission ${reqStar}</span>${dmyField(m.dateId,d.adate==null?localStamp():d.adate,{time:1,far:1,label:"Date of admission",oninput:`wsIntakeSyncField('${m.kind}','adate',this)`})}</label>`:""}
     <div class="ws-intake-subcard">
       <p class="ws-intake-sub-h">Contact ${optLbl}</p>
       ${addrFieldHtml("Address "+optLbl,m.addrId,d.addr||"","Village / town / ward address",(m.kind==="admit"?"census":m.kind==="obs"?"obs":"obs")+"_"+m.addrId)}
-      <label class="field"><span>Phone ${optLbl}</span><input id="${m.phoneId}" value="${esc(d.phone||"")}" placeholder="Mobile number" inputmode="tel" autocomplete="tel"/></label>
+      <label class="field"><span>Phone ${optLbl}</span><input id="${m.phoneId}" value="${esc(d.phone||"")}" placeholder="Mobile number" inputmode="tel" autocomplete="tel" oninput="wsIntakeSyncField('${m.kind}','phone',this)"/></label>
     </div>
   </div>`;
 }
@@ -22449,9 +22468,9 @@ function wsIntakeStep2Html(m,d){
   const adminFields=m.showAdminFields?`<label class="field"><span>Reason for referral</span>
       <div class="multi reason-grid">${ADMIT_REASONS.map(([id,lb])=>`<button type="button" class="chip ${reasons.includes(id)?"on":""}" onclick="${m.kind==="obsAdmit"?`${toggleReasonFn}('${id}')`:`toggleMulti('reasons','${id}')`}">${lb}</button>`).join("")}</div>
     </label>
-    <label class="field"><span>Source of referral</span><input id="${refId}" value="${esc(d.ref||"")}" placeholder="Family members / Legal authority / Hospital"/></label>
-    <label class="field"><span>Consultant</span>${fac?picker(con1Id,facultyOptions(),d.con||"","Consultant"):`<input id="${con1Id}" value="${esc(d.con||"")}" placeholder="Name of consultant"/>`}</label>
-    <label class="field"><span>Consultant 2</span>${fac?picker(con2Id,facultyOptions(),d.con2||"","Optional"):`<input id="${con2Id}" value="${esc(d.con2||"")}" placeholder="Second consultant, optional"/>`}</label>`:"";
+    <label class="field"><span>Source of referral</span><input id="${refId}" value="${esc(d.ref||"")}" placeholder="Family members / Legal authority / Hospital" oninput="wsIntakeSyncField('${m.kind}','ref',this)"/></label>
+    <label class="field"><span>Consultant</span>${fac?picker(con1Id,facultyOptions(),d.con||"","Consultant"):`<input id="${con1Id}" value="${esc(d.con||"")}" placeholder="Name of consultant" oninput="wsIntakeSyncField('${m.kind}','con',this)"/>`}</label>
+    <label class="field"><span>Consultant 2</span>${fac?picker(con2Id,facultyOptions(),d.con2||"","Optional"):`<input id="${con2Id}" value="${esc(d.con2||"")}" placeholder="Second consultant, optional" oninput="wsIntakeSyncField('${m.kind}','con2',this)"/>`}</label>`:"";
   const moreHtml=wsMoreDetailsHtml({
     label:m.showAdminFields?"Secondary Dx, flags & referral":"Secondary Dx & legal flags",
     summary:extraFilled?`${extraFilled} filled`:"Optional",
@@ -22479,8 +22498,8 @@ function wsIntakeStep3Html(m,d){
     : `<div id="wsIntakeMedsBox" class="ws-intake-meds">
         <p class="tiny" style="margin:4px 0 4px">MEDICATIONS ${m.medReq?'<b class="dis-star" aria-label="required">*</b>':'<em style="font-style:normal;opacity:.6">(optional)</em>'}</p>
         <p class="tiny muted ws-intake-med-note">${m.medReq?"At least one medication (drug and dose) is required to keep a patient under observation.":"Optional at admission — leave blank to prescribe later on the chart."}</p>
-        ${meds.map((med,i)=>medRowHtml(m.medPrefix,i,med)).join("")}
-        <button class="btn ghost sm" type="button" onclick="${m.kind==="admit"?"addCensusMed()":"obsDraft();addObsMed()"}">Add medication</button>
+        ${meds.map((med,i)=>medRowHtml(m.prefix,i,med)).join("")}
+        <button class="btn ghost sm" type="button" onclick="${m.kind==="admit"?"addCensusMed()":"addObsMed()"}">Add medication</button>
       </div>`;
   const valCard=allErr.length
     ? `<div class="dis-val-summary err" role="alert"><p class="dis-val-h">${allErr.length} item${allErr.length===1?"":"s"} needed before confirmation</p>${allErr.map(e=>`<button type="button" class="dis-err-link" onclick="wsIntakeJumpToError('${m.kind}',${e.step},'${escAttr(e.focusId||e.id)}','${escAttr(e.id)}')"><span class="dis-err-step">Step ${e.step}</span><span>${esc(e.msg)}</span></button>`).join("")}</div>`
@@ -22713,10 +22732,12 @@ async function startObservation(){
     }catch(ne){ evFail(id,"Observation notification",ne); }
     ui.obs={meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};
     ui.obsStep=1;ui.obsStepHistory=[1];ui.obsStepErrors=[];
+    wsIntakeResetFields("obs");
     toast("Kept under observation","ok");ui.obsForm=false;save();render();
   }catch(e){
     const mrdMsg=mrdServerErr("omrd",e,mrd);
     toast(mrdMsg?mrdMsg+".":(clinicianCopy(e.message||e)||String(e.message||e)),"bad");
+    if(mrdMsg) wsIntakeJumpToError("obs",1,"omrd","omrd");
   }finally{workflowUnlock("observation",bed.id);setBusy(false)}
 }
 function obsAdmitAsk(pid){
@@ -22886,10 +22907,10 @@ async function convertObservation(pid){
         dedupeKey:"admission:"+pid
       });
     }catch(ne){ evFail(pid,"Admission notification",ne); }
-    closePanel();ui.obsAdmit=null;ui.obsAdmitStep=1;ui.obsAdmitStepHistory=[1];ui.obsAdmitStepErrors=[];if(ui.bedUI)delete ui.bedUI.obs;if(!undoReady)toast("Admitted "+p.name,"ok");save();render();
+    closePanel();ui.obsAdmit=null;ui.obsAdmitStep=1;ui.obsAdmitStepHistory=[1];ui.obsAdmitStepErrors=[];if(ui.bedUI)delete ui.bedUI.obs;wsIntakeResetFields("obsAdmit");if(!undoReady)toast("Admitted "+p.name,"ok");save();render();
     if(undoReady) admUndoStart(pid,data,{kind:"from_observation",bedNo:(destBed&&destBed.no)||bedOf(pid),stopped:medPlan.stop.map(o=>o.id)});
     else admUndoBak=null;
-  }catch(e){admUndoBak=null;const mrdMsg=mrdServerErr("oamrd",e,mrd);toast(mrdMsg?mrdMsg+".":(clinicianCopy(e.message||e)||String(e.message||e)),"bad")}
+  }catch(e){admUndoBak=null;const mrdMsg=mrdServerErr("oamrd",e,mrd);toast(mrdMsg?mrdMsg+".":(clinicianCopy(e.message||e)||String(e.message||e)),"bad");if(mrdMsg)wsIntakeJumpToError("obsAdmit",1,"oamrd","oamrd")}
   finally{workflowUnlock("obs-admit",pid);setBusy(false)}
 }
 /* ===== R1.3.127 Undo admission =====
@@ -23619,7 +23640,7 @@ async function admitCommit(id,p,bed,asg,hosp,prevBackup,prevSnapBackup){setBusy(
       console.warn("Admission notification failed",ne);
     }
     flashBtn(".card .btn.block","ok");if(!undoReady)toast("Synced to "+bed.no,"ok");
-    ui.census={reasons:[],treat:["conservative"]};ui.admitStep=1;ui.admitStepHistory=[1];ui.admitStepErrors=[];ui._admOldOk=null;if(ui.bedUI)delete ui.bedUI.census;if(ui.medPid){ui.medPid=null;if(ui.fields){delete ui.fields.md;delete ui.fields.mds}}ui.sheet=null;save();go("snap",id,false,{replace:true});
+    ui.census={reasons:[],treat:["conservative"],meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};ui.admitStep=1;ui.admitStepHistory=[1];ui.admitStepErrors=[];ui._admOldOk=null;if(ui.bedUI)delete ui.bedUI.census;wsIntakeResetFields("admit");if(ui.medPid){ui.medPid=null;if(ui.fields){delete ui.fields.md;delete ui.fields.mds}}ui.sheet=null;save();go("snap",id,false,{replace:true});
     if(undoReady) admUndoStart(id,atomic.data,{kind:prevBackup?"readmit":"fresh",bedNo:bed.no}); else admUndoBak=null;
   }catch(e){
     admUndoBak=null;
@@ -23664,8 +23685,9 @@ async function admitCommit(id,p,bed,asg,hosp,prevBackup,prevSnapBackup){setBusy(
     const mrdId="amrd";
     const mrdMsg=mrdServerErr(mrdId,e,p&&p.mrdNo);
     toast(mrdMsg?mrdMsg+".":"Admission failed — see Diagnostics for the exact server error","bad");
-    save();render();
-    if(mrdMsg) mrdShowErr(mrdId,mrdMsg,true);
+    save();
+    if(mrdMsg) wsIntakeJumpToError("admit",1,mrdId,mrdId);
+    else render();
   }finally{workflowUnlock("admission",bed&&bed.id);setBusy(false);}
 }
 function dischargeFromCensus(){
@@ -29475,6 +29497,8 @@ function wsSegPick(id,v){
     });
   }
   if(["asex","dtrt"].includes(id)){ui.census=ui.census||{};if(id==="asex")ui.census.sex=v;}
+  if(id==="osex"){ui.obs=ui.obs||{meds:[{drug:"",dose:"",route:"PO",freq:"OD"}]};ui.obs.sex=v;}
+  if(id==="oasex"){ui.obsAdmit=ui.obsAdmit||{};ui.obsAdmit.sex=v;}
   if(["odmode","odout"].includes(id)){ui.obsDispose=ui.obsDispose||{};if(id==="odmode")ui.obsDispose.mode=v;if(id==="odout")ui.obsDispose.outcome=v;}
   const def=(ui.segDefs||{})[id];
   if(def&&def.rerender) render({fromInput:1});
@@ -29551,6 +29575,14 @@ function setPick(id,v){
     if(id==="acon2") ui.census.con2=v;
     if(id==="hshift") ui.fields.hshift=v;
     if(id==="abed") ui.census.bed=v;
+  }
+  if(id==="oacon"||id==="oacon2"){ui.obsAdmit=ui.obsAdmit||{};if(id==="oacon")ui.obsAdmit.con=v;if(id==="oacon2")ui.obsAdmit.con2=v;}
+  const medPickM=id.match(/^(a|o|oa)(route|freq)(\d+)$/);
+  if(medPickM){
+    const mp=medPickM[1], mf=medPickM[2], mi=Number(medPickM[3]);
+    const target=mp==="a"?(ui.census=ui.census||{meds:[]}):mp==="o"?(ui.obs=ui.obs||{meds:[]}):(ui.obsAdmit=ui.obsAdmit||{meds:[]});
+    target.meds=Array.isArray(target.meds)?target.meds:[];
+    target.meds[mi]=Object.assign({drug:"",dose:"",route:"PO",freq:"OD"},target.meds[mi]||{},{[mf]:v});
   }
   const applyParent=()=>{
     if(id==="tsk_to"){
@@ -44603,7 +44635,7 @@ document.addEventListener("pointerdown",e=>{
 },true);
 // R1.3.124c — double-tap save lock for every write button: a second tap on the same action within 1.5 s
 // is swallowed before its onclick runs (capture phase), so one tap = one write everywhere.
-const TAP_LOCK_RX=/^(save|submit|start|convert|commit|add(?!ObsAdmitMed|CensusMed)|admit|give|mark|send|discharge|record|run|issue|post|create|invite|sign|remove|reopen|withdraw|flag|stop|hold|resume|done|clear|cancel|ack|take|end|obsAdmitDraft|mseSave|mseCommit|mseFinish|dischargeCommit|confirmYes|doConfirm|copyMse)/i;
+const TAP_LOCK_RX=/^(save|submit|start|convert|commit|add(?!ObsAdmitMed|ObsMed|CensusMed)|admit|give|mark|send|discharge|record|run|issue|post|create|invite|sign|remove|reopen|withdraw|flag|stop|hold|resume|done|clear|cancel|ack|take|end|obsAdmitDraft|mseSave|mseCommit|mseFinish|dischargeCommit|confirmYes|doConfirm|copyMse)/i;
 const TAP_LOCK_SKIP=/^(open|go|ui|dismiss|close|toggle|pick|filter|set(Tab|Field)|mse(Open|View|History|Page|Nav|Go|Back|Next|Prev))/i;
 let _tapLock={k:"",t:0};
 document.addEventListener("click",e=>{

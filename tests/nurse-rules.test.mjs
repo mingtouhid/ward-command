@@ -4909,7 +4909,7 @@ test('3-Step Admit, Observation, and Obs-Admit Intake Wizards validate per-step,
     hospMatchBannerHtml: (kind, h) => h === 'RET' ? '<div class="hosp-autofill">Autofill</div>' : '',
     addrFieldHtml: (_lbl, id, v) => `<input id="${id}" value="${v || ''}"/>`,
     wsSegPickHtml: (id, opts, valStr) => `<div id="${id}" data-val="${valStr}">${opts.map((o) => o[0]).join(',')}</div>`,
-    dmyField: (id, v) => `<input id="${id}" value="${v || ''}"/>`,
+    dmyField: (id, v, o) => `<input id="${id}" value="${v || ''}"${o && o.oninput ? ` oninput="${o.oninput}"` : ''}/>`,
     dmyDays: (v) => (String(v).startsWith('2020-') ? 10 : 0),
     dmyShow: (v) => String(v || ''),
     localStamp: () => '2026-12-28T10:00',
@@ -4979,20 +4979,25 @@ test('3-Step Admit, Observation, and Obs-Admit Intake Wizards validate per-step,
   iCtx.wsIntakeGo('admit', 3);
   assert.equal(iCtx.ui.admitStep, 3);
 
+  // Step 3 renders prefixed med rows (#adrug0/#odrug0, never undefineddrug0) & Step 1/2 bind live wsIntakeSyncField handlers
   const step3 = iCtx.wsIntakeWizardHtml('admit');
   assert.ok(step3.includes('Step 3 of 3') && step3.includes('<b>Medications</b>'), 'Step 3 shows Medications title');
   assert.ok(!step3.includes('dis-sum-card') && !step3.includes('1. Identity & Contact') && !step3.includes('2. Clinical & Bed') && !step3.includes('Ready to save'), 'Step 3 must omit review summary cards');
-  assert.ok(step3.includes('id="wsIntakeMedsBox"') && step3.includes('census-submit') && step3.includes('Admit to bed'));
+  assert.ok(step3.includes('id="wsIntakeMedsBox"') && step3.includes('id="adrug0"') && !step3.includes('undefineddrug0'), 'Admit Step 3 med rows must use prefix "a" (#adrug0), never undefined');
+  assert.ok(step3.includes('census-submit') && step3.includes('Admit to bed'));
+  assert.ok(step1.includes("wsIntakeSyncField('admit','name',this)") && step1.includes("wsIntakeSyncField('admit','adate',this)") && step1.includes("wsIntakeSyncField('admit','phone',this)"), 'Step 1 inputs must sync live via wsIntakeSyncField');
+  iCtx.wsIntakeSyncField('admit', 'name', { value: 'Asha Updated' });
+  assert.equal(iCtx.ui.census.name, 'Asha Updated');
 
   // Step-back walks cleanly 3 -> 2 -> 1 without dropping values, and Clear resets to Step 1
   iCtx.wsIntakeBack('admit');
   assert.equal(iCtx.ui.admitStep, 2);
-  assert.equal(iCtx.ui.census.name, 'Asha Devi');
+  assert.equal(iCtx.ui.census.name, 'Asha Updated');
   iCtx.wsIntakeClear('admit');
   assert.equal(iCtx.ui.admitStep, 1);
   assert.equal(iCtx.ui.census.name, '');
 
-  // 2. Observation Wizard: Step 2 uses searchable bedf-obsNew + Step 3 requires >=1 medication
+  // 2. Observation Wizard: Step 2 uses searchable bedf-obsNew + Step 3 uses #odrug0 and requires >=1 medication
   iCtx.route.page = 'observe';
   Object.assign(iCtx.ui.obs, { hosp: 'IP-777', name: 'Raju Roy', age: '35', sex: 'M' });
   iCtx.wsIntakeGo('obs', 2);
@@ -5007,20 +5012,26 @@ test('3-Step Admit, Observation, and Obs-Admit Intake Wizards validate per-step,
   iCtx.ui.obs.bed = 'b2';
   iCtx.wsIntakeGo('obs', 3);
   assert.equal(iCtx.ui.obsStep, 3);
+  const obsStep3 = iCtx.wsIntakeWizardHtml('obs');
+  assert.ok(obsStep3.includes('id="odrug0"') && !obsStep3.includes('undefineddrug0'), 'Observation Step 3 med rows must use prefix "o" (#odrug0)');
   assert.equal(iCtx.wsIntakeErrors('obs', 3).length, 1, 'Observation Step 3 requires >= 1 complete medication');
   iCtx.ui.obs.meds = [{ drug: 'Tab. Lorazepam', dose: '2mg', route: 'PO', freq: 'TDS' }];
   assert.equal(iCtx.wsIntakeErrors('obs', 3).length, 0);
+
+  // Tap lock must allow rapid Add medication on Observation just like Admit & Obs-Admit
+  assert.ok(html.includes('add(?!ObsAdmitMed|ObsMed|CensusMed)'), 'TAP_LOCK_RX must exempt addObsMed alongside addCensusMed and addObsAdmitMed');
 
   // Back from Step 1 of Observe closes obsForm
   iCtx.ui.obsStep = 1;
   iCtx.wsIntakeBack('obs');
   assert.equal(iCtx.ui.obsForm, false);
 
-  // 3. Obs-Admit modal Sheet Wizard: prefills existing patient and renders dmSectionHtml on Step 3
+  // 3. Obs-Admit modal Sheet Wizard: prefills existing patient, binds live Step 1/2 sync, and renders dmSectionHtml on Step 3
   iCtx.ui.obsAdmit = { pid: 'p_obs' };
   iCtx.ui.obsAdmitStep = 1;
   const oaStep1 = iCtx.obsAdmitForm();
   assert.ok(oaStep1.includes('ws-intake-wiz is-modal') && oaStep1.includes('UH-OBS') && oaStep1.includes('Kiran Das'));
+  assert.ok(oaStep1.includes("wsIntakeSyncField('obsAdmit','hosp',this)") && oaStep1.includes("wsIntakeSyncField('obsAdmit','name',this)"));
   iCtx.wsIntakeGo('obsAdmit', 3);
   assert.equal(iCtx.ui.obsAdmitStep, 3);
   const oaStep3 = iCtx.obsAdmitForm();
