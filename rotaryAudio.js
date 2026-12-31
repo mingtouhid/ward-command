@@ -50,7 +50,12 @@
     switchUpNoiseQ: 3.0,
     switchUpSineStartHz: 520,
     switchUpSineEndHz: 290,
-    switchQuickGapSec: 0.018,
+    // Single crisp dome-switch click for instant (<pressLatchMs) taps (zero down+up overlap)
+    switchQuickDurationSec: 0.011,
+    switchQuickNoiseHz: 2150,
+    switchQuickNoiseQ: 2.4,
+    switchQuickSineStartHz: 420,
+    switchQuickSineEndHz: 185,
     // Respect app-wide Wheel scroll click toggle in Appearance settings when present
     respectAppWheelSoundPref: true
   };
@@ -88,6 +93,9 @@
     let audioCtx = null;
     let noiseBuf = null;
     let noiseBufCtx = null;
+    let pendingResumeFn = null;
+    let pendingResumeQueuedAt = 0;
+    let pendingResumeHooked = false;
     let destroyed = false;
 
     function resolveCtx() {
@@ -160,19 +168,37 @@
       const a = resolveCtx();
       if (!a) return false;
       if (a.state === "running" || typeof a.state !== "string") {
+        pendingResumeFn = null;
         try { fn(a); return true; } catch (e) { return false; }
       }
       if (a.state === "suspended" && typeof a.resume === "function") {
-        try {
-          const p = a.resume();
-          if (p && typeof p.then === "function") {
-            p.then(() => {
-              if (!destroyed && isAudioAllowed(config) && a.state === "running") {
-                try { fn(a); } catch (e) {}
-              }
-            }, () => {});
+        pendingResumeFn = fn;
+        pendingResumeQueuedAt = Date.now();
+        if (!pendingResumeHooked) {
+          pendingResumeHooked = true;
+          try {
+            const p = a.resume();
+            if (p && typeof p.then === "function") {
+              p.then(() => {
+                pendingResumeHooked = false;
+                const queued = pendingResumeFn;
+                const age = Date.now() - pendingResumeQueuedAt;
+                pendingResumeFn = null;
+                if (queued && age <= 120 && !destroyed && isAudioAllowed(config) && a.state === "running") {
+                  try { queued(a); } catch (e) {}
+                }
+              }, () => {
+                pendingResumeHooked = false;
+                pendingResumeFn = null;
+              });
+            } else {
+              pendingResumeHooked = false;
+            }
+          } catch (e) {
+            pendingResumeHooked = false;
+            pendingResumeFn = null;
           }
-        } catch (e) {}
+        }
       }
       return false;
     }
@@ -347,6 +373,18 @@
       };
     }
 
+    function quickSpec() {
+      return {
+        dur: Number(config.switchQuickDurationSec) || 0.011,
+        noiseHz: Number(config.switchQuickNoiseHz) || 2150,
+        noiseQ: Number(config.switchQuickNoiseQ) || 2.4,
+        f0: Number(config.switchQuickSineStartHz) || 420,
+        f1: Math.max(60, Number(config.switchQuickSineEndHz) || 185),
+        noiseGain: 0.90,
+        sineGain: 0.72
+      };
+    }
+
     /**
      * Play tactile dome-switch depression "tock" (12ms, ~1800Hz noise + 320->140Hz drop).
      */
@@ -372,19 +410,19 @@
     }
 
     /**
-     * Schedule a quick-tap double transient: down immediately + up 18ms later on audioCtx timeline.
+     * Play one single crisp dome-switch click on instant tap (zero overlapping down+up).
      */
     function playQuickSwitch() {
       return runWhenRunning((a) => {
         const t0 = Number(a.currentTime) || 0;
-        const gap = Math.max(0.004, Number(config.switchQuickGapSec) || 0.018);
-        emitSwitchTransient(a, t0, downSpec());
-        emitSwitchTransient(a, t0 + gap, upSpec());
+        emitSwitchTransient(a, t0, quickSpec());
       });
     }
 
     function destroy() {
       destroyed = true;
+      pendingResumeFn = null;
+      pendingResumeHooked = false;
       noiseBuf = null;
       noiseBufCtx = null;
     }

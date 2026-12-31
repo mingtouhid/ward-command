@@ -6992,7 +6992,7 @@ html[data-style="minimal"]:not(.ws-nurse) #app.app:not(.oa-mode) .ws-pt-adm.is-t
 }
 .ws-scrub-rail.is-pressed.is-quick-press .ws-rotary-drum,
 .ws-rotary-housing[data-pressed="true"].is-quick-press .ws-rotary-drum{
-  transition-duration:50ms;
+  transition-duration:36ms;
 }
 .ws-rotary-track{
   position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;
@@ -18344,13 +18344,14 @@ const ROTARY_SYNC_CONFIG={
   coastStopVelIdxPerMs:0.0008,// Speed threshold where coast transitions into magnetic spring-snap
   snapTauMs:52,               // Weighted spring-snap time constant toward nearest integer card index
   centerPressZoneRatio:0.46,  // Middle 46% of wheel height acts as center mouse-wheel click zone
-  pressLatchMs:55,            // Hold threshold to latch deliberate depression vs quick tap
+  pressLatchMs:105,           // Hold threshold to latch deliberate depression vs instant tap
   dragCancelPx:7,             // Displacement threshold canceling press & handing off to scrolling
   pressExitTolerancePx:14,    // Hit-bounds margin outside wheel that cancels active press
   stationaryVelPxMs:0.08,     // Maximum wheel velocity allowing center press arming
-  pressLaunchDelayMs:95,      // Lift confirmation pulse duration before navigating on deliberate release
-  quickPressInMs:50,          // Quick-tap inward depression animation window
-  quickPressReboundMs:55      // Quick-tap spring rebound window before navigation
+  minHoldReleaseGapMs:65,     // Minimum separation between switch-down & switch-up clicks on hold
+  pressLaunchDelayMs:85,      // Lift confirmation pulse duration before navigating on deliberate release
+  quickPressInMs:36,          // Instant-tap inward depression animation window
+  quickPressReboundMs:40      // Instant-tap spring rebound window before navigation
 };
 if(typeof window!=="undefined") window.ROTARY_SYNC_CONFIG=ROTARY_SYNC_CONFIG;
 
@@ -18475,7 +18476,7 @@ function wsMountPtScrubber(){
   ROTARY_SYNC_CONFIG.scallopPitchPx=SCALLOP_PITCH_PX;
 
   let impactT=null,dotPulseT=null,dotPhase=0,endPhase=0;
-  let pressLatchT=null,launchT=null,quickStepT=null,isLaunching=false;
+  let pressLatchT=null,releaseGapT=null,launchT=null,quickStepT=null,isLaunching=false;
   const getActiveCardEl=()=>{
     const cards=getCards();
     if(!cards.length) return null;
@@ -18498,6 +18499,7 @@ function wsMountPtScrubber(){
   };
   const clearPressTimers=()=>{
     clearTimeout(pressLatchT);pressLatchT=null;
+    clearTimeout(releaseGapT);releaseGapT=null;
   };
   const clearAllLaunchState=()=>{
     clearPressTimers();
@@ -18959,7 +18961,7 @@ function wsMountPtScrubber(){
   };
 
   const syncFromScroll=()=>{
-    if(dragging||coasting||snapping||gliding)return;
+    if(dragging||coasting||snapping||gliding||isLaunching)return;
     const now=performance.now();
     if(now<ignoreScrollUntil)return;
     const m=measure();
@@ -18994,7 +18996,7 @@ function wsMountPtScrubber(){
     if(rail._wsSc&&rail._onScroll) rail._wsSc.removeEventListener("scroll",rail._onScroll);
     if(rail._wsSc&&rail._onListTouch) rail._wsSc.removeEventListener("pointerdown",rail._onListTouch);
     rail._onScroll=()=>{
-      if(dragging||coasting||snapping||gliding)return;
+      if(dragging||coasting||snapping||gliding||isLaunching)return;
       if(performance.now()<ignoreScrollUntil)return;
       cancelAnimationFrame(rafId);
       rafId=requestAnimationFrame(syncFromScroll);
@@ -19011,7 +19013,7 @@ function wsMountPtScrubber(){
 
   if(!rail._wsWired){
     rail._wsWired=1;
-    let ptr={active:false,id:null,y0:0,lastY:0,moved:false,lastAt:0,pressState:"idle",startX:0,startY:0,pressRect:null};
+    let ptr={active:false,id:null,y0:0,lastY:0,moved:false,lastAt:0,pressState:"idle",pressedAt:0,startX:0,startY:0,pressRect:null};
     housing.addEventListener("pointerenter",()=>{engage(0);});
     housing.addEventListener("pointerleave",()=>{
       if(!dragging){
@@ -19053,13 +19055,14 @@ function wsMountPtScrubber(){
       engage(0);
       ptr={
         active:true,id:e.pointerId,y0:e.clientY,lastY:e.clientY,moved:false,lastAt:performance.now(),
-        pressState:canArm?"press-pending":"idle",startX:e.clientX,startY:e.clientY,pressRect:hRect
+        pressState:canArm?"press-pending":"idle",pressedAt:0,startX:e.clientX,startY:e.clientY,pressRect:hRect
       };
       if(canArm){
-        const latchMs=Math.max(16,Number(ROTARY_SYNC_CONFIG.pressLatchMs)||55);
+        const latchMs=Math.max(16,Number(ROTARY_SYNC_CONFIG.pressLatchMs)||105);
         pressLatchT=setTimeout(()=>{
           if(!ptr.active||ptr.pressState!=="press-pending") return;
           ptr.pressState="pressed";
+          ptr.pressedAt=performance.now();
           setPressVisual(true,false);
           if(typeof haptics.onPressDown==="function") haptics.onPressDown();
           if(typeof audio.playSwitchDown==="function") audio.playSwitchDown();
@@ -19148,10 +19151,11 @@ function wsMountPtScrubber(){
         setPressVisual(false,false);
         haptics.cancel();
       }
-      const {moved,id,lastAt}=ptr;
+      const {moved,id,lastAt,pressedAt}=ptr;
       const now=performance.now();
       ptr.active=false;
       ptr.pressState="idle";
+      ptr.pressedAt=0;
       dragging=false;
       rail.classList.remove("is-dragging");
       try{housing.releasePointerCapture(id)}catch(err){}
@@ -19167,16 +19171,23 @@ function wsMountPtScrubber(){
         velIdxPerMs=0;
         setScrollingDim(false);
         if(pState==="pressed"){
-          setPressVisual(false,false);
-          triggerStepDotVisual();
-          if(typeof haptics.onPressUp==="function") haptics.onPressUp();
-          if(typeof audio.playSwitchUp==="function") audio.playSwitchUp();
-          targetCard.classList.add("is-launching");
-          const waitMs=Math.max(50,Number(ROTARY_SYNC_CONFIG.pressLaunchDelayMs)||95);
-          launchT=setTimeout(()=>openActivePatientCard(targetCard),waitMs);
+          const minSepMs=Math.max(0,Number(ROTARY_SYNC_CONFIG.minHoldReleaseGapMs)||65);
+          const preWait=pressedAt?Math.max(0,minSepMs-(now-pressedAt)):0;
+          const runRelease=()=>{
+            releaseGapT=null;
+            setPressVisual(false,false);
+            triggerStepDotVisual();
+            if(typeof haptics.onPressUp==="function") haptics.onPressUp();
+            if(typeof audio.playSwitchUp==="function") audio.playSwitchUp();
+            targetCard.classList.add("is-launching");
+            const waitMs=Math.max(40,Number(ROTARY_SYNC_CONFIG.pressLaunchDelayMs)||85);
+            launchT=setTimeout(()=>openActivePatientCard(targetCard),waitMs);
+          };
+          if(preWait>4) releaseGapT=setTimeout(runRelease,preWait);
+          else runRelease();
         }else{
-          const inMs=Math.max(25,Number(ROTARY_SYNC_CONFIG.quickPressInMs)||50);
-          const rebMs=Math.max(25,Number(ROTARY_SYNC_CONFIG.quickPressReboundMs)||55);
+          const inMs=Math.max(20,Number(ROTARY_SYNC_CONFIG.quickPressInMs)||36);
+          const rebMs=Math.max(20,Number(ROTARY_SYNC_CONFIG.quickPressReboundMs)||40);
           setPressVisual(true,true);
           if(typeof haptics.onQuickClick==="function") haptics.onQuickClick();
           if(typeof audio.playQuickSwitch==="function") audio.playQuickSwitch();

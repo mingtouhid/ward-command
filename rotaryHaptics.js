@@ -24,7 +24,7 @@
     buttonPress: {
       pressDownMs: 14,
       pressUpMs: 10,
-      quickClick: [14, 18, 9],
+      quickClick: 14,
       pressCancelMs: 5
     },
     // Respect app-wide Haptic feedback toggle in Appearance settings when present
@@ -93,7 +93,8 @@
 
     function onQuickClick() {
       if (destroyed) return false;
-      const pat = buttonPressCfg().quickClick || [14, 18, 9];
+      const cfgPat = buttonPressCfg().quickClick;
+      const pat = cfgPat != null ? cfgPat : 14;
       return fireVibrate(pat, config);
     }
 

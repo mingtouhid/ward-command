@@ -4225,7 +4225,7 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(html.includes('drumTrack.style.transform=') && html.includes('requestAnimationFrame(()=>{drawRaf=0;drawNow(false);})'), 'Rotary ceramic drum must translate grooves on GPU and coalesce passive scroll updates into requestAnimationFrame');
   assert.ok(html.includes('--ws-drum-base:#f7f7f5') && html.includes('--ws-drum-base:#1e1e22') && html.includes('#d6d9de') && html.includes('#0a0a0c') && html.includes('var(--ok,#15803d)') && html.includes('var(--ok,#00B85A)') && html.includes('left:-7.5px;'), 'Rotary ceramic wheel must adapt bright porcelain Light and Obsidian Dark themes with page-anchored Synced emerald dot outside cutout lip');
   assert.ok(html.includes('triggerStepDotVisual') && html.includes('wsDotTickA') && html.includes('wsDotTickB') && html.includes('is-tick-a') && html.includes('wsDotImpactPulseAlt') && html.includes('#4ade80') && html.includes('#ef4444'), 'Rotary indicator dot must light green on scroll steps and blink red at scroll end-stops');
-  assert.ok(html.includes('centerPressZoneRatio:0.46') && html.includes('pressLatchMs:55') && html.includes('dragCancelPx:7') && html.includes('pressExitTolerancePx:14') && html.includes('stationaryVelPxMs:0.08') && html.includes('is-pressed') && html.includes('data-pressed') && html.includes('is-primed') && html.includes('is-launching') && html.includes('scaleX(.91) scaleY(.96) translateX(1.5px)'), 'Rotary center mouse-wheel press thresholds and recessed depression visuals must exist');
+  assert.ok(html.includes('centerPressZoneRatio:0.46') && html.includes('pressLatchMs:105') && html.includes('minHoldReleaseGapMs:65') && html.includes('dragCancelPx:7') && html.includes('pressExitTolerancePx:14') && html.includes('stationaryVelPxMs:0.08') && html.includes('is-pressed') && html.includes('data-pressed') && html.includes('is-primed') && html.includes('is-launching') && html.includes('scaleX(.91) scaleY(.96) translateX(1.5px)'), 'Rotary center mouse-wheel press thresholds and recessed depression visuals must exist');
   assert.ok(html.includes('.ws-pt-list-wrap.has-scrub{padding-right:28px}') && html.includes('.ws-tablet-patient-list .ws-pt-list-wrap.has-scrub{padding-right:40px}'), 'Patients list must reserve right-side gutter for the milled rotary cutout');
   assert.ok(html.includes('maxScrollPxMs:1.35') && html.includes('maxVelIdxPerMs:0.018') && html.includes('coastDecelPerMs:0.9865') && html.includes('dragDampTauMs:22') && html.includes('softCapStep') && html.includes('effectiveMaxVel') && html.includes('Math.pow(decel,dt)'), 'Rotary scroll must use high-friction exponential damping, softCapStep, dt-normalized deceleration, and strict speed cap');
 
@@ -5336,7 +5336,7 @@ test('Resident directory shows batches, PG/Faculty rosters render vertical list 
   assert.ok(html.includes('class="ws-pop-more"'), 'Push popups composer groups optional link/theme/CTA settings in compact disclosure');
 });
 
-test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes ceramic scroll clicks, end-stops, and switch transients', () => {
+test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes ceramic scroll clicks, end-stops, and switch transients', async () => {
   const rhSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../rotaryHaptics.js'), 'utf8');
   const raSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../rotaryAudio.js'), 'utf8');
 
@@ -5366,7 +5366,7 @@ test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes
   vm.createContext(modCtx);
   vm.runInContext(rhSrc, modCtx);
   const { HAPTIC_CONFIG, createRotaryHaptics } = modCtx.module.exports;
-  assert.deepEqual(Array.from(HAPTIC_CONFIG.buttonPress.quickClick), [14, 18, 9]);
+  assert.equal(HAPTIC_CONFIG.buttonPress.quickClick, 14);
   assert.equal(HAPTIC_CONFIG.buttonPress.pressDownMs, 14);
   assert.equal(HAPTIC_CONFIG.buttonPress.pressUpMs, 10);
   assert.equal(HAPTIC_CONFIG.buttonPress.pressCancelMs, 5);
@@ -5387,7 +5387,7 @@ test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes
   assert.equal(eng.onPressUp(), true);
   assert.equal(vibs.slice(-1)[0], 10);
   assert.equal(eng.onQuickClick(), true);
-  assert.deepEqual(Array.from(vibs.slice(-1)[0]), [14, 18, 9]);
+  assert.equal(vibs.slice(-1)[0], 14);
   assert.equal(eng.onPressCancel(), true);
   assert.equal(vibs.slice(-1)[0], 5);
 
@@ -5426,7 +5426,7 @@ test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes
     sampleRate: 44100,
     currentTime: 1.0,
     destination: {},
-    resume: () => { fakeCtx.state = 'running'; return Promise.resolve(); },
+    resume: () => Promise.resolve().then(() => { fakeCtx.state = 'running'; }),
     createBuffer: (_ch, len) => ({ getChannelData: () => new Float32Array(len) }),
     createBufferSource: () => makeNode('buf'),
     createBiquadFilter: () => makeNode('flt'),
@@ -5441,6 +5441,7 @@ test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes
   assert.equal(ROTARY_AUDIO_CONFIG.volume, 0.16);
   const snd = createRotaryAudio({ rand: () => 0.5 });
   snd.unlock();
+  await Promise.resolve();
   assert.equal(fakeCtx.state, 'running');
   assert.equal(snd.playClick({ velocity: 0 }), true);
   assert.ok(events.some((e) => e.kind === 'flt' && e.op === 'freq' && e.v === 2400), 'Ceramic click synthesizes ~2400Hz noise transient');
@@ -5464,11 +5465,21 @@ test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes
   assert.ok(events.some((e) => e.kind === 'flt' && e.op === 'freq' && e.v === 2600), 'Switch up synthesizes 2600Hz noise transient');
   assert.ok(events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 520) && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 290), 'Switch up synthesizes 520->290Hz chirp');
 
+  // Instant-tap switch audio plays a single crisp dome click with zero overlapping second transient
   events.length = 0;
   assert.equal(snd.playQuickSwitch(), true);
-  const quickDown = events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 320 && Math.abs(e.t - 1.0) < 1e-6);
-  const quickUpAt18ms = events.some((e) => e.kind === 'osc' && e.op === 'freq' && e.v === 520 && Math.abs(e.t - 1.018) < 1e-6);
-  assert.ok(quickDown && quickUpAt18ms, 'Quick switch schedules down at currentTime and up at currentTime + 0.018');
+  const quickOscStarts = events.filter((e) => e.kind === 'osc' && e.op === 'freq');
+  assert.equal(quickOscStarts.length, 1, 'Instant-tap quick switch must synthesize exactly one oscillator transient without overlap');
+  assert.ok(events.some((e) => e.kind === 'flt' && e.op === 'freq' && e.v === 2150), 'Instant-tap quick switch uses 2150Hz crisp noise transient');
+  assert.ok(quickOscStarts[0].v === 420 && events.some((e) => e.kind === 'osc' && e.op === 'rampF' && e.v === 185), 'Instant-tap quick switch uses single 420->185Hz snap');
+
+  // Suspended AudioContext coalesces rapid pending triggers so resume() never stacks overlapping transients
+  fakeCtx.state = 'suspended';
+  events.length = 0;
+  assert.equal(snd.playSwitchDown(), false);
+  assert.equal(snd.playQuickSwitch(), false);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(events.filter((e) => e.kind === 'osc' && e.op === 'freq').length, 1, 'Coalesced resume plays only the latest queued switch transient');
 
   ROTARY_AUDIO_CONFIG.soundEnabled = false;
   assert.equal(snd.playClick({ velocity: 0.5 }), false, 'soundEnabled=false mutes ceramic audio');
