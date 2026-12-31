@@ -4356,19 +4356,39 @@ test('Custom / taper / titration frequency grid uses anchored dropdown buttons a
 });
 
 test('Phase 1 UI fixes: ghost Cancel in confirmOverlay, My Advices copy, in-app ECT/OA confirms, quickPrn shortcut, and merged Home BDFT card', async () => {
-  // 1. confirmOverlay Cancel uses btn ghost and compact ws-confirm-box class
+  // 1. confirmOverlay Cancel uses btn ghost, centered ws-confirm-sheet, symmetric 1fr 1fr buttons, and rich logout UX
   const confSnips = [
     html.match(/const esc=s=>[^\n]+/)?.[0],
     html.match(/function confirmOverlay\(\)\{[\s\S]*?\n\}/)?.[0],
+    html.match(/function askLogout\(\)\{[\s\S]*?\n\}/)?.[0],
   ];
   assert.ok(confSnips.every(Boolean));
-  const confCtx = { ui: { confirm: { fn: 'logout', title: 'Log out', ok: 'Log out', body: 'Sign out?' } } };
+  const confCtx = {
+    ui: { confirm: { fn: 'logout', title: 'Log out', ok: 'Log out', body: 'Sign out?' } },
+    user: () => ({ id: 'r1', displayName: 'Dr. Touhid Alom', role: 'resident' }),
+    normRole: (r) => String(r || '').toLowerCase(),
+    roleOf: () => 'resident',
+    outboxCounts: () => ({ pending: 2, retrying: 0, failed: 0 }),
+    render: () => {},
+  };
   vm.createContext(confCtx);
   vm.runInContext(confSnips.join('\n'), confCtx);
   const confHtml = confCtx.confirmOverlay();
+  assert.ok(confHtml.includes('class="sheet mid ws-confirm-sheet"'));
   assert.ok(confHtml.includes('class="box ws-confirm-box"'));
+  assert.ok(confHtml.includes('data-confirm="logout"') && confHtml.includes('ws-logout-head') && confHtml.includes('ws-logout-ico'));
   assert.ok(confHtml.includes('<button type="button" class="btn ghost" onclick="dismissOverlay()">Cancel</button>'));
   assert.ok(confHtml.includes('<button type="button" class="btn danger" onclick="confirmYes()">Log out</button>'));
+  confCtx.askLogout();
+  assert.equal(confCtx.ui._sheetEnter, true);
+  assert.equal(confCtx.ui.confirm.accountName, 'Dr. Touhid Alom');
+  assert.equal(confCtx.ui.confirm.accountRole, 'Resident');
+  assert.equal(confCtx.ui.confirm.unsynced, 2);
+  const richLogoutHtml = confCtx.confirmOverlay();
+  assert.ok(richLogoutHtml.includes('Dr. Touhid Alom · Resident'));
+  assert.ok(richLogoutHtml.includes('ws-logout-sync-note') && richLogoutHtml.includes('2 unsynced entries'));
+  assert.ok(html.includes('.btns.ws-confirm-btns{') && html.includes('grid-template-columns:1fr 1fr!important;') && html.includes('align-items:center!important;'));
+  assert.ok(html.includes('if(ui.confirm){\n    if(!ui._sheetLeaving){e.preventDefault();e.stopPropagation();dismissOverlay();}'), 'Escape key dismisses active confirmation modal');
 
   // 2. myOrdersView & shell labels consistently say My Advices
   const ordMatch = html.match(/function myOrdersView\(\)\{[\s\S]*?\n\}/)?.[0];

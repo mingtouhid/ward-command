@@ -18153,7 +18153,11 @@ try{document.addEventListener("keydown",e=>{
   if(document.getElementById("wsFreqDdLayer")){
     e.preventDefault();e.stopPropagation();if(typeof freqGridDdClose==="function")freqGridDdClose();return;
   }
-  if(ui.confirm||ui.pick)return;
+  if(ui.confirm){
+    if(!ui._sheetLeaving){e.preventDefault();e.stopPropagation();dismissOverlay();}
+    return;
+  }
+  if(ui.pick)return;
   if(ui.dcertView&&document.getElementById("dcertViewSheet")){
     e.preventDefault();e.stopPropagation();if(typeof dcertCloseView==="function")dcertCloseView();return;
   }
@@ -25656,12 +25660,35 @@ async function setUserRoleNow(username,role){
 function confirmOverlay(){
   const c=ui.confirm;
   if(!c)return "";
-  if(c.areaPick) return `<div class="sheet mid"><button class="mask" onclick="dismissOverlay()"></button><div class="box area-box ws-confirm-box" role="dialog" aria-modal="true" aria-label="${esc(c.title||"Choose duty area")}">
+  if(c.areaPick) return `<div class="sheet mid ws-confirm-sheet"><button class="mask" type="button" aria-label="Close" onclick="dismissOverlay()"></button><div class="box area-box ws-confirm-box" role="dialog" aria-modal="true" aria-label="${esc(c.title||"Choose duty area")}">
     <div class="area-pick">${[["ipd","IPD","Ward / inpatients","IPD (Ward)"],["opd","OPD","Outpatient department","OPD"]].map(([id,lb,sub,al])=>`<button type="button" class="area-opt ${c.current===id?"cur":""}" aria-label="${al}${c.current===id?" (current)":""}" ${c.current===id?"disabled":""} onclick="pickDutyArea('${id}')"><b>${lb}</b><span>${sub}${c.current===id?" · current":""}</span></button>`).join("")}</div>
     <button type="button" class="btn ghost block" style="margin-top:12px" onclick="dismissOverlay()">Cancel</button>
   </div></div>`;
-  return `<div class="sheet mid"><button class="mask" onclick="dismissOverlay()"></button><div class="box ws-confirm-box" role="dialog" aria-modal="true" aria-label="${esc(c.title||"Confirm")}">
-    <h2 class="page-title" style="margin:0 0 8px">${esc(c.title||"Confirm")}</h2>
+  if(c.fn==="logout"){
+    const logoutSvg=typeof ico==="function"
+      ? ico("logout")
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 7l5 5-5 5M20 12H9"/></svg>`;
+    const acct=[c.accountName,c.accountRole].filter(Boolean).join(" · ");
+    const unsynced=Number(c.unsynced)||0;
+    const copy=c.accountName?"You will need your password to sign back in on this device.":(c.body||"Sign out on this device?");
+    return `<div class="sheet mid ws-confirm-sheet"><button class="mask" type="button" aria-label="Dismiss log out confirmation" onclick="dismissOverlay()"></button><div class="box ws-confirm-box" data-confirm="logout" role="dialog" aria-modal="true" aria-labelledby="wsConfirmTitle">
+    <div class="ws-logout-head">
+      <span class="ws-logout-ico" aria-hidden="true">${logoutSvg}</span>
+      <div class="ws-logout-meta">
+        <h2 id="wsConfirmTitle" class="page-title">${esc(c.title||"Log out?")}</h2>
+        ${acct?`<p class="ws-logout-account">${esc(acct)}</p>`:""}
+      </div>
+    </div>
+    <p class="ws-confirm-copy">${esc(copy)}</p>
+    ${unsynced>0?`<div class="ws-logout-sync-note" role="status">${unsynced} unsynced ${unsynced===1?"entry stays":"entries stay"} queued on this device until you sign in again.</div>`:""}
+    <div class="btns ws-confirm-btns">
+      <button type="button" class="btn ghost" onclick="dismissOverlay()">Cancel</button>
+      <button type="button" class="btn ${c.danger===false?"":"danger"}" onclick="confirmYes()">${esc(c.ok||"Log out")}</button>
+    </div>
+  </div></div>`;
+  }
+  return `<div class="sheet mid ws-confirm-sheet"><button class="mask" type="button" aria-label="Close" onclick="dismissOverlay()"></button><div class="box ws-confirm-box" role="dialog" aria-modal="true" aria-labelledby="wsConfirmTitle">
+    <h2 id="wsConfirmTitle" class="page-title" style="margin:0 0 8px">${esc(c.title||"Confirm")}</h2>
     <p class="sm" style="margin:0 0 16px">${esc(c.body||"")}</p>
     <div class="btns ws-confirm-btns">
       <button type="button" class="btn ghost" onclick="dismissOverlay()">Cancel</button>
@@ -25669,9 +25696,24 @@ function confirmOverlay(){
     </div>
   </div></div>`;
 }
-async function askLogout(){
-  ui.confirm={fn:"logout",title:"Log out",ok:"Log out",body:"Sign out of "+((user()&&user().displayName)||"this account")+" on this device? You will need the password to sign in again."};
-  render();
+function askLogout(){
+  const u=typeof user==="function"?user():null;
+  const name=String((u&&u.displayName)||"").trim();
+  const rKey=typeof normRole==="function"?normRole((u&&u.role)||(typeof roleOf==="function"?roleOf():"")):String((u&&u.role)||"");
+  const rLabel=rKey?({admin:"Admin",resident:"Resident",consultant:"Consultant",intern:"Intern",nurse:"Nurse",office_admin:"Office Admin"}[rKey]||(rKey.charAt(0).toUpperCase()+rKey.slice(1))):"";
+  const qCounts=typeof outboxCounts==="function"?outboxCounts():{pending:0,retrying:0,failed:0};
+  const unsynced=(qCounts.pending||0)+(qCounts.retrying||0)+(qCounts.failed||0);
+  ui._sheetEnter=true;
+  ui.confirm={
+    fn:"logout",
+    title:"Log out?",
+    ok:"Log out",
+    accountName:name||"this account",
+    accountRole:rLabel,
+    unsynced,
+    body:"Sign out of "+(name||"this account")+" on this device? You will need the password to sign in again."
+  };
+  render({force:1});
 }
 function doLogout(){
   phonesForget();phoneFieldsWipe();ui.myPhone=null;
@@ -25682,7 +25724,10 @@ function doLogout(){
   S.userId=null;S.loginRole="";sessionPw=null;setSessionTok(null);
   if(wasIntern){clearInterval(__internTimer);internWipe();S.patients=[];S.vitals=[];S.residents=[]} // R1.3.139: nothing of the intern session stays on a shared phone
   if(wasNurse){try{clearInterval(__nurseTimer)}catch(e){}if(typeof nurseWipe==="function")nurseWipe();S.patients=[];S.vitals=[];S.residents=[];S.beds=[];S.sections=[]}
-  save();render();
+  try{if(typeof clearOverlayState==="function")clearOverlayState();}catch(e){}
+  if(typeof route==="object"&&route){route={page:"home",id:null};}
+  if(typeof nav==="object"&&nav){nav={tab:"home",root:"home",stack:[]};}
+  save();render({force:1});
 }
 function confirmYes(){
   const c=ui.confirm; if(!c)return;
@@ -54304,6 +54349,97 @@ html body #app.app .sheet.mid.ws-pop-sheet .box.ws-pop-box{
   display:inline-flex;
   align-items:center;
   justify-content:center;
+}
+html body .sheet.mid.ws-confirm-sheet,
+html body #app.app .sheet.mid.ws-confirm-sheet{
+  position:fixed!important;
+  inset:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:20px!important;
+  z-index:1220!important;
+}
+html body .sheet.mid.ws-confirm-sheet .mask,
+html body #app.app .sheet.mid.ws-confirm-sheet .mask{
+  bottom:0!important;
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+}
+html body .sheet.mid.ws-confirm-sheet .box.ws-confirm-box,
+html body #app.app .sheet.mid.ws-confirm-sheet .box.ws-confirm-box{
+  width:100%!important;
+  max-width:336px!important;
+  margin:auto!important;
+  padding:18px 18px 16px!important;
+  border-radius:22px!important;
+  transform-origin:50% 50%!important;
+  box-shadow:0 22px 48px rgba(15,23,42,.22),var(--shadow)!important;
+}
+html[data-theme="dark"] .sheet.mid.ws-confirm-sheet .box.ws-confirm-box,
+html[data-theme="night"] .sheet.mid.ws-confirm-sheet .box.ws-confirm-box,
+html[data-theme="ot"] .sheet.mid.ws-confirm-sheet .box.ws-confirm-box{
+  box-shadow:0 24px 52px rgba(0,0,0,.62),var(--shadow)!important;
+}
+.btns.ws-confirm-btns{
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:8px!important;
+  width:100%!important;
+}
+.btns.ws-confirm-btns .btn{
+  min-height:42px!important;
+  padding:9px 12px!important;
+  font-size:14px!important;
+  font-weight:650!important;
+  border-radius:13px!important;
+  justify-content:center!important;
+}
+.ws-logout-head{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  margin-bottom:10px;
+}
+.ws-logout-ico{
+  width:38px;
+  height:38px;
+  flex:none;
+  border-radius:12px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:color-mix(in srgb,var(--danger,#e11d48) 12%,var(--panel2));
+  color:var(--danger,#dc2626);
+}
+.ws-logout-ico svg{width:19px;height:19px}
+.ws-logout-meta{min-width:0;flex:1}
+.ws-logout-meta .page-title{margin:0!important;font-size:17px!important;line-height:1.2!important;letter-spacing:-.02em}
+.ws-logout-account{
+  margin:2px 0 0;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--muted);
+  line-height:1.25;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.ws-confirm-copy{
+  margin:0 0 15px;
+  font-size:13px;
+  line-height:1.42;
+  color:var(--muted);
+}
+.ws-logout-sync-note{
+  margin:-4px 0 14px;
+  padding:8px 10px;
+  border-radius:11px;
+  border:1px solid color-mix(in srgb,var(--warn,#d97706) 35%,var(--line));
+  background:color-mix(in srgb,var(--warn,#d97706) 10%,var(--panel2));
+  color:var(--ink);
+  font-size:12px;
+  line-height:1.35;
 }
 </style>
 <style id="ward-sync-minimal-theme-v1">
