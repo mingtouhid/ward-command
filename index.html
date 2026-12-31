@@ -5316,17 +5316,22 @@ button.btn:not(.ghost):not(.warn):not(.danger):not(.idle):not([disabled]){
 .nav:not(.intern-nav) button.on{color:var(--teal2)!important;background:color-mix(in srgb,var(--teal) 13%,var(--nav))!important;border-color:color-mix(in srgb,var(--teal) 22%,transparent)!important}
 .nav:not(.intern-nav) button.on .ico svg{stroke:var(--teal2)!important}
 
-/* Settings-style theme picker, each card previews the active Day/Night gradient. */
+/* Compact swatch-pill accent colour picker; each pill previews the active Day/Night swatch. */
 .palette-card{overflow:hidden}
-.palette-hint{margin:-3px 0 12px;color:var(--muted);line-height:1.4}
-.palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.palette-choice{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:82px;padding:9px;border:1px solid var(--line);border-radius:17px;background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 2px 7px rgba(20,16,30,.035);transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease}
-.palette-choice:active{transform:scale(.985)}
-.palette-choice.selected{border:2px solid var(--teal);padding:8px;background:color-mix(in srgb,var(--teal) 7%,var(--panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 11%,transparent),0 5px 14px color-mix(in srgb,var(--teal) 11%,transparent)}
-.palette-preview{display:flex;gap:0;height:28px;overflow:hidden;border-radius:10px;background:var(--palette-b);box-shadow:none}
-.palette-preview i{display:block;flex:1;border:0}.palette-preview i:last-child{border:0}
-.palette-choice-name{font-size:13px;font-weight:750;line-height:1.2;padding-left:2px}
-.palette-choice-check{position:absolute;right:10px;bottom:9px;width:19px;height:19px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--teal);color:var(--btn-ink);font-size:12px;font-weight:900}
+.palette-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.palette-head .ws-sub-card-head{margin-bottom:0}
+.palette-active-tag{font-size:11.5px;font-weight:700;color:var(--teal2);background:color-mix(in srgb,var(--teal) 10%,var(--panel2));padding:3px 9px;border-radius:999px;line-height:1.25}
+.palette-card.is-style-locked .palette-active-tag{display:none}
+.palette-hint{margin:-1px 0 10px;color:var(--muted);line-height:1.38;font-size:12.5px}
+.palette-grid{display:flex;flex-wrap:wrap;gap:6px}
+.palette-choice{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0;min-height:34px;padding:6px 10px 6px 6px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 1px 3px rgba(20,16,30,.03);transition:border-color .14s ease,background .14s ease,box-shadow .14s ease,transform .14s ease}
+.palette-choice:active{transform:scale(.97)}
+.palette-choice.selected{border:1.5px solid var(--teal);padding:5.5px 9.5px 5.5px 5.5px;background:color-mix(in srgb,var(--teal) 9%,var(--panel));box-shadow:0 0 0 2px color-mix(in srgb,var(--teal) 12%,transparent)}
+.palette-preview{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px;overflow:hidden;border-radius:50%;background:var(--palette-b);box-shadow:inset 0 0 0 1px rgba(15,23,42,.18)}
+.palette-preview i{display:none}
+.palette-choice-name{font-size:12.5px;font-weight:650;line-height:1.1;white-space:nowrap}
+.palette-choice.selected .palette-choice-name{font-weight:750;color:var(--teal2)}
+.palette-choice-check{position:relative;z-index:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--btn-ink);font-size:10.5px;font-weight:900;line-height:1}
 .palette-choice:not(.selected) .palette-choice-check{display:none}
 /* Propagate palette selection into the icon pack, home surfaces and dock accents. */
 html[data-palette]{
@@ -7887,7 +7892,7 @@ function setStyle(style){
 }
 function applyPalette(id){const p=PALETTES[id]?id:currentPalette();document.documentElement.setAttribute("data-palette",p);document.documentElement.removeAttribute("data-accent");syncThemeChrome()}
 function setPalette(id){const p=PALETTES[id]?id:"violet";try{localStorage.setItem(PALETTE_KEY,p)}catch(e){}applyPalette(p);render()}
-function themeSwatches(theme,locked){const cur=currentPalette(),mode=theme==="light"?"day":"night";return `<div class="palette-grid">${Object.entries(PALETTES).map(([id,p])=>{const c=p[mode],on=cur===id;return `<button type="button" class="palette-choice ${on?"selected":""}" style="--palette-a:${c[0]};--palette-b:${c[1]};--palette-c:${c[2]}" aria-label="${p.label} theme" aria-pressed="${on}" ${locked?`disabled aria-disabled="true"`:`onclick="setPalette('${id}')"`}><span class="palette-preview"><i></i><i></i><i></i></span><span class="palette-choice-name">${p.label}</span><span class="palette-choice-check" aria-hidden="true">${on?"✓":""}</span></button>`}).join("")}</div>`}
+function themeSwatches(theme,locked){const cur=currentPalette(),mode=theme==="light"?"day":"night";return `<div class="palette-grid">${Object.entries(PALETTES).map(([id,p])=>{const c=p[mode],on=cur===id;return `<button type="button" class="palette-choice ${on?"selected":""}" style="--palette-a:${c[0]};--palette-b:${c[1]};--palette-c:${c[2]}" aria-label="${p.label} theme" aria-pressed="${on}" ${locked?`disabled aria-disabled="true"`:`onclick="setPalette('${id}')"`}><span class="palette-preview"><i></i><i></i><i></i><span class="palette-choice-check" aria-hidden="true">${on?"✓":""}</span></span><span class="palette-choice-name">${p.label}</span></button>`}).join("")}</div>`}
 const DENSITY_KEY="ward-command-density-v1";
 function currentTheme(){
   try{
@@ -18468,10 +18473,6 @@ function wsMountPtScrubber(){
   const cssPitch=firstCell&&firstCell.getBoundingClientRect?Math.round(firstCell.getBoundingClientRect().height):0;
   const SCALLOP_PITCH_PX=cssPitch>0?cssPitch:(Number(ROTARY_SYNC_CONFIG.scallopPitchPx)||22);
   ROTARY_SYNC_CONFIG.scallopPitchPx=SCALLOP_PITCH_PX;
-  if(typeof HAPTIC_CONFIG==="object"&&HAPTIC_CONFIG){
-    HAPTIC_CONFIG.scallopPitchPx=SCALLOP_PITCH_PX;
-    HAPTIC_CONFIG._wsPitchSynced=true;
-  }
 
   let impactT=null,dotPulseT=null,dotPhase=0,endPhase=0;
   let pressLatchT=null,launchT=null,quickStepT=null,isLaunching=false;
@@ -18547,12 +18548,26 @@ function wsMountPtScrubber(){
   let haptics=rail._wsHaptics;
   if(!haptics){
     haptics=typeof createRotaryHaptics==="function"
-      ? createRotaryHaptics({onEndStop:({side})=>triggerEndStopVisual(side)})
-      : {onEngage(){},onIndexChange(){return{fired:null}},onBoundaryPush(){return{fired:null}},updateIndexHysteresis(){},resetHysteresis(){},cancel(){},destroy(){},isBoundaryLocked(){return false}};
+      ? createRotaryHaptics()
+      : {onPressDown(){return false},onPressUp(){return false},onQuickClick(){return false},onPressCancel(){return false},cancel(){return false},destroy(){}};
     haptics._rail=rail;
     rail._wsHaptics=haptics;
   }
   if(typeof window!=="undefined") window._wsActiveRotaryHaptics=haptics;
+
+  let boundaryLocked=null; // null | "top" | "bottom"
+  const updateBoundaryLock=(idx,cnt)=>{
+    if(cnt<=1) return;
+    if(boundaryLocked==="top"&&idx>=1) boundaryLocked=null;
+    else if(boundaryLocked==="bottom"&&idx<=cnt-2) boundaryLocked=null;
+  };
+  const handleBoundaryHit=(side,velPxMs)=>{
+    if(boundaryLocked===side) return false;
+    boundaryLocked=side;
+    triggerEndStopVisual(side);
+    audio.playEndStop({side,velocity:Math.abs(Number(velPxMs)||0)});
+    return true;
+  };
 
   let audio=rail._wsAudio;
   if(!audio){
@@ -18761,26 +18776,19 @@ function wsMountPtScrubber(){
     if(nmEl) housing.setAttribute("aria-valuetext",nmEl.textContent||"");
 
     if(!changed||o.silent||prev<0){
-      if(haptics.updateIndexHysteresis) haptics.updateIndexHysteresis(clamped,n);
+      updateBoundaryLock(clamped,n);
       return;
     }
 
-    // Unified 1:1 Fire Event: Card Focus (done above) + 1 Haptic Pulse + 1 Ceramic Audio Sound
+    // Unified 1:1 Fire Event: Card Focus (done above) + Indicator Dot + Ceramic Audio (no scroll haptics)
     const dir=Math.sign(clamped-prev);
     const velPxMs=o.velPxMs!=null?Math.abs(o.velPxMs):Math.abs((Number(o.velIdxPerMs)||velIdxPerMs||0)*SCALLOP_PITCH_PX);
-    const hRes=haptics.onIndexChange({
-      prevIndex:prev,
-      nextIndex:clamped,
-      count:n,
-      velocityPxMs:velPxMs,
-      impactVelocity:o.impactVelPxMs!=null?o.impactVelPxMs:velPxMs,
-      isCoasting:!!o.isCoasting,
-      direction:dir,
-      now:o.now
-    });
-    if(hRes&&hRes.fired==="end-stop"){
-      audio.playEndStop({side:hRes.side,velocity:hRes.velocity});
-    }else if(!(haptics.isBoundaryLocked&&haptics.isBoundaryLocked())){
+    updateBoundaryLock(clamped,n);
+    const hitTop=n>1&&clamped===0&&(prev>0||dir<0);
+    const hitBottom=n>1&&clamped===n-1&&(prev<n-1||dir>0);
+    if(hitTop||hitBottom){
+      handleBoundaryHit(hitTop?"top":"bottom",o.impactVelPxMs!=null?o.impactVelPxMs:velPxMs);
+    }else if(boundaryLocked===null){
       audio.playClick({velocity:velPxMs,direction:dir});
       triggerStepDotVisual();
     }
@@ -18873,8 +18881,9 @@ function wsMountPtScrubber(){
       });
       if(hitLimit){
         const side=rawNext<=0?"top":"bottom";
-        const pushRes=haptics.onBoundaryPush({side,index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs*0.8,now});
-        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        if(m.cards.length>1&&((side==="top"&&activeIndex===0)||(side==="bottom"&&activeIndex>=m.cards.length-1))){
+          handleBoundaryHit(side,velPxMs*0.8);
+        }
         coasting=false;velIdxPerMs=0;
         startSpringSnap(now);
         return;
@@ -19055,8 +19064,6 @@ function wsMountPtScrubber(){
           if(typeof haptics.onPressDown==="function") haptics.onPressDown();
           if(typeof audio.playSwitchDown==="function") audio.playSwitchDown();
         },latchMs);
-      }else if(!wasMoving){
-        haptics.onEngage();
       }
       try{housing.setPointerCapture(e.pointerId)}catch(err){}
     });
@@ -19090,7 +19097,6 @@ function wsMountPtScrubber(){
           clearPressTimers();
           ptr.pressState="cancelled";
           setPressVisual(false,false);
-          haptics.onEngage();
         }else{
           return;
         }
@@ -19127,9 +19133,7 @@ function wsMountPtScrubber(){
       if(atTopPush||atBotPush){
         velIdxPerMs=0;
         targetVirtualIndex=atTopPush?0:maxIdx;
-        const side=atTopPush?"top":"bottom";
-        const pushRes=haptics.onBoundaryPush({side,index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs,now});
-        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        if(m.cards.length>1) handleBoundaryHit(atTopPush?"top":"bottom",velPxMs);
         return;
       }
 
@@ -19243,8 +19247,7 @@ function wsMountPtScrubber(){
       const rawNext=targetVirtualIndex+stepCards;
       const velPxMs=Math.min(1.5,Math.abs(stepCards*SCALLOP_PITCH_PX)/16);
       if((rawNext<=0&&e.deltaY<0&&activeIndex===0&&virtualIndex<=0.02)||(rawNext>=maxIdx&&e.deltaY>0&&activeIndex===maxIdx&&virtualIndex>=maxIdx-0.02)){
-        const pushRes=haptics.onBoundaryPush({side:e.deltaY<0?"top":"bottom",index:activeIndex,count:m.cards.length,velocityPxMs:velPxMs,impactVelocity:velPxMs,now});
-        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        if(m.cards.length>1) handleBoundaryHit(e.deltaY<0?"top":"bottom",velPxMs);
         return;
       }
       targetVirtualIndex=Math.max(0,Math.min(maxIdx,rawNext));
@@ -19269,8 +19272,7 @@ function wsMountPtScrubber(){
       const cur=activeIndex>=0?activeIndex:Math.round(virtualIndex);
       const next=Math.max(0,Math.min(maxIdx,cur+(isUp?-step:step)));
       if(next===cur){
-        const pushRes=haptics.onBoundaryPush({side:isUp?"top":"bottom",index:cur,count:m.cards.length,velocityPxMs:0.25,impactVelocity:0.25});
-        if(pushRes&&pushRes.fired==="end-stop") audio.playEndStop({side:pushRes.side,velocity:pushRes.velocity});
+        if(m.cards.length>1) handleBoundaryHit(isUp?"top":"bottom",0.25);
         engage(1400);
         return;
       }
@@ -19320,6 +19322,7 @@ function wsMountPtScrubber(){
       initIdx=Math.max(0,Math.min(n-1,virtualIndex));
     }
     if(qChanged&&!dragging&&!coasting&&!snapping&&!gliding){
+      boundaryLocked=null;
       clearAllLaunchState();
       cancelPhysics();
       setScrollingDim(false);
@@ -29768,10 +29771,8 @@ function setupView(){
         </div>
       </div>
       <div class="card palette-card${isMinimal?" is-style-locked":""}">
-        <div class="ws-sub-card-head">${typeof ico==="function"?`<span class="ws-sub-card-ico" aria-hidden="true">${ico("appPalette")}</span>`:""}<p class="tiny">COLOUR THEME</p></div>
-        <p class="sm palette-hint">${isMinimal
-          ?`Minimal uses black and white primary accents. Your saved colour theme (${esc(palLabel)}) is preserved for Classic.`
-          :`Choose a colour style. Day and Night each use a coordinated version of the selected theme.`}</p>
+        <div class="palette-head"><div class="ws-sub-card-head">${typeof ico==="function"?`<span class="ws-sub-card-ico" aria-hidden="true">${ico("appPalette")}</span>`:""}<p class="tiny">COLOUR THEME</p></div>${!isMinimal?`<span class="palette-active-tag">${esc(palLabel)}</span>`:""}</div>
+        ${isMinimal?`<p class="sm palette-hint">Minimal uses black and white primary accents. Your saved colour theme (${esc(palLabel)}) is preserved for Classic.</p>`:""}
         ${themeSwatches(theme,isMinimal)}
       </div>
       <div class="card">
@@ -54304,7 +54305,8 @@ html body #app.app .sheet.mid.ws-pop-sheet .box.ws-pop-box{
 /* Locked palette picker hint styling when Minimal is active */
 .palette-card.is-style-locked .palette-grid{opacity:.46;pointer-events:none}
 .palette-card.is-style-locked .palette-choice{cursor:not-allowed;box-shadow:none}
-.palette-card.is-style-locked .palette-choice.selected{border-width:1px;padding:9px;border-color:var(--line);background:var(--panel2);box-shadow:none}
+.palette-card.is-style-locked .palette-choice.selected{border-width:1px;padding:6px 10px 6px 6px;border-color:var(--line);background:var(--panel2);box-shadow:none}
+.palette-card.is-style-locked .palette-choice.selected .palette-choice-name{color:var(--ink)}
 .palette-card.is-style-locked .palette-choice-check{background:var(--muted);color:var(--panel)}
 
 /* 1. Minimal Light Tokens (beat data-palette & R2.1/R2.2 token layers) */

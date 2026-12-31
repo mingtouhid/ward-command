@@ -1143,14 +1143,17 @@ test('Minimal visual theme early head init, independent persistence, Appearance 
   assert.ok(minimalHtml.includes(`onclick="setStyle('classic')"`));
   assert.ok(minimalHtml.includes(`onclick="setStyle('minimal')"`));
 
-  // Switch back to Classic & Day -> Monochrome palette remains distinct & selectable
+  // Switch back to Classic & Day -> Monochrome palette remains distinct & selectable in compact swatch pills
   themeCtx.setStyle('classic');
   themeCtx.setTheme('light');
   assert.equal(env.getThemeColor(), '#f6f4f9');
   assert.equal(env.store.get('ward-command-palette-v1'), 'green');
   const classicHtml = themeCtx.setupView();
   assert.ok(!classicHtml.includes('is-style-locked'));
+  assert.ok(classicHtml.includes('class="palette-active-tag">Green<'));
+  assert.ok(!classicHtml.includes('Choose a colour style. Day and Night each use a coordinated version'));
   assert.ok(classicHtml.includes(`onclick="setPalette('mono')"`));
+  assert.ok(html.includes('.palette-grid{display:flex;flex-wrap:wrap;gap:6px}') && html.includes('.palette-choice{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0;min-height:34px;'));
   themeCtx.setPalette('mono');
   assert.equal(env.store.get('ward-command-palette-v1'), 'mono');
   assert.ok(renderCount >= 5);
@@ -4215,7 +4218,7 @@ test('Patients 3D section carousel, hidden resident filter chips, unified Notes+
   assert.ok(html.includes('--ws-well-bg:#c2c6cc;') && html.includes('--ws-well-bg:#040405;') && html.includes('--ws-well-pad:1.5px;') && html.includes('--ws-well-pad:2px;') && html.includes('rgba(255,255,255,.95)') && html.includes('rgba(255,255,255,.11)') && html.includes('.ws-rotary-well::after{') && html.includes('inset 2px 3px 5px rgba(35,40,50,.18),inset -1px -1px 3px rgba(35,40,50,.05)'), 'Rotary cutout aperture must use cool-gray #c2c6cc cavity with uniform 1.5px/2px gap padding and light overhang shadows in Light Mode while keeping #040405 in Dark Mode');
   assert.ok(html.includes('.ws-scrub-rail{') && html.includes('position:fixed;right:0;') && html.includes('height:clamp(192px,27svh,232px)'), 'Rotary rail must be fixed vertically along right edge');
   assert.ok(html.includes('ROTARY_SYNC_CONFIG') && html.includes('scallopsPerCard:1.0') && html.includes('cardFloatScale:1.03') && html.includes('virtualIndexFromScroll') && html.includes('targetScrollForVirtualIndex') && html.includes('startSpringSnap'), 'Rotary wheel must use unified 1:1 virtualIndex/activeIndex sync engine with edge-interpolated scroll and spring-snap');
-  assert.ok(html.includes('./rotaryHaptics.js') && html.includes('createRotaryHaptics') && html.includes('haptics.onEngage()') && html.includes('haptics.onIndexChange') && html.includes('haptics.onBoundaryPush') && html.includes('haptics.cancel()') && html.includes('is-impact-top') && html.includes('is-impact-pulse'), 'Rotary wheel must wire index-driven rotaryHaptics controller and visuo-haptic end-stop classes');
+  assert.ok(html.includes('./rotaryHaptics.js') && html.includes('createRotaryHaptics') && html.includes('haptics.onPressDown') && html.includes('haptics.onPressUp') && html.includes('haptics.onQuickClick') && html.includes('haptics.onPressCancel') && html.includes('haptics.cancel()') && !html.includes('haptics.onEngage') && !html.includes('haptics.onIndexChange') && !html.includes('haptics.onBoundaryPush') && html.includes('handleBoundaryHit') && html.includes('is-impact-top') && html.includes('is-impact-pulse'), 'Rotary wheel must wire press-only rotaryHaptics controller and keep visual/audio boundary end-stop classes without scroll rumble');
   const swSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../sw.js'), 'utf8');
   assert.ok(html.includes('./rotaryAudio.js') && html.includes('createRotaryAudio') && html.includes('audio.unlock()') && html.includes('audio.playClick') && html.includes('audio.playEndStop') && swSrc.includes('./rotaryAudio.js'), 'Rotary wheel must wire synthesized rotaryAudio engine and precache rotaryAudio.js');
   assert.ok(html.includes('.ws-pt-card[data-active="true"]') && html.includes('#222328') && html.includes('0 12px 26px -6px rgba(15,23,42,.14)') && html.includes('0 14px 28px -4px rgba(0,0,0,.72)') && html.includes('.ws-pt-card[data-active="true"]::before'), 'Active patient card must float cleanly with emerald left bar and distinct Light/Dark shadows');
@@ -5333,7 +5336,7 @@ test('Resident directory shows batches, PG/Faculty rosters render vertical list 
   assert.ok(html.includes('class="ws-pop-more"'), 'Push popups composer groups optional link/theme/CTA settings in compact disclosure');
 });
 
-test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer enforce 1:1 transitions, cooldowns, end-stops, and boundary hysteresis', () => {
+test('rotaryHaptics fires press-only wheel haptics while rotaryAudio synthesizes ceramic scroll clicks, end-stops, and switch transients', () => {
   const rhSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../rotaryHaptics.js'), 'utf8');
   const raSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../rotaryAudio.js'), 'utf8');
 
@@ -5341,109 +5344,44 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
   const iosCtx = { module: { exports: {} }, exports: {}, navigator: {} };
   vm.createContext(iosCtx);
   vm.runInContext(rhSrc, iosCtx);
-  let iosNow = 1000;
-  const iosEngine = iosCtx.module.exports.createRotaryHaptics({ now: () => iosNow });
+  const iosEngine = iosCtx.module.exports.createRotaryHaptics();
   assert.doesNotThrow(() => {
-    assert.equal(iosEngine.onEngage(), false);
     assert.equal(iosEngine.onPressDown(), false);
     assert.equal(iosEngine.onPressUp(), false);
     assert.equal(iosEngine.onQuickClick(), false);
     assert.equal(iosEngine.onPressCancel(), false);
-    iosNow += 50;
-    assert.equal(iosEngine.onIndexChange({ prevIndex: 0, nextIndex: 1, count: 5, velocityPxMs: 0.1 }).fired, 'slow-tick');
     assert.equal(iosEngine.cancel(), false);
     iosEngine.destroy();
   });
 
-  // 2. Full index-driven haptic choreography (1:1 transitions, 30ms cooldown, velocity end-stops, index 1/N-2 hysteresis)
-  let now = 1000;
+  // 2. Press-only haptic controller: scroll rumble config/methods removed; wheel press feedback & Feedback.prefs guard active
   const vibs = [];
-  const endStops = [];
+  let appHaptic = true;
   const modCtx = {
     module: { exports: {} },
     exports: {},
+    Feedback: { prefs: () => ({ haptic: appHaptic }) },
     navigator: { vibrate: (p) => { vibs.push(p); return true; } }
   };
   vm.createContext(modCtx);
   vm.runInContext(rhSrc, modCtx);
   const { HAPTIC_CONFIG, createRotaryHaptics } = modCtx.module.exports;
-  assert.equal(HAPTIC_CONFIG.engageMs, 6);
-  assert.equal(HAPTIC_CONFIG.scallopPitchPx, 22);
-  assert.equal(HAPTIC_CONFIG.cooldownFloorMs, 30);
   assert.deepEqual(Array.from(HAPTIC_CONFIG.buttonPress.quickClick), [14, 18, 9]);
   assert.equal(HAPTIC_CONFIG.buttonPress.pressDownMs, 14);
   assert.equal(HAPTIC_CONFIG.buttonPress.pressUpMs, 10);
   assert.equal(HAPTIC_CONFIG.buttonPress.pressCancelMs, 5);
+  assert.equal(HAPTIC_CONFIG.respectAppHapticPref, true);
+  assert.equal(HAPTIC_CONFIG.engageMs, undefined);
+  assert.equal(HAPTIC_CONFIG.slowTickMs, undefined);
+  assert.equal(HAPTIC_CONFIG.fastTickMs, undefined);
+  assert.equal(HAPTIC_CONFIG.endStopPatterns, undefined);
 
-  const eng = createRotaryHaptics({ now: () => now, onEndStop: (e) => endStops.push(e) });
+  const eng = createRotaryHaptics();
+  assert.equal(eng.onEngage, undefined);
+  assert.equal(eng.onIndexChange, undefined);
+  assert.equal(eng.onBoundaryPush, undefined);
 
-  // Thumb engage fires 6ms micro-tick
-  assert.equal(eng.onEngage(), true);
-  assert.deepEqual(vibs.slice(-1), [6]);
-
-  // Repeated same-index call never fires duplicate pulse
-  now += 40;
-  assert.equal(eng.onIndexChange({ prevIndex: 2, nextIndex: 2, count: 10 }).fired, null);
-
-  // Slow card-to-card step (< 0.35 px/ms) fires 8ms pulse
-  now += 40;
-  const rSlow = eng.onIndexChange({ prevIndex: 1, nextIndex: 2, count: 10, velocityPxMs: 0.18 });
-  assert.equal(rSlow.fired, 'slow-tick');
-  assert.equal(rSlow.ms, 8);
-  assert.deepEqual(vibs.slice(-1), [8]);
-
-  // Fast spin (>= 0.35 px/ms) respects 30ms actuator cooldown floor then fires 10ms pulse
-  now += 15;
-  assert.equal(eng.onIndexChange({ prevIndex: 2, nextIndex: 3, count: 10, velocityPxMs: 0.85 }).fired, 'cooldown');
-  now += 32;
-  const rFast = eng.onIndexChange({ prevIndex: 3, nextIndex: 4, count: 10, velocityPxMs: 0.85 });
-  assert.equal(rFast.fired, 'fast-tick');
-  assert.equal(rFast.ms, 10);
-  assert.deepEqual(vibs.slice(-1), [10]);
-
-  // Coast step-down fires 7ms when speed is below fastVelocityThreshold
-  let rCoast = null;
-  for (let i = 4; i < 8; i++) {
-    now += 45;
-    rCoast = eng.onIndexChange({ prevIndex: i, nextIndex: i + 1, count: 10, isCoasting: true, velocityPxMs: 0.08 });
-  }
-  assert.equal(rCoast.fired, 'coast-tick');
-  assert.equal(rCoast.ms, 7);
-
-  // Fast slam into N - 1 fires [36, 16, 10] end-stop and locks bottom hysteresis until moving back to N - 2
-  now += 45;
-  const rSlam = eng.onIndexChange({ prevIndex: 8, nextIndex: 9, count: 10, direction: 1, impactVelocity: 1.8 });
-  assert.equal(rSlam.fired, 'end-stop');
-  assert.deepEqual(Array.from(rSlam.pattern), [36, 16, 10]);
-  assert.equal(eng.isBoundaryLocked(), true);
-  assert.equal(endStops.length, 1);
-  assert.equal(endStops[0].side, 'bottom');
-
-  // Overscroll push while locked stays silent
-  now += 40;
-  assert.equal(eng.onBoundaryPush({ side: 'bottom', index: 9, count: 10, impactVelocity: 1.5 }).fired, 'locked');
-
-  // Moving back to N - 2 (index 8) clears hysteresis lock and fires normal step
-  now += 40;
-  const rBack = eng.onIndexChange({ prevIndex: 9, nextIndex: 8, count: 10, velocityPxMs: 0.12 });
-  assert.equal(eng.isBoundaryLocked(), false);
-  assert.equal(rBack.fired, 'slow-tick');
-
-  // Top end-stop scaling: slow (18) & medium ([26,14,8]) at index 0
-  now += 50;
-  const rTopMed = eng.onIndexChange({ prevIndex: 1, nextIndex: 0, count: 10, direction: -1, impactVelocity: 0.8 });
-  assert.deepEqual(Array.from(rTopMed.pattern), [26, 14, 8]);
-  assert.equal(eng.getBoundaryLock(), 'top');
-  now += 40;
-  assert.equal(eng.onBoundaryPush({ side: 'top', index: 0, count: 10, impactVelocity: 0.9 }).fired, 'locked');
-  now += 40;
-  eng.onIndexChange({ prevIndex: 0, nextIndex: 1, count: 10, velocityPxMs: 0.1 }); // clears top lock at index 1
-  assert.equal(eng.isBoundaryLocked(), false);
-  now += 50;
-  const rTopSlow = eng.onIndexChange({ prevIndex: 1, nextIndex: 0, count: 10, direction: -1, impactVelocity: 0.2 });
-  assert.equal(rTopSlow.pattern, 18);
-
-  // Switch button press/release haptics
+  // Switch button press/release/cancel haptics fire cleanly
   assert.equal(eng.onPressDown(), true);
   assert.equal(vibs.slice(-1)[0], 14);
   assert.equal(eng.onPressUp(), true);
@@ -5453,9 +5391,17 @@ test('rotaryHaptics index-driven controller and rotaryAudio ceramic synthesizer 
   assert.equal(eng.onPressCancel(), true);
   assert.equal(vibs.slice(-1)[0], 5);
 
+  // Respects Appearance Haptic preference
+  appHaptic = false;
+  assert.equal(eng.onPressDown(), false);
+  assert.equal(vibs.length, 4);
+  appHaptic = true;
+
   eng.cancel();
   assert.equal(vibs.slice(-1)[0], 0);
   eng.destroy();
+  assert.equal(eng.getState().destroyed, true);
+  assert.equal(eng.onPressDown(), false);
 
   // 3. rotaryAudio Web Audio synthesizer verification
   const events = [];
